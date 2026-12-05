@@ -46,7 +46,7 @@ CHAIN = {
     "effect": [
         {"id": "E-01", "supports": ["O-01"], "kind": "desired",
          "statement": "Every new scheduled task on a workstation is known and explained.",
-         "basis": "proposed", "author": "model:local-example", "attack": ["T1053.005"],
+         "basis": "proposed", "author": "person:a.rivera", "attack": ["T1053.005"],
          "measure": [{"id": "unexplained-scheduled-tasks", "kind": "moe",
                       "question": "How many scheduled tasks on workstations have no known owner?",
                       "indicator": "count at the weekly check", "target": "0", "target_by": "person:a.rivera",
@@ -64,8 +64,7 @@ CHAIN = {
               [{"library": "hunt", "id": "T1053.005", "platform": "windows",
                 "section": ["hypothesis", "steps", "benign"]}],
               conditions="Weekly; process-creation and task-scheduler records for all workstation groups are "
-                         "available.",
-              author="model:local-example"),
+                         "available."),
         _task("T-02", "Plan the removal of a confirmed scheduled-task persistence.", "PD-WRL-003", ["respond"],
               _measure("removals-planned", "mop", "Does each confirmed persistence have a removal plan?",
                        "share of confirmed cases with a plan", "100"),
