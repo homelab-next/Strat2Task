@@ -1,0 +1,159 @@
+"""An invented strategy folder for tests (the worked example of the design), built from dicts."""
+
+import copy
+import json
+from pathlib import Path
+
+from strat2task import sources as intake_, tomlout
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+SOURCE_NAME = "security-strategy-2027.txt"
+SOURCE = """Security strategy 2027 (invented example)
+
+1. Stolen staff credentials must not give an intruder a lasting hold on our systems.
+2. We must know within one working day when a workstation runs code we did not approve.
+
+By the end of 2027, an intruder's persistence on a workstation is found within 24 hours.
+"""
+
+
+def _measure(mid, kind, question, indicator, target=None):
+    out = {"id": mid, "kind": kind, "question": question, "indicator": indicator, "recorded_by": f"case:{mid}"}
+    if target is not None:
+        out.update(target=target, target_by="person:a.rivera")
+    return out
+
+
+def _task(tid, statement, role, kinds, measure, matches=(), **more):
+    out = {"id": tid, "creates": ["E-01"], "statement": statement, "role": role, "kind": kinds,
+           "basis": "proposed", "author": "person:a.rivera", **more, "measure": [measure]}
+    if matches:
+        out["match"] = list(matches)
+    return out
+
+
+CHAIN = {
+    "strategy": [
+        {"id": "S-01", "statement": "Stolen staff credentials must not give an intruder a lasting hold on our systems.",
+         "basis": "cited", "at": ["S1:L3"], "owner_role": "leader", "period": "2027"},
+    ],
+    "objective": [
+        {"id": "O-01", "supports": ["S-01"],
+         "statement": "An intruder's persistence on a workstation is found within 24 hours.",
+         "basis": "cited", "at": ["S1:L6"], "author": "person:a.rivera"},
+    ],
+    "effect": [
+        {"id": "E-01", "supports": ["O-01"], "kind": "desired",
+         "statement": "Every new scheduled task on a workstation is known and explained.",
+         "basis": "proposed", "author": "model:local-example", "attack": ["T1053.005"],
+         "measure": [{"id": "unexplained-scheduled-tasks", "kind": "moe",
+                      "question": "How many scheduled tasks on workstations have no known owner?",
+                      "indicator": "count at the weekly check", "target": "0", "target_by": "person:a.rivera",
+                      "recorded_by": "case:unexplained-scheduled-tasks"}]},
+        {"id": "E-02", "supports": ["O-01"], "kind": "undesired",
+         "statement": "Analysts spend the week explaining routine software updates.",
+         "basis": "asserted", "by": "person:a.rivera",
+         "measure": [_measure("benign-explained-per-week", "moe",
+                              "How much analyst time goes on explaining routine updates?",
+                              "benign explanations written per week")]},
+    ],
+    "task": [
+        _task("T-01", "Hunt for scheduled-task persistence on workstations.", "PD-WRL-006", ["hunt"],
+              _measure("hunts-run", "mop", "Was the hunt run this week?", "hunt runs per week", "1"),
+              [{"library": "hunt", "id": "T1053.005", "platform": "windows",
+                "section": ["hypothesis", "steps", "benign"]}],
+              conditions="Weekly; process-creation and task-scheduler records for all workstation groups are "
+                         "available.",
+              author="model:local-example"),
+        _task("T-02", "Plan the removal of a confirmed scheduled-task persistence.", "PD-WRL-003", ["respond"],
+              _measure("removals-planned", "mop", "Does each confirmed persistence have a removal plan?",
+                       "share of confirmed cases with a plan", "100"),
+              [{"library": "clear", "id": "T1053.005"}]),
+        _task("T-03", "Explain who created a given scheduled task.", "PD-WRL-001", ["investigate", "route"],
+              _measure("creator-explained", "mop", "Was the creating account named?",
+                       "share of examined tasks with a named creator", "100"),
+              [{"library": "case", "id": "investigation"},
+               {"library": "path", "starts": ["host"], "goals": ["account"]}],
+              asked="Who created this scheduled task?"),
+        _task("T-04", "Stop standard users creating scheduled tasks.", "PD-WRL-004", ["harden"],
+              _measure("groups-restricted", "mop", "How many workstation groups restrict task creation?",
+                       "share of workstation groups restricted", "100"),
+              [{"library": "harden", "id": "M1026"}]),
+        _task("T-05", "Check each quarter that new scheduled tasks are still being explained.", "PD-WRL-001",
+              ["hunt"],
+              _measure("quarterly-checks", "mop", "Was the quarterly check done?", "checks done per quarter", "1")),
+    ],
+}
+
+_NICE = {"PD-WRL-001": "Defensive Cybersecurity", "PD-WRL-003": "Incident Response",
+         "PD-WRL-004": "Infrastructure Support", "PD-WRL-006": "Threat Analysis"}
+ROLES = {
+    "synthetic": True,
+    "roles": {"leader": {"title": "Leader"}, **{key: {"title": value} for key, value in _NICE.items()}},
+    "people": {"a.rivera": {"roles": ["leader", "PD-WRL-006"]}, "m.okafor": {"roles": ["PD-WRL-001"]}},
+}
+
+EXAMPLE = {"sources": {SOURCE_NAME: SOURCE}, "chain": CHAIN, "roles": ROLES}
+
+
+def example():
+    return copy.deepcopy(EXAMPLE)
+
+
+def _pairs(table):
+    return [f"{tomlout._key(k)} = {tomlout._value(v, k)}" for k, v in table.items()]
+
+
+def chain_toml(kind, records, schema="s2t-chain/1"):
+    """The text of one chain file: [[kind]] tables, each followed by its [[kind.<sub>]] tables."""
+    lines = [f'schema = "{schema}"']
+    for record in records:
+        subs = {k: v for k, v in record.items() if isinstance(v, list) and v and isinstance(v[0], dict)}
+        lines += ["", f"[[{kind}]]", *_pairs({k: v for k, v in record.items() if k not in subs})]
+        for name, tables in subs.items():
+            for table in tables:
+                lines += ["", f"[[{kind}.{name}]]", *_pairs(table)]
+    return "\n".join(lines) + "\n"
+
+
+def roles_toml(roles):
+    lines = _pairs({k: v for k, v in roles.items() if not isinstance(v, dict)})
+    for group in ("roles", "people"):
+        for name, table in roles.get(group, {}).items():
+            lines += ["", f"[{group}.{json.dumps(name)}]", *_pairs(table)]
+    if "may_confirm" in roles:
+        lines += ["", "[may_confirm]", *_pairs(roles["may_confirm"])]
+    return "\n".join(lines) + "\n"
+
+
+def make_folder(tmp, sources=None, chain=None, roles=None, catalogues=None, records=None):
+    """A strategy folder under tmp. sources: {file name: text}; chain: {kind: [record]}; roles: a dict; catalogues:
+    {library: dict}; records: {name: [entry]}. EXAMPLE where nothing is given."""
+    texts = EXAMPLE["sources"] if sources is None else sources
+    chain = EXAMPLE["chain"] if chain is None else chain
+    roles = EXAMPLE["roles"] if roles is None else roles
+    catalogues = EXAMPLE.get("catalogues", {}) if catalogues is None else catalogues
+    folder = Path(tmp) / "strategy"
+    originals = Path(tmp) / "originals"
+    folder.mkdir()
+    originals.mkdir()
+    files = []
+    for name, text in texts.items():
+        (originals / name).write_text(text, encoding="utf-8")
+        files.append(originals / name)
+    if files:
+        intake_.intake(folder, files)
+    (folder / "chain").mkdir()
+    for kind, entries in chain.items():
+        (folder / "chain" / f"{kind}.toml").write_text(chain_toml(kind, entries), encoding="utf-8")
+    (folder / "roles.toml").write_text(roles_toml(roles), encoding="utf-8")
+    if catalogues:
+        (folder / "catalogues").mkdir()
+        for library, data in catalogues.items():
+            (folder / "catalogues" / f"{library}.json").write_text(json.dumps(data), encoding="utf-8")
+    if records:
+        (folder / "records").mkdir()
+        for name, entries in records.items():
+            (folder / "records" / f"{name}.toml").write_text(tomlout.dumps({name: entries}), encoding="utf-8")
+    return folder

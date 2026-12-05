@@ -1,0 +1,66 @@
+"""The vocabularies every check uses, and the one exception."""
+
+import hashlib
+import json
+import re
+
+
+class Refused(Exception):
+    pass
+
+
+KINDS = ("strategy", "objective", "effect", "task")
+PREFIX = {"strategy": "S", "objective": "O", "effect": "E", "task": "T"}     # id: <P>-<2 to 4 digits>
+BASIS = {"strategy": ("cited", "asserted"), "objective": ("cited", "asserted", "proposed"),
+         "effect": ("cited", "asserted", "proposed"), "task": ("cited", "asserted", "proposed")}
+EFFECT_KINDS = ("desired", "undesired")
+TASK_KINDS = ("hunt", "respond", "investigate", "route", "harden", "assess", "other")
+LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
+KIND_LIBRARY = {"hunt": "hunt", "respond": "clear", "investigate": "case", "route": "path",
+                "harden": "harden", "assess": "assess", "other": None}
+MEASURE_KINDS = ("mop", "moe")
+GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
+             "no-route", "weak-item", "no-target", "not-recorded")
+WEAK = ("skeleton", "not-covered", "planned", "weak-fit")
+CHAIN_STATUS = ("invalid", "proposed", "stale", "confirmed", "reviewed", "exercised")     # weakest first
+GATES = ("none", "confirm-chain")
+SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/1", "outcome": "s2t-outcome/1",
+           "catalogue": "library-catalogue/1", "sources": "s2t-sources/1"}
+CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, "asked": 200,
+        "records_per_kind": 400, "measures_per_record": 6, "matches_per_task": 8, "objective_depth": 3}
+
+
+def canonical(value):
+    """The one JSON text of a value, for hashing."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sha256(value):
+    """The SHA-256 of a value's canonical JSON."""
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+def dumps(value):
+    """The JSON text every written file has."""
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
+
+
+def sort_key(record_id):
+    """S-02 before S-100."""
+    match = re.fullmatch(r"([A-Z])-([0-9]+)", record_id)
+    return (match[1], int(match[2]), record_id) if match else ("~", 0, record_id)
+
+
+def _distance(a, b):
+    row = list(range(len(b) + 1))
+    for i, left in enumerate(a, 1):
+        last, row[0] = row[0], i
+        for j, right in enumerate(b, 1):
+            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (left != right))
+    return row[-1]
+
+
+def nearest(wanted, known, n=3):
+    """The n known names closest to wanted by edit distance, ties by name. A hint for a message, never a substitute."""
+    wanted = wanted[:100]
+    return sorted(known, key=lambda name: (_distance(wanted, name[:100]), name))[:n]
