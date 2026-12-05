@@ -150,22 +150,34 @@ def answer(folder, key, answer, value, by, date):
     return {**entry, "answered": after["answered"], "left": after["left"]}
 
 
-def batch(folder, keys, by, date):
-    """Accept every question of one group at once (links, confirmations and targets only); the entries written. All of
-    them are checked before the first is recorded."""
-    folder = Path(folder)
-    confirm.check_date(date)
-    chain, found = _open(folder)
+def person(folder, by):
+    """Refused unless by is a person of the folder's roles.toml."""
+    if by_model(by):
+        raise Refused(f"by: {show(by)}: a model answers nothing; only a person does")
+    confirm.person(Chain(folder).roles, by)
+
+
+def plan_batch(folder, keys, by):
+    """The questions an accept-all would answer; Refused when they may not be answered at once by this person."""
+    chain, found = _open(Path(folder))
     if not keys or len(set(keys)) != len(keys) or any(key not in found for key in keys):
         raise Refused("accept all: name open questions, each once")
     chosen = [found[key] for key in keys]
     if any(q["kind"] not in ACCEPT_ALL for q in chosen):
         raise Refused(f"accept all is for {', '.join(ACCEPT_ALL)}; a parent and a conflict are answered one at a time")
     if len({(q["kind"], q["group"]) for q in chosen}) != 1 or len(chosen) > CAPS["questions_per_group"]:
-        raise Refused("accept all: the questions of one group, at most 20")
+        raise Refused(f"accept all: the questions of one group, at most {CAPS['questions_per_group']}")
     for question in chosen:
         _may(chain, question, by)
-    return [record(folder, {"key": key}, "accept", "", by, date) for key in keys]
+    return chosen
+
+
+def batch(folder, keys, by, date):
+    """Accept every question of one group at once (links, confirmations and targets only); the entries written. All of
+    them are checked before the first is recorded."""
+    confirm.check_date(date)
+    plan_batch(folder, keys, by)
+    return [record(Path(folder), {"key": key}, "accept", "", by, date) for key in keys]
 
 
 def _remove(entries, wanted, identify, entry):

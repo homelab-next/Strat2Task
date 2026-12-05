@@ -4,11 +4,12 @@ The strategy folder is --data, else S2T_DATA, else the invented example in the p
 """
 
 import argparse
+import datetime
 import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, documents, gaps, links, match, migrate, questions, render, sources, status, suggest, tasking
+from . import ask, catalogue, confirm, documents, gaps, links, match, migrate, questions, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import show, strings
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
@@ -225,6 +226,40 @@ def _questions(args):
             print(f"  {key}  {by_key[key]['text']}")
             for line in by_key[key]["context"]:
                 print(f"      {line}")
+    return 0
+
+
+def _terminal():
+    """Whether a person is plausibly at both ends. A guard against accident, not against a faked terminal."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _who(args):
+    """--by, else S2T_BY, else the only person of roles.toml."""
+    by = args.by or os.environ.get("S2T_BY")
+    if by:
+        return by
+    people = sorted(Chain(args.data).roles["people"])
+    if len(people) != 1:
+        raise Refused("who are you? give --by NAME or set S2T_BY")
+    return people[0]
+
+
+def _ask(args):
+    if not _terminal():
+        raise Refused('answers are a person\'s: read the questions with "s2t questions --json", propose with '
+                      '"s2t suggest"')
+    folder = _writable(args.data)
+    if args.sheet:
+        print(f"{len(ask.sheet(folder, args.sheet))} open questions written to {Path(args.sheet).name}")
+        return 0
+    by = _who(args)
+    date = args.date or datetime.date.today().isoformat()          # the one place a clock is read
+    if args.apply:
+        result = ask.apply(folder, args.apply, by, date, input, print)
+        print(f"{result['applied']} applied, {result['not_open']} not open, {result['refused']} left out")
+        return 0
+    ask.run(folder, by, date, input, print, args.kind and [args.kind], args.under, args.limit)
     return 0
 
 
@@ -501,6 +536,15 @@ def _parser():
     asked.add_argument("--json", action="store_true", help="as data, for a program to read")
     asked.add_argument("--kind", choices=questions.QUESTION_KINDS)
     asked.add_argument("--under", help="only what concerns this record or something beneath it")
+    prompted = command("ask", _ask, "the open questions one at a time, for a person at a terminal")
+    prompted.add_argument("--by", help="who you are (also S2T_BY, or the only person of roles.toml)")
+    prompted.add_argument("--date", help="YYYY-MM-DD, else today")
+    prompted.add_argument("--kind", choices=questions.QUESTION_KINDS)
+    prompted.add_argument("--under", help="only what concerns this record or something beneath it")
+    prompted.add_argument("--limit", type=int, help="stop after this many")
+    modes = prompted.add_mutually_exclusive_group()
+    modes.add_argument("--sheet", help="write the questions to this file, to fill in an editor")
+    modes.add_argument("--apply", help="apply a filled sheet, after showing what it would do")
     command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)

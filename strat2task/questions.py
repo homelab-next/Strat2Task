@@ -12,6 +12,7 @@ from .checks import SUGGESTED, strings, tables
 from .model import CAPS, QUESTION_KINDS, RANK, Refused, by_model, sha256, sort_key
 
 EVERY = ["accept", "edit", "skip"]
+GROUP_CAP = CAPS["questions_per_group"]
 
 
 def record_key(chain, kind, rid):
