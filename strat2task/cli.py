@@ -112,11 +112,15 @@ def _loaded(folder, rid=None):
     return chain
 
 
+DECIDING = ("authority", "issued", "replaces")         # what a conflict's winner is computed from
+
+
 def _ranks(args):
-    """--authority decides which side of a conflict prevails, so only a listed person at a terminal gives it."""
-    if args.authority is not None:
-        _persons("--authority")
-        confirm.person(Chain(args.data).roles, _who(args))
+    """These decide which side of a conflict prevails, so only a listed person at a terminal gives them."""
+    for key in DECIDING:
+        if getattr(args, key) is not None:
+            _persons(f"--{key}")
+            confirm.person(Chain(args.data).roles, _who(args))
 
 
 def _intake(args):
@@ -575,10 +579,11 @@ def _parser():
         one.add_argument("--level", choices=LEVELS)
         one.add_argument("--title")
         one.add_argument("--version")
-        one.add_argument("--issued", help="YYYY-MM-DD")
-        one.add_argument("--replaces", help="the source this is a newer version of")
+        one.add_argument("--issued", help="YYYY-MM-DD; a person's")
+        one.add_argument("--replaces", help="the source this is a newer version of; a person's")
         one.add_argument("--authority", type=int, help="1 to 9: whose word carries when two disagree; a person's")
-        one.add_argument("--by", help="who you are, with --authority (also S2T_BY, or the only person of roles.toml)")
+        one.add_argument("--by", help="who you are, with --authority, --issued or --replaces (also S2T_BY, or the only person of "
+                                      "roles.toml)")
     command("documents", _documents, "the documents of each level, and the levels that have none")
     command("recite", _recite, "carry citations to a newer version where the same words stand")
     command("new", _new, "commented templates to fill in by hand")

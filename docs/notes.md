@@ -51,6 +51,8 @@ not know is still not marked `weak-item` (only the four of `model.WEAK` are); th
 - A model's review never changes the status word. `reviewed` comes from a person's review only; a model's pass or fail
   is kept in `records/review.toml` and told in the reason.
 
+- `--issued` and `--replaces` need a person at a terminal too, as `--authority` does.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 
@@ -91,7 +93,7 @@ decides who may call it.
 - `--authority` on `intake` and `document` is gated too (and takes `--by` as `link` does), since it decides which side
   of a conflict prevails; without it both commands stay free. There is no default authority any more: an unset one
   out-ranks nothing. A manifest written before this carries a stamped `"authority": 5` that cannot be told from a
-  person's. `--issued` and `--replaces` stay free; a date only orders sides of equal, person-set authority. Editing a
+  person's. Editing a
   file of the folder by hand is outside the check.
 - Tests reach the gated commands through the library, or through the command line with a stand-in terminal object put
   in place of standard input and output (`test_cli_chain.at_terminal`).

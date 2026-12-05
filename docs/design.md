@@ -583,7 +583,8 @@ Made cheap:
   arrives labelled and becomes a question.
 - **Only a person passes gates.** No flag, environment variable, file or MCP tool records a person's decision.
   `ask` (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept`, `gap note` and
-  `--authority` (on `intake` and `document`) refuse unless
+  `--authority`, `--issued` and `--replaces` (on `intake` and `document`, since a conflict's winner is computed
+  from them) refuse unless
   standard input and output are both a terminal and the person (`--by`) is in `roles.toml`, never `model:`. `link`
   takes `--by` as `ask` does (else `S2T_BY`, else the only person); its file still names nobody. A model's own review
   (`review --by model:<name>`) needs no terminal: it is nobody's decision, is told in the record's reason, never changes the
@@ -612,8 +613,8 @@ the normal way.
 | `link` | where the real document lives (a path or address). Never opened by Strat2Task |
 | `text` | `false` for a document that is only linked, not brought in |
 
-`s2t intake FILE --level operational --title … [--replaces S1]` and `s2t document S2 --authority 7` set them. `--authority` is
-a person's: it needs the terminal and listed person of 11.3.
+`s2t intake FILE --level operational --title … [--replaces S1]` and `s2t document S2 --authority 7` set them. `--authority`,
+`--issued` and `--replaces` are a person's: they need the terminal and listed person of 11.3.
 `s2t documents` lists, per level, each document with its state and how many records cite it, and says plainly which
 levels have none: `operational: no document`.
 

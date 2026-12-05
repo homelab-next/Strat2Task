@@ -52,7 +52,7 @@ python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at 
 
 - Only a person passes gates. No flag, environment variable, file or MCP tool records a person's decision. `ask`
   (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept`, `gap note` and
-  `--authority` refuse unless
+  `--authority`, `--issued` and `--replaces` refuse unless
   standard input and output are a terminal and the person is in `roles.toml`, never `model:`. A model's review
   (`--by model:NAME`) is told in the record's reason, never makes it `reviewed` or takes that away, and opens no gate. This is a guard against accident and against an agent following its instructions, not
   against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.

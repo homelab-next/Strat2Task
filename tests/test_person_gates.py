@@ -147,6 +147,34 @@ class Authority(unittest.TestCase):
             self.assertEqual(code, 0, err)
         self.assertEqual([e.get("authority") for e in sources.load_manifest(self.folder)["sources"]], [7, 8, 8])
 
+    def test_a_date_or_a_replacement_is_a_persons_too(self):
+        before = files(self.folder)
+        deciding = [["document", "S2", "--issued", "2099-01-01"], ["document", "S2", "--replaces", "S1"],
+                    ["intake", self.original, "--replaces", "S1"], ["intake", self.original, "--issued", "2099-01-01"]]
+        for argv in deciding:
+            for end in (None, "stdin", "stdout"):
+                with self.subTest(argv=argv, not_a_terminal=end or "both"):
+                    argv_ = [*argv, "--by", "a.rivera"]
+                    found = run("--data", self.folder, *argv_) if end is None else \
+                        at_terminal("--data", self.folder, *argv_, **{end: io.StringIO()})
+                    self.assertEqual(found[0], 1)
+                    self.assertIn(SENTENCE, found[2])
+            for by in ("nobody", "model:x"):
+                with self.subTest(argv=argv, by=by):
+                    code, _, err = at_terminal("--data", self.folder, *argv, "--by", by)
+                    self.assertEqual(code, 1, err)
+                    self.assertIn(by, err)
+        self.assertEqual(files(self.folder), before)
+        code, _, err = at_terminal("--data", self.folder, "document", "S2", "--issued", "2027-01-01", "--by",
+                                   "a.rivera")
+        self.assertEqual(code, 0, err)
+
+    def test_a_title_a_level_and_a_version_stay_free(self):
+        for argv in (["document", "S2", "--title", "Plan", "--version", "2", "--level", "task"],
+                     ["intake", self.original, "--title", "Plan"]):
+            code, _, err = run("--data", self.folder, *argv)
+            self.assertEqual(code, 0, err)
+
     def test_without_authority_the_commands_stay_free_and_set_none(self):
         folder = self.folder.parent / "fresh"
         for argv in (["intake", self.original, "--level", "task"], ["document", "S1", "--title", "Plan"],
