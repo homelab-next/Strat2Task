@@ -4,8 +4,8 @@ A record's status is its own: nothing above it changes it. How far its reasons r
 confirmed to records that are confirmed.
 
 invalid < proposed < stale < confirmed < reviewed < exercised. A confirmation counts only when the person may confirm
-that level and only for the hash it names; a review only from someone who neither wrote nor confirmed that version.
-"exercised" waits for outcomes and is not returned yet.
+that level and only for the hash it names; a review only from someone who neither wrote nor confirmed that version, and only a
+person's review makes a record reviewed or takes that away. "exercised" waits for outcomes and is not returned yet.
 """
 
 from . import confirm, links, migrate
@@ -78,15 +78,19 @@ def _state(chain, records, rid):
         if not entries:
             return "proposed", f"proposed: nobody has confirmed {rid}"
         return "stale", f"stale: {rid} has changed since it was confirmed"
+    # only a person's review gives or takes the word: anyone can type "model:<name>", so a model's verdict is only told
     verdicts = _verdicts(chain, records, rid)
-    failed = sorted(by for by, verdict in verdicts.items() if verdict != "pass")
+    people = {by: verdict for by, verdict in verdicts.items() if not by_model(by)}
+    told = ""
+    for word, wanted in (("passed", True), ("failed", False)):
+        models = sorted(by for by, verdict in verdicts.items() if by_model(by) and (verdict == "pass") is wanted)
+        told += f"; model review {word}: {', '.join(models)}" if models else ""
+    failed = sorted(by for by, verdict in people.items() if verdict != "pass")
     if failed:
-        return "confirmed", f"confirmed: a review by {', '.join(failed)} failed"
-    passed = sorted(by for by, verdict in verdicts.items() if verdict == "pass")
-    if passed:
-        who = "model" if all(by.startswith("model:") for by in passed) else "person"
-        return "reviewed", f"reviewed ({who}): {', '.join(passed)}"
-    return "confirmed", f"confirmed: {', '.join(confirmed_by(chain, records, rid))}; no independent review"
+        return "confirmed", f"confirmed: a review by {', '.join(failed)} failed{told}"
+    if people:
+        return "reviewed", f"reviewed (person): {', '.join(sorted(people))}{told}"
+    return "confirmed", f"confirmed: {', '.join(confirmed_by(chain, records, rid))}; no independent review{told}"
 
 
 def of(chain, records, rid):

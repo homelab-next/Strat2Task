@@ -412,7 +412,7 @@ merged into one word.
 | `proposed` | passes the checks; nobody has confirmed this version |
 | `stale` | was confirmed; it or something above it has changed since |
 | `confirmed` | a person allowed to confirm that level confirmed this hash, and everything above it is confirmed |
-| `reviewed` | confirmed, and a reviewer other than the author and the confirmer passed the decomposition beneath it (do these tasks plausibly create this effect; is anything missing). As in HUNT the reviewer may be a second model; the status line says `reviewed (model)` or `reviewed (person)` |
+| `reviewed` | confirmed, and a reviewer other than the author and the confirmer passed the decomposition beneath it (do these tasks plausibly create this effect; is anything missing). Only a person's review gives the word; the status line says `reviewed (person)`. A model may leave a review, which is kept and told in the record's reason (`model review passed: model:x`) and never changes the status word |
 | `exercised` | reviewed, and an `s2t-outcome/1` naming this tasking's hash reports its measures of performance at least once |
 
 `exercised` says the tasking has been run and measured, not that the strategy is working. Whether the measures of
@@ -586,8 +586,8 @@ Made cheap:
   `--authority` (on `intake` and `document`) refuse unless
   standard input and output are both a terminal and the person (`--by`) is in `roles.toml`, never `model:`. `link`
   takes `--by` as `ask` does (else `S2T_BY`, else the only person); its file still names nobody. A model's own review
-  (`review --by model:<name>`) needs no terminal: it is nobody's decision, is shown as `reviewed (model)` and opens
-  no gate. `migrate` needs none: it writes only the conversion every read already computes (11.9).
+  (`review --by model:<name>`) needs no terminal: it is nobody's decision, is told in the record's reason, never changes the
+  status word and opens no gate. `migrate` needs none: it writes only the conversion every read already computes (11.9).
 - The check is the command line's alone. The library takes the name from its host (a screen), which must have signed
   the person in. This is a guard against accident and against an agent following its instructions, not against one
   that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.

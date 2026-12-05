@@ -54,7 +54,7 @@ python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at 
   (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept`, `gap note` and
   `--authority` refuse unless
   standard input and output are a terminal and the person is in `roles.toml`, never `model:`. A model's review
-  (`--by model:NAME`) is labelled as a model's and opens no gate. This is a guard against accident and against an agent following its instructions, not
+  (`--by model:NAME`) is told in the record's reason, never makes it `reviewed` or takes that away, and opens no gate. This is a guard against accident and against an agent following its instructions, not
   against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
 
 **A real strategy never lives in this repository.** Keep its folder outside every repository.

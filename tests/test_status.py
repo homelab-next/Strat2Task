@@ -59,13 +59,29 @@ class Status(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8").replace('"a.rivera"', '"model:x"'), encoding="utf-8")
         self.assertEqual(self.of("T-01"), "proposed")
 
-    def test_reviewed_by_a_person_or_another_model(self):
+    def test_only_a_persons_review_gives_the_word_reviewed(self):
         self.review("T-01", "m.okafor")
         self.assertEqual(self.of("T-01"), "reviewed")
         self.assertIn("reviewed (person)", self.reason("T-01"))
         self.review("T-02", "model:second")
-        self.assertEqual(self.of("T-02"), "reviewed")
-        self.assertIn("reviewed (model)", self.reason("T-02"))
+        self.assertEqual(self.of("T-02"), "confirmed")
+        self.assertIn("model review passed: model:second", self.reason("T-02"))
+
+    def test_a_models_failed_review_does_not_outrank_a_persons_pass(self):
+        self.review("T-01", "m.okafor")
+        self.review("T-01", "model:second", "fail")
+        self.assertEqual(self.of("T-01"), "reviewed")
+        self.assertIn("model review failed: model:second", self.reason("T-01"))
+
+    def test_a_models_review_reaches_no_output_as_reviewed(self):
+        from test_cli_chain import run
+        for rid in ("S-01", "T-01"):
+            self.review(rid, "model:anything")
+        found, _, _ = support.built(self.folder, "T-01")
+        self.assertEqual((found["status"], found["reviewed_by"]), ("confirmed", None))
+        self.assertEqual({e["status"] for e in found["trace"]}, {"confirmed"})
+        self.assertNotIn("reviewed", found["prompt"])
+        self.assertEqual(run("--data", self.folder, "list", "--status", "reviewed")[:2], (0, ""))
 
     def test_the_confirmer_and_the_author_do_not_count(self):
         self.review("T-02", "a.rivera")                      # confirmer, and author
@@ -87,11 +103,10 @@ class Status(unittest.TestCase):
         self.assertEqual(self.of("T-01"), "confirmed")
 
     def test_a_failed_review(self):
-        self.review("T-01", "m.okafor")
-        self.review("T-01", "model:second", "fail")
+        self.review("T-01", "m.okafor", "fail")
         self.assertEqual(self.of("T-01"), "confirmed")
         self.assertIn("failed", self.reason("T-01"))
-        self.review("T-01", "model:second", "pass")
+        self.review("T-01", "m.okafor", "pass")
         self.assertEqual(self.of("T-01"), "reviewed")
 
     def test_review_refusals(self):

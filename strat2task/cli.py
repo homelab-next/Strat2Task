@@ -211,7 +211,7 @@ def _confirm(args):
 
 
 def _review(args):
-    if not str(args.by).startswith("model:"):       # a model's review is labelled as one and is nobody's decision
+    if not str(args.by).startswith("model:"):       # a model's review is nobody's decision: it changes no status
         _persons("review")
     folder = _writable(args.data)
     confirm.review(folder, args.id, args.by, args.date, args.verdict, args.notes)

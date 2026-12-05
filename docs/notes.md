@@ -47,6 +47,10 @@ The reader no longer refuses an unknown key (design 4.1), so a library can add o
 Unchanged and still strict: an unknown `library` or `action_effect` refuses the file. A status word this reader does
 not know is still not marked `weak-item` (only the four of `model.WEAK` are); the prompt reads it as a lead.
 
+## Review fixes of 2026-12-05
+- A model's review never changes the status word. `reviewed` comes from a person's review only; a model's pass or fail
+  is kept in `records/review.toml` and told in the reason.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 
