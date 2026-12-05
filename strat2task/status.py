@@ -10,6 +10,15 @@ that level and only for the hash it names; a review only from someone who neithe
 
 from . import confirm, links, migrate
 from .model import CHAIN_STATUS, RANK, Refused, sort_key
+from .sources import read_records
+
+ANSWER_KEYS = ("key", "kind", "answer", "value", "by", "date")
+ANSWER_MARKS = {"subjects": list, "added": list}
+
+
+def answers(folder):
+    """The entries of records/answers.toml, which only answers.record writes."""
+    return read_records(folder, "answers", ANSWER_KEYS, ANSWER_MARKS, table="answer")
 
 
 def records(folder):
@@ -17,7 +26,7 @@ def records(folder):
     exact conversion of it (migrate.plan), first, so that a later entry still has the last word."""
     older = migrate.plan(folder)
     return {"confirm": older["confirm"] + confirm.entries(folder), "review": older["review"] + confirm.reviews(folder),
-            "link": older["link"] + links.read(folder)}
+            "link": older["link"] + links.read(folder), "answers": answers(folder)}
 
 
 def _confirmations(chain, records, rid):

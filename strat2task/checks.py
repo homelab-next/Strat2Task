@@ -59,14 +59,20 @@ _KEYS = {
     "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack"),
     "task": ("id statement role kind basis measure", "creates conditions asked at by author match"),
 }
-_MEASURE = ("id kind question indicator", "target target_by recorded_by")
+_MEASURE = ("id kind question indicator", "target target_by target_why recorded_by")
 _MATCH = ("library", "id platform section starts goals")
-_PROSE = ("statement", "conditions", "asked", "period", "question", "indicator", "target")
+_PROSE = ("statement", "conditions", "asked", "period", "question", "indicator", "target", "target_why", "why",
+          "about")
 _LINK = ("child parent", "author")
 # the key each kind declares its upward links in
 LINKS = {"objective": "supports", "effect": "supports", "task": "creates"}
 # the other tables a chain file may hold, beside the records
-EXTRA = ("link",)
+EXTRA = ("link", "target")
+# the one chain file only code writes, which alone holds what a model suggests as tables of its own
+SUGGESTED = "suggested.toml"
+_SUGGESTED_ONLY = ("target",)
+_TARGET = ("record measure target by why", "")
+MODEL = re.compile(r"model:[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 
 def may_link(child_kind, parent_kind):
@@ -125,7 +131,7 @@ def label(record, fallback):
 
 def text_problems(key, text, cap=None):
     """Why one text value cannot be written: too long, not one line, or (for prose) shaped like an address."""
-    cap = cap or CAPS.get(key, MAX_TEXT)
+    cap = cap or CAPS.get("why" if key == "target_why" else key, MAX_TEXT)
     if not text.strip():
         return ["empty"]
     if len(text) > cap:
@@ -334,6 +340,27 @@ def _link_problems(chain, kind_of, effects):
     return out
 
 
+def _target_table_problems(chain):
+    out, seen = [], set()
+    records = {record_id(r): r for kind in KINDS for r in chain[kind]}
+    for number, entry in enumerate(chain.get("target", []), 1):
+        rid, mid = entry.get("record"), entry.get("measure")
+        name = label({"id": rid}, f"target number {number}")
+        found = [(f"target: {key}", what) for key, what in _table_problems(entry, _TARGET[0].split(), [], {})]
+        if isinstance(entry.get("by"), str) and not MODEL.fullmatch(entry["by"]):
+            found.append(("target: by", "a suggested target is a model's: model:<name>"))
+        if isinstance(rid, str) and rid not in records:
+            found.append(("target: record", f"{show(rid)} is not a record of this chain"))
+        elif isinstance(rid, str) and isinstance(mid, str):
+            if mid not in [m.get("id") for m in tables(records[rid], "measure")]:
+                found.append(("target: measure", f"{rid} has no measure {show(mid)}"))
+            if (rid, mid) in seen:
+                found.append(("target", f"two suggestions for the measure {show(mid)}"))
+            seen.add((rid, mid))
+        out += [f"{name}: {key}: {what}" for key, what in found]
+    return out
+
+
 def chain_problems(chain, roles):
     """The structural problems of a loaded chain, in a fixed order."""
     out = []
@@ -355,7 +382,7 @@ def chain_problems(chain, roles):
                     elif not may_link(kind, kind_of[target]):
                         found.append((key, f"{target} is a {kind_of[target]}; a {kind} {key} only a higher level"))
             out += [f"{name}: {key}: {what}" for key, what in found]
-    return out + _link_problems(chain, kind_of, effects) + _nesting_problems(chain)
+    return out + _link_problems(chain, kind_of, effects) + _target_table_problems(chain) + _nesting_problems(chain)
 
 
 def chain_warnings(chain):
@@ -397,6 +424,9 @@ def load_chain(folder):
             if key not in chain or not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
                 problems.append(f"{name}: {show(key)}: not a [[strategy]], [[objective]], [[effect]], [[task]] or "
                                 "[[link]] table")
+                continue
+            if key in _SUGGESTED_ONLY and path.name != SUGGESTED:
+                problems.append(f"{name}: {key}: only chain/{SUGGESTED}, which code writes, holds [[{key}]] tables")
                 continue
             for record in value:
                 chain[key].append(record)

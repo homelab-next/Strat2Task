@@ -7,7 +7,7 @@ All of it is code over the text of the cited lines; nothing in a source can inst
 import re
 
 from . import sources
-from .checks import MAX_LIST, PERSON, label, show, strings, tables
+from .checks import MAX_LIST, MODEL, PERSON, label, show, strings, tables
 from .model import CAPS, KINDS, Refused
 
 _QUOTES = str.maketrans({**dict.fromkeys("‘’‚‛", "'"), **dict.fromkeys("“”„‟", '"')})
@@ -46,12 +46,14 @@ def _target_problems(measure, model, span):
         return [(f"{name}: target", "target_by is given without a target")]
     if not isinstance(by, str):
         return [(f"{name}: target_by", "a target needs the source line or the person it comes from")]
+    if by.startswith("model:"):                             # a suggestion: labelled until a person answers
+        return [] if MODEL.fullmatch(by) else [(f"{name}: target_by", "not model:<name>")]
     if by.startswith("person:"):
         if model:
             return [(f"{name}: target_by", "a model-authored record cannot give a person's target")]
         return [] if _person(by) else [(f"{name}: target_by", "not person:<name>")]
     if not sources.LOCATOR.fullmatch(by):
-        return [(f"{name}: target_by", "neither a source locator nor person:<name>")]
+        return [(f"{name}: target_by", "neither a source locator, person:<name> nor model:<name>")]
     try:
         text = span(by)
     except Refused as error:

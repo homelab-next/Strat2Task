@@ -6,7 +6,7 @@ by its number, and neither takes it off the list.
 
 from pathlib import Path
 
-from . import catalogue, confirm, links, match, status
+from . import catalogue, confirm, links, match, status, targets
 from .chain import Chain
 from .checks import tables
 from .model import KIND_LIBRARY, RANK, Refused, sort_key
@@ -50,11 +50,15 @@ def _task_gaps(chain, catalogues, matches, task):
             yield "no-library", library, "", f"{library.upper()} has no catalogue"
 
 
-def _measure_gaps(record, catalogues):
+def _measure_gaps(chain, answers, rid, catalogues):
+    record = chain.record(rid)
     case = catalogues.get("case")
     recorded = set(case.vocab.get("measures", [])) if case else set()
     for measure in tables(record, "measure"):
-        if "target" not in measure:
+        target = targets.state(chain, answers, rid, measure["id"])
+        if target["state"] == "suggested":
+            yield "suggested-target", "", measure["id"], f"{target['suggested_by']} suggests a value; nobody has answered"
+        elif target["state"] != "set":
             yield "no-target", "", measure["id"], "nobody has said what value is wanted"
         by = measure.get("recorded_by")
         if by is None:
@@ -89,7 +93,7 @@ def build(chain, catalogues, matches, accepts, records=None):
     found = {}
     for rid in chain.ids():
         rows = list(_task_gaps(chain, catalogues, matches, rid)) if chain.kind(rid) == "task" else []
-        rows += _measure_gaps(chain.record(rid), catalogues)
+        rows += _measure_gaps(chain, records.get("answers", []), rid, catalogues)
         rows += _chain_gaps(chain, records, standing, rid)
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
