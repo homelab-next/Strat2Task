@@ -97,3 +97,29 @@ def state(chain, records, child, parent):
     if any((e["child_sha256"], e["parent_sha256"]) == (chain.sha256(child), chain.sha256(parent)) for e in found):
         return "confirmed"
     return "stale" if found else "proposed"
+
+
+def standing(chain, records):
+    """{child: its parents that count as declared}: a person's declaration, or a model's that a person confirmed."""
+    return {child: [parent for parent in chain.parents(child)
+                    if not by_model(chain.link_authors[child, parent])
+                    or state(chain, records, child, parent) == "confirmed"]
+            for child in chain.ids()}
+
+
+def reached(graph, rid):
+    """Everything reached from rid over {node: [next]}, level by level, sorted within a level."""
+    out, level, seen = [], [rid], {rid}
+    while level:
+        level = sorted({n for node in level for n in graph.get(node, [])} - seen, key=sort_key)
+        seen.update(level)
+        out += level
+    return out
+
+
+def inverse(graph):
+    out = {node: [] for node in graph}
+    for child in sorted(graph, key=sort_key):
+        for parent in graph[child]:
+            out[parent].append(child)
+    return out

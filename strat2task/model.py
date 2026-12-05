@@ -22,7 +22,8 @@ MEASURE_KINDS = ("mop", "moe")
 RANK = {"task": 0, "effect": 1, "objective": 2, "strategy": 3}        # a link goes to a higher rank
 ACTION_EFFECTS = ("read-only", "changes", "destructive")       # CLEAR's label, called action_effect here
 GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
-             "no-route", "weak-item", "no-target", "not-recorded")
+             "no-route", "weak-item", "no-target", "not-recorded", "no-parent", "skipped-level", "suggested-target",
+             "stale-source", "conflict")
 WEAK = ("skeleton", "not-covered", "planned", "weak-fit")
 CHAIN_STATUS = ("invalid", "proposed", "stale", "confirmed", "reviewed", "exercised")     # weakest first
 GATES = ("none", "confirm-chain")

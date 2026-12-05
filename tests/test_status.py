@@ -2,7 +2,7 @@ import unittest
 
 import support
 
-from strat2task import confirm, status
+from strat2task import confirm, links, status
 from strat2task.chain import Chain
 from strat2task.model import Refused
 
@@ -36,19 +36,23 @@ class Status(unittest.TestCase):
         self.assertEqual(self.of("T-01"), "invalid")
         self.assertEqual(self.of("O-01"), "confirmed")
 
-    def test_confirmed_below_an_unconfirmed_record_is_proposed(self):
+    def test_confirmed_below_an_unconfirmed_record_is_still_confirmed(self):
         folder = support.confirm_example(support.folder_in(self), ["S-01", "O-01", "T-01"])
         chain, records = Chain(folder), status.records(folder)
-        self.assertEqual(status.of(chain, records, "T-01"), "proposed")
-        self.assertIn("E-01", status.reason(chain, records, "T-01"))
+        self.assertEqual(status.of(chain, records, "T-01"), "confirmed")
+        found = status.traced(chain, records, "T-01")
+        self.assertEqual((found["level"], found["through"]), ("task", []))
+        self.assertIn({"id": "E-01", "why": "E-01 is proposed"}, found["above"])
 
-    def test_a_change_above_makes_stale(self):
+    def test_a_change_above_makes_only_the_changed_record_stale(self):
         self.edit("O-01", statement="An intruder's persistence on a workstation is found")
         self.assertEqual([self.of(r) for r in ("S-01", "O-01", "E-01", "T-01", "T-05")],
-                         ["confirmed", "stale", "stale", "stale", "proposed"])
-        self.assertIn("E-01", self.reason("T-01"))
-        self.assertIn("O-01", self.reason("E-01"))
+                         ["confirmed", "stale", "confirmed", "confirmed", "proposed"])
         self.assertIn("O-01", self.reason("O-01"))
+        chain, records = Chain(self.folder), status.records(self.folder)
+        self.assertEqual([links.state(chain, records, c, p) for c, p in (("E-01", "O-01"), ("O-01", "S-01"))],
+                         ["stale", "stale"])
+        self.assertEqual(status.traced(chain, records, "T-01")["level"], "effect")
 
     def test_a_confirmation_by_someone_not_allowed_does_not_count(self):
         path = self.folder / "records" / "confirm.toml"

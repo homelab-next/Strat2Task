@@ -6,15 +6,17 @@ by its number, and neither takes it off the list.
 
 from pathlib import Path
 
-from . import catalogue, confirm, match
+from . import catalogue, confirm, links, match, status
 from .chain import Chain
 from .checks import tables
-from .model import KIND_LIBRARY, Refused, sort_key
+from .model import KIND_LIBRARY, RANK, Refused, sort_key
 
 KEY = ("task", "type", "library", "wanted")
 ACCEPT_KEYS = (*KEY, "by", "date", "why", "review_by")
 NOTE_KEYS = (*KEY, "by", "date", "text")
-MEASURE_GAPS = ("no-target", "not-recorded")
+MEASURE_GAPS = ("no-target", "not-recorded", "suggested-target")
+CHAIN_GAPS = ("no-parent", "skipped-level", "stale-source", "conflict")       # about the chain, not the work
+_NEXT = {"task": "effect", "effect": "objective", "objective": "strategy"}
 
 
 def key_of(entry):
@@ -62,42 +64,72 @@ def _measure_gaps(record, catalogues):
             yield "not-recorded", "case", measure["id"], why
 
 
-def build(chain, catalogues, matches, accepts):
+def _chain_gaps(chain, records, standing, rid):
+    """A record with no reason that holds, and every level a declared link steps over."""
+    kind = chain.kind(rid)
+    if kind == "strategy" or status.unaccepted(chain, records, rid):
+        return
+    rooted = any(links.state(chain, records, rid, p) == "confirmed" and status.holds(chain, records, p)
+                 for p in chain.parents(rid))
+    # a record not yet confirmed whose parent a person declared is a question to answer, not yet a gap
+    if not rooted and (status.holds(chain, records, rid) or not standing[rid]):
+        yield "no-parent", "", _NEXT[kind], f"no confirmed link to a confirmed {_NEXT[kind]} or higher"
+    for parent in standing[rid]:
+        for level, rank in RANK.items():
+            if RANK[kind] < rank < RANK[chain.kind(parent)]:
+                yield "skipped-level", "", level, f"the link to {parent} steps over the {level} level"
+
+
+def build(chain, catalogues, matches, accepts, records=None):
     """Every gap of the chain, numbered in the order of (task or record, type, library, wanted)."""
     if chain.problems:
         raise Refused("the chain fails its checks, so its gaps are not listed")
+    records = status.records(chain.folder) if records is None else records
+    standing = links.standing(chain, records)
     found = {}
     for rid in chain.ids():
         rows = list(_task_gaps(chain, catalogues, matches, rid)) if chain.kind(rid) == "task" else []
         rows += _measure_gaps(chain.record(rid), catalogues)
+        rows += _chain_gaps(chain, records, standing, rid)
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
     accepted = {key_of(e): {name: e[name] for name in ("by", "date", "why", "review_by")}
                 for e in accepts if e["by"] in chain.roles["people"]}
     ordered = sorted(found, key=lambda k: (sort_key(k[0]), k[1:]))
-    return [{"id": f"G-{number:04}", **dict(zip(KEY, key)), "why": found[key], "serves": chain.ancestors(key[0]),
+    return [{"id": f"G-{number:04}", **dict(zip(KEY, key)), "why": found[key], "serves": links.reached(standing, key[0]),
              "accepted": accepted.get(key)} for number, key in enumerate(ordered, 1)]
 
 
-def beneath(chain, rid):
-    """The tasks under a strategy or an objective."""
-    return sorted((r for r in chain.descendants(rid) if chain.kind(r) == "task"), key=sort_key)
+def beneath(chain, rid, records=None):
+    """The tasks under a strategy or an objective, over the links that count as declared."""
+    records = status.records(chain.folder) if records is None else records
+    down = links.inverse(links.standing(chain, records))
+    return sorted((r for r in links.reached(down, rid) if chain.kind(r) == "task"), key=sort_key)
 
 
-def unserved(chain, found):
-    """The objectives nothing serves: no task beneath, or every task beneath has a gap that is not about a measure."""
-    gapped = {g["task"] for g in found if g["type"] not in MEASURE_GAPS}
-    return [rid for rid in chain.ids("objective") if set(beneath(chain, rid)) <= gapped]
+def unserved(chain, found, records=None):
+    """The objectives nothing serves: no task beneath, or every task beneath has a gap in the work itself."""
+    records = status.records(chain.folder) if records is None else records
+    gapped = {g["task"] for g in found if g["type"] not in MEASURE_GAPS + CHAIN_GAPS}
+    return [rid for rid in chain.ids("objective") if set(beneath(chain, rid, records)) <= gapped]
 
 
-def rank(found, chain):
-    """Gaps under an unserved objective first, then by how many objectives sit above them, gaps of the work before
-    gaps of a measure, then by number."""
-    nothing = set(unserved(chain, found))
+def untraced(chain, records, rid):
+    """A task, or another record, whose confirmed trace does not reach a strategy."""
+    return status.traced(chain, records, rid)["level"] != "strategy"
+
+
+def rank(found, chain, records=None):
+    """Gaps under an unserved objective first; then work gaps of traced work, work gaps of untraced work, gaps of the
+    chain and gaps of a measure; then by how many objectives sit above, then by number."""
+    records = status.records(chain.folder) if records is None else records
+    nothing = set(unserved(chain, found, records))
+    loose = {rid: untraced(chain, records, rid) for rid in {g["task"] for g in found}}
 
     def order(gap):
         above = {r for r in [gap["task"], *gap["serves"]] if chain.kind(r) == "objective"}
-        return (not above & nothing, -len(above), gap["type"] in MEASURE_GAPS, gap["id"])
+        kind = 3 if gap["type"] in MEASURE_GAPS else 2 if gap["type"] in CHAIN_GAPS else int(loose[gap["task"]])
+        return (not above & nothing, kind, -len(above), gap["id"])
 
     return sorted(found, key=order)
 

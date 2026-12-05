@@ -84,7 +84,7 @@ def build(chain, records_, catalogues, task_id):
     if chain.kind(task_id) != "task":
         raise Refused(f"{task_id} is not a task; only a task has a tasking")
     matches = match.resolve(chain, catalogues)
-    found = gaps.build(chain, catalogues, matches, records_.get("accept", []))
+    found = gaps.build(chain, catalogues, matches, records_.get("accept", []), records_)
     record = chain.record(task_id)
     trace = [_entry(chain, records_, rid) for rid in _trace(chain, task_id)]
     state = min([status.of(chain, records_, task_id), *(e["status"] for e in trace)], key=CHAIN_STATUS.index)

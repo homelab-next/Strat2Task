@@ -1,4 +1,7 @@
-"""The chain status of a record, computed from the files and the records and never typed.
+"""The chain status of a record, computed from the files and the records and never typed, and how far up it is traced.
+
+A record's status is its own: nothing above it changes it. How far its reasons reach is traced(): over links that are
+confirmed to records that are confirmed.
 
 invalid < proposed < stale < confirmed < reviewed < exercised. A confirmation counts only when the person may confirm
 that level and only for the hash it names; a review only from someone who neither wrote nor confirmed that version.
@@ -6,7 +9,7 @@ that level and only for the hash it names; a review only from someone who neithe
 """
 
 from . import confirm, links, migrate
-from .model import Refused
+from .model import CHAIN_STATUS, RANK, Refused, sort_key
 
 
 def records(folder):
@@ -66,12 +69,6 @@ def _state(chain, records, rid):
         if not entries:
             return "proposed", f"proposed: nobody has confirmed {rid}"
         return "stale", f"stale: {rid} has changed since it was confirmed"
-    for above in chain.ancestors(rid):
-        state = _state(chain, records, above)[0]
-        if state == "stale":
-            return "stale", f"stale: {above} above it is stale since {rid} was confirmed"
-        if state in ("invalid", "proposed"):
-            return "proposed", f"proposed: {above} above it is {state}"
     verdicts = _verdicts(chain, records, rid)
     failed = sorted(by for by, verdict in verdicts.items() if verdict != "pass")
     if failed:
@@ -89,3 +86,49 @@ def of(chain, records, rid):
 
 def reason(chain, records, rid):
     return _state(chain, records, rid)[1]
+
+
+
+def holds(chain, records, rid):
+    """Whether the record is confirmed or better."""
+    return CHAIN_STATUS.index(of(chain, records, rid)) >= CHAIN_STATUS.index("confirmed")
+
+
+def unaccepted(chain, records, rid):
+    """An inferred record no person has taken."""
+    return chain.record(rid).get("basis") == "inferred" and not holds(chain, records, rid)
+
+
+def traced(chain, records, rid):
+    """{"level": the highest kind reached from rid, "through": every record reached over confirmed links to records
+    confirmed or better (nearest first), "above": every other record declared above, with why it does not count}."""
+    through, level, seen = [], [rid], {rid}
+    while level:
+        level = sorted({p for node in level for p in chain.parents(node)
+                        if p not in seen and links.state(chain, records, node, p) == "confirmed"
+                        and holds(chain, records, p)}, key=sort_key)
+        seen.update(level)
+        through += level
+    above = []
+    for other in chain.ancestors(rid):
+        if other in seen:
+            continue
+        below = [c for c in chain.children(other) if c in seen]
+        states = [links.state(chain, records, c, other) for c in below]
+        if unaccepted(chain, records, other):
+            why = "inferred, not accepted"
+        elif not holds(chain, records, other):
+            why = f"{other} is {of(chain, records, other)}"
+        elif states:
+            why = f"link {states[0]}"
+        else:
+            why = "beyond a link that does not count"
+        above.append({"id": other, "why": why})
+    highest = max((chain.kind(one) for one in seen), key=lambda kind: RANK[kind])
+    return {"level": highest, "through": through, "above": above}
+
+
+def trace_status(chain, records, rid):
+    """The weakest status along the confirmed trace, rid's own included."""
+    found = [of(chain, records, one) for one in [rid, *traced(chain, records, rid)["through"]]]
+    return min(found, key=CHAIN_STATUS.index)
