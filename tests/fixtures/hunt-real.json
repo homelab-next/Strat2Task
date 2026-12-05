@@ -1,0 +1,71 @@
+{
+ "content_sha256": "ef2f0a9b2b7b3453919aa617965787c130dd3eb7a0192c639ef8ce941c5f8dc9",
+ "items": [
+  {
+   "action_effect": "read-only",
+   "id": "T1001.001",
+   "kind": "plan",
+   "plan_sha256": "785e1542d8f80b27fa1fb2a47699f39dd44f981380691cbc484b9af7808df750",
+   "sections": [
+    "summary",
+    "detection",
+    "mitigations",
+    "hypothesis",
+    "evidence",
+    "steps",
+    "benign",
+    "disposition",
+    "next",
+    "blind",
+    "evasion"
+   ],
+   "sha256": "0a2456f02bb0aa601337f7f48567b30a223f7d38d7a7893faa5b676989f72d82",
+   "status": {
+    "esxi": "reviewed",
+    "linux": "reviewed",
+    "macos": "reviewed",
+    "windows": "reviewed"
+   },
+   "title": "Junk Data"
+  },
+  {
+   "action_effect": "read-only",
+   "id": "T1053.005",
+   "kind": "plan",
+   "sections": [
+    "summary",
+    "detection",
+    "mitigations",
+    "lol",
+    "rules"
+   ],
+   "sha256": "b973c22957fc8197104a5e5f263d549ed15101b386f99babefb697fb94c11722",
+   "status": {
+    "windows": "rejected"
+   },
+   "title": "Scheduled Task"
+  },
+  {
+   "action_effect": "read-only",
+   "id": "T1583",
+   "kind": "plan",
+   "plan_sha256": "bee81699751232c610cd4dd12246cb22b062bdd2c9f77d473f7cd66251d7fc9e",
+   "sections": [
+    "summary",
+    "detection",
+    "mitigations",
+    "steps",
+    "rules"
+   ],
+   "sha256": "a60f4224764135d221eaca157dab7450982a5aaf430f82e183b4520d27ea7876",
+   "status": {
+    "pre": "external"
+   },
+   "title": "Acquire Infrastructure"
+  }
+ ],
+ "library": "hunt",
+ "schema": "library-catalogue/1",
+ "version": "0.1.0",
+ "vocab": {}
+}

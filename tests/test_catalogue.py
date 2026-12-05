@@ -5,7 +5,7 @@ from pathlib import Path
 
 import support
 
-from strat2task import catalogue, cli
+from strat2task import catalogue, cli, model, prompt
 
 # the shipped snapshots' hashes before the reader began to ignore keys it does not know
 HASHES = {"case": "f5b1981718f37dc5d669e2b788d1ed21da916b5b3de5056e6e1a304de04de682",
@@ -100,6 +100,27 @@ class Catalogues(unittest.TestCase):
         found = catalogue.load(folder)
         self.assertEqual(sorted(found), ["path"])
         self.assertEqual(len(found.problems), 3)
+
+
+class WithHunt(unittest.TestCase):
+    """hunt-real.json: three items of what `hunt catalogue --json` wrote (one reviewed, one external, one with its plan
+    broken on purpose), with the content_sha256 HUNT's own code gives those three."""
+
+    def setUp(self):
+        self.text = (support.FIXTURES / "hunt-real.json").read_text(encoding="utf-8")
+        self.folder = support.folder_in(self, catalogues={})
+        (self.folder / "catalogues").mkdir()
+        (self.folder / "catalogues" / "hunt.json").write_text(self.text, encoding="utf-8")
+
+    def test_it_loads_as_hunt_hashed_it(self):
+        found = catalogue.load(self.folder)
+        self.assertEqual((sorted(found), found.problems), (["hunt"], []))
+
+    def test_every_status_word_of_it_is_one_this_reader_places(self):
+        words = {w for item in json.loads(self.text)["items"] for w in item["status"].values()}
+        self.assertEqual(words, {"reviewed", "external", "rejected"})
+        for word in words:
+            self.assertTrue(word in model.WEAK or word in prompt.SEEN or word == "drafted", word)
 
 
 def grown(data, value="$(id)"):
