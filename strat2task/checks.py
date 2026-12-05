@@ -52,16 +52,16 @@ _CSF = re.compile(r"[A-Z]{2}\.[A-Z]{2}-[0-9]{2}")
 # key: type; the keys before the bar are required
 _TYPES = {"id": str, "statement": str, "basis": str, "at": list, "by": str, "author": str, "owner_role": str,
           "period": str, "supports": list, "creates": list, "derived": bool, "csf": list, "attack": list,
-          "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
+          "was": str, "was_author": str, "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
 _KEYS = {
-    "strategy": ("id statement basis", "at by owner_role period"),
-    "objective": ("id statement basis", "supports at by derived author owner_role csf measure"),
-    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack"),
+    "strategy": ("id statement basis", "at by author owner_role period was was_author"),
+    "objective": ("id statement basis", "supports at by derived author owner_role csf measure was was_author"),
+    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack was was_author"),
     "task": ("id statement role kind basis measure", "creates conditions asked at by author match"),
 }
 _MEASURE = ("id kind question indicator", "target target_by target_why recorded_by")
 _MATCH = ("library", "id platform section starts goals")
-_PROSE = ("statement", "conditions", "asked", "period", "question", "indicator", "target", "target_why", "why",
+_PROSE = ("statement", "conditions", "asked", "period", "was", "question", "indicator", "target", "target_why", "why",
           "about")
 _LINK = ("child parent", "author")
 # the key each kind declares its upward links in
@@ -131,7 +131,7 @@ def label(record, fallback):
 
 def text_problems(key, text, cap=None):
     """Why one text value cannot be written: too long, not one line, or (for prose) shaped like an address."""
-    cap = cap or CAPS.get("why" if key == "target_why" else key, MAX_TEXT)
+    cap = cap or CAPS.get({"target_why": "why", "was": "statement"}.get(key, key), MAX_TEXT)
     if not text.strip():
         return ["empty"]
     if len(text) > cap:
@@ -311,6 +311,14 @@ def _nesting_problems(chain):
             for node in sorted(depth, key=sort_key) if depth[node] > limit]
 
 
+def _inferred_problems(chain, kind_of):
+    """An inferred record hangs over something: at least one link from an existing record beneath it."""
+    below = {parent for child, parent, _ in declarations(chain)
+             if child in kind_of and parent in kind_of and RANK[kind_of[child]] < RANK[kind_of[parent]]}
+    return [f"{label(r, kind)}: link: an inferred record needs a [[link]] from a record beneath it"
+            for kind in KINDS for r in chain[kind] if r.get("basis") == "inferred" and record_id(r) not in below]
+
+
 def _link_problems(chain, kind_of, effects):
     out = []
     for number, link in enumerate(chain.get("link", []), 1):
@@ -382,7 +390,7 @@ def chain_problems(chain, roles):
                     elif not may_link(kind, kind_of[target]):
                         found.append((key, f"{target} is a {kind_of[target]}; a {kind} {key} only a higher level"))
             out += [f"{name}: {key}: {what}" for key, what in found]
-    return out + _link_problems(chain, kind_of, effects) + _target_table_problems(chain) + _nesting_problems(chain)
+    return out + _inferred_problems(chain, kind_of) + _link_problems(chain, kind_of, effects) + _target_table_problems(chain) + _nesting_problems(chain)
 
 
 def chain_warnings(chain):
@@ -398,6 +406,30 @@ def _toml(path):
         raise Refused(f"{path.name!r}: nested too deeply") from None
     except ValueError as error:
         raise Refused(f"{path.name!r}: not TOML ({str(error)[:120]})") from None
+
+
+def _origin_problems(name, suggested, data):
+    """What may stand in chain/suggested.toml (what a model suggested, and what a person retyped of it) and what may
+    stand only there."""
+    out = []
+    for kind in KINDS:
+        values = data.get(kind)
+        for record in values if isinstance(values, list) else []:
+            if not isinstance(record, dict):
+                continue
+            who = label(record, kind)
+            retyped = "was" in record and "was_author" in record and record.get("basis") == "asserted"
+            if suggested and not (record.get("basis") == "inferred" or retyped):
+                out.append(f"{who}: basis: chain/{SUGGESTED} holds only inferred records and what a person retyped of "
+                           "one")
+            if not suggested and (record.get("basis") == "inferred" or "was" in record or "was_author" in record):
+                out.append(f"{who}: basis: an inferred record stands only in chain/{SUGGESTED}, not in {name}")
+    links = data.get("link")
+    for link in links if suggested and isinstance(links, list) else []:
+        if isinstance(link, dict) and not MODEL.fullmatch(str(link.get("author", ""))):
+            out.append(f"{label({'id': link.get('child')}, 'link')}: link: author: a link of chain/{SUGGESTED} is a "
+                       "model's, model:<name>")
+    return out
 
 
 def load_chain(folder):
@@ -432,6 +464,7 @@ def load_chain(folder):
                 chain[key].append(record)
                 if key in KINDS and record_id(record):
                     seen.setdefault(record_id(record), []).append(path.name)
+        problems += _origin_problems(name, path.name == SUGGESTED, data)
     for rid in sorted(seen, key=sort_key):
         if len(seen[rid]) > 1:
             where = ", ".join(map(repr, sorted(seen[rid])))[:200]

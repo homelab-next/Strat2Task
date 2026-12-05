@@ -108,6 +108,19 @@ def unaccepted(chain, records, rid):
     return chain.record(rid).get("basis") == "inferred" and not holds(chain, records, rid)
 
 
+def label(chain, records, answers, rid):
+    """Where a record's words came from, when a model had them first; None otherwise. It is never erased."""
+    record = chain.record(rid)
+    if record.get("basis") == "inferred":
+        who = confirmed_by(chain, records, rid) if holds(chain, records, rid) else []
+        end = f"accepted by {', '.join(who)}" if who else "not accepted"
+        return f"inferred by {record.get('author')}, {end}"
+    if "was_author" in record:
+        return (f"asserted by {str(record.get('by')).removeprefix('person:')} "
+                f"(was inferred by {record['was_author']})")
+    return None
+
+
 def traced(chain, records, rid):
     """{"level": the highest kind reached from rid, "through": every record reached over confirmed links to records
     confirmed or better (nearest first), "above": every other record declared above, with why it does not count}."""

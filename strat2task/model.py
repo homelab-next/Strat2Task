@@ -11,8 +11,9 @@ class Refused(Exception):
 
 KINDS = ("strategy", "objective", "effect", "task")
 PREFIX = {"strategy": "S", "objective": "O", "effect": "E", "task": "T"}     # id: <P>-<2 to 4 digits>
-BASIS = {"strategy": ("cited", "asserted"), "objective": ("cited", "asserted", "proposed"),
-         "effect": ("cited", "asserted", "proposed"), "task": ("cited", "asserted", "proposed")}
+BASIS = {"strategy": ("cited", "asserted", "inferred"), "objective": ("cited", "asserted", "proposed", "inferred"),
+         "effect": ("cited", "asserted", "proposed", "inferred"), "task": ("cited", "asserted", "proposed")}
+LINK_STATES = ("declined", "suggested", "proposed", "stale", "confirmed")
 EFFECT_KINDS = ("desired", "undesired")
 TASK_KINDS = ("hunt", "respond", "investigate", "route", "harden", "assess", "other")
 LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")

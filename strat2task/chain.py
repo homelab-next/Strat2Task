@@ -167,6 +167,10 @@ class Chain:
         return self._hashes_v1[rid]
 
     def problems_of(self, rid):
-        """The problems that stop rid: those naming it or anything above it, and those naming no record."""
-        mine = {rid, *self.ancestors(rid)}
+        """The problems that stop rid: those naming it or anything a person declared above it, and those naming no
+        record."""
+        self.record(rid)
+        declared = {node: [p for p in self._parents[node] if not by_model(self.link_authors[node, p])]
+                    for node in self._records}
+        mine = {rid, *self._walk(rid, declared)}
         return [p for p in self.problems if p.partition(":")[0] in mine or p.partition(":")[0] not in self._records]

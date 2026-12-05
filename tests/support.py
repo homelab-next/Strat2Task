@@ -206,3 +206,42 @@ def built(folder, task="T-01"):
     from strat2task.chain import Chain
     chain, found = Chain(folder), catalogue.load(folder)
     return tasking.build(chain, tasking.records(folder), found, task), chain, found
+
+
+# design 11.10: the second document, a task with nothing above it, and what a model suggests
+SOURCE2_NAME = "operations-plan-2027.txt"
+SOURCE2 = """Operations plan 2027 (invented example)
+
+Persistence work is planned once a year.
+Persistence on a workstation is found within one working day.
+"""
+O2 = {"id": "O-02", "statement": "Persistence on a workstation is found within one working day.",
+      "basis": "cited", "at": ["S2:L4"], "author": "person:a.rivera"}
+T6 = {"id": "T-06", "statement": "Hunt for new services installed on servers.", "role": "PD-WRL-006",
+      "kind": ["hunt"], "basis": "proposed", "author": "person:a.rivera",
+      "measure": [_measure("service-hunts-run", "mop", "Was the service hunt run this week?", "hunt runs per week",
+                           "1")],
+      "match": [{"library": "hunt", "id": "T1543.003"}]}
+MODEL = "model:local-example"
+E3 = {"id": "E-03", "kind": "desired", "statement": "Every new service on a server is known and explained.",
+      "basis": "inferred", "author": MODEL,
+      "measure": [{"id": "unexplained-services", "kind": "moe",
+                   "question": "How many services on servers have no known owner?",
+                   "indicator": "count at the weekly check"}]}
+LINK_T6 = {"child": "T-06", "parent": "E-03", "author": MODEL}
+TARGET_E2 = {"record": "E-02", "measure": "benign-explained-per-week", "target": "5", "by": MODEL,
+             "why": "one a working day"}
+CONFLICT = {"id": "C-01", "between": ["O-01", "O-02"], "about": "24 hours against one working day",
+            "author": MODEL}
+
+
+def suggestions(*kinds):
+    """What s2t suggest is given: {table: [entry]} of the named tables."""
+    every = {"effect": [E3], "link": [LINK_T6], "target": [TARGET_E2], "conflict": [CONFLICT]}
+    return copy.deepcopy({kind: every[kind] for kind in kinds or every})
+
+
+def with_t6():
+    data = example()
+    data["chain"]["task"].append(copy.deepcopy(T6))
+    return data["chain"]

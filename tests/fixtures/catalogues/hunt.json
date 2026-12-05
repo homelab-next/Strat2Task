@@ -48,6 +48,20 @@
     "windows": "drafted"
    },
    "title": "Scheduled Task"
+  },
+  {
+   "action_effect": "read-only",
+   "id": "T1543.003",
+   "kind": "plan",
+   "sections": [
+    "summary",
+    "steps"
+   ],
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "status": {
+    "windows": "drafted"
+   },
+   "title": "Windows Service"
   }
  ],
  "library": "hunt",

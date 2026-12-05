@@ -85,7 +85,7 @@ def add(folder, pairs, by, date):
 
 def state(chain, records, child, parent):
     """confirmed (an entry by a person who may confirm the child's level names both current hashes), stale (entries
-    for other versions) or proposed."""
+    for other versions), suggested (a model's, not answered) or proposed (a person's, not confirmed)."""
     found = []
     for entry in records.get("link", []):
         if (entry["child"], entry["parent"]) == (child, parent):
@@ -96,7 +96,9 @@ def state(chain, records, child, parent):
             found.append(entry)
     if any((e["child_sha256"], e["parent_sha256"]) == (chain.sha256(child), chain.sha256(parent)) for e in found):
         return "confirmed"
-    return "stale" if found else "proposed"
+    if found:
+        return "stale"
+    return "suggested" if by_model(chain.link_authors.get((child, parent), "")) else "proposed"
 
 
 def standing(chain, records):
@@ -123,3 +125,10 @@ def inverse(graph):
         for parent in graph[child]:
             out[parent].append(child)
     return out
+
+
+def beneath(chain, records, rid):
+    """What a subtree confirmation covers under rid: records reached over links that count as declared, and no
+    inferred record, which a person takes by name or by answering."""
+    found = reached(inverse(standing(chain, records)), rid)
+    return [one for one in found if chain.record(one).get("basis") != "inferred"]

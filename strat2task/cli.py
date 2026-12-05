@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, gaps, links, match, migrate, render, sources, status, tasking
+from . import catalogue, confirm, gaps, links, match, migrate, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import show, strings
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, dumps, sort_key
@@ -139,8 +139,10 @@ def _confirm(args):
     folder = _writable(args.data)
     ids = list(args.ids)
     if args.subtree:
-        chain = Chain(folder)
-        ids = [rid for given in args.ids for rid in chain.subtree(given)]
+        chain, records = Chain(folder), status.records(folder)
+        for given in args.ids:
+            chain.record(given)
+        ids = list(args.ids) + [rid for given in args.ids for rid in links.beneath(chain, records, given)]
     added = confirm.add(folder, ids, args.by, args.date, subtree=args.subtree)
     print(f"confirmed by {args.by}: {', '.join(added)}" if added else "nothing new to confirm")
     return 0
@@ -158,6 +160,12 @@ def _link(args):
         print(f"declared in chain/links.toml: {args.child} -> {args.parent}; not confirmed")
     else:
         print(f"already declared: {args.child} -> {args.parent}")
+    return 0
+
+
+def _suggest(args):
+    added = suggest.add(_writable(args.data), suggest.parse(args.file))
+    print("\n".join(["added to chain/suggested.toml, not accepted:", *added]) if added else "nothing new to add")
     return 0
 
 
@@ -416,6 +424,7 @@ def _parser():
     linked = command("link", _link, "declare that a record serves a higher one (chain/links.toml)")
     linked.add_argument("child")
     linked.add_argument("parent")
+    command("suggest", _suggest, "add what a model suggests, labelled, to chain/suggested.toml").add_argument("file")
     command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)

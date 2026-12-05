@@ -115,7 +115,8 @@ def unserved(chain, found, records=None):
     """The objectives nothing serves: no task beneath, or every task beneath has a gap in the work itself."""
     records = status.records(chain.folder) if records is None else records
     gapped = {g["task"] for g in found if g["type"] not in MEASURE_GAPS + CHAIN_GAPS}
-    return [rid for rid in chain.ids("objective") if set(beneath(chain, rid, records)) <= gapped]
+    return [rid for rid in chain.ids("objective")
+            if not status.unaccepted(chain, records, rid) and set(beneath(chain, rid, records)) <= gapped]
 
 
 def untraced(chain, records, rid):

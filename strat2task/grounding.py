@@ -72,7 +72,12 @@ def _record_problems(kind, record, span):
     if author is not None and not _author(author):
         out.append(("author", "not person:<name> or model:<name>"))
     if kind == "strategy" and basis == "proposed":
-        out.append(("basis", "a strategy is cited or asserted, never proposed"))
+        out.append(("basis", "a strategy is cited, asserted or inferred, never proposed"))
+    if basis == "inferred":
+        if not (isinstance(author, str) and MODEL.fullmatch(author)):
+            out.append(("author", "an inferred record needs author = \"model:<name>\""))
+        if at is not None:
+            out.append(("at", "an inferred record cites nothing"))
     if basis == "asserted":
         if model:
             out.append(("basis", "a model-authored record cannot be asserted"))
