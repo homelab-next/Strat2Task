@@ -1,7 +1,7 @@
 """Text of a tasking or a chain record, one section at a time. The first line always says what it rests on."""
 
 from . import documents, gaps, status, targets
-from .checks import strings, tables
+from .checks import label, show, strings, tables
 from .prompt import LEAD, SEEN, conflict_lines, held, target_text, to_heed
 
 SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case", "path")
@@ -172,6 +172,8 @@ def record_text(chain, states, found, rid, section):
              f"gaps: {len(mine)}")
 
     def line(one):
+        if chain.problems_of(one):
+            return f"{label({'id': one}, show(one))} {chain.kind(one)} [invalid]: (not served: it fails a check)"
         record = chain.record(one)
         basis = record["basis"] + (f" {', '.join(strings(record.get('at')))}" if record["basis"] == "cited" else "")
         return (f"{one} {chain.kind(one)} [{status.of(chain, states, one)}; {basis}]: {record['statement']}"

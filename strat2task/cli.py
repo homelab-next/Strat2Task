@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import ask, catalogue, confirm, documents, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
 from .chain import Chain
-from .checks import show, strings, tables
+from .checks import label as checks_label, show, strings, tables
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
@@ -292,7 +292,7 @@ def _list(args):
         words = "(not served: it fails a check)" if found == "invalid" else record["statement"]
         if found != "invalid":
             words += render.record_label(chain, records, rid) + _suggested(chain, records, rid)
-        print(f"{rid}  {chain.kind(rid):9}  {found:9}  {words}")
+        print(f"{checks_label({'id': rid}, show(rid))}  {chain.kind(rid):9}  {found:9}  {words}")
     return 0
 
 
@@ -311,6 +311,9 @@ def _trace(args):
     records = status.records(args.data)
     above = [args.id, *chain.ancestors(args.id)]
     for rid in above:
+        if chain.problems_of(rid):
+            print(f"{checks_label({'id': rid}, show(rid))}  {chain.kind(rid):9}  invalid    (not served: it fails a check)")
+            continue
         record = chain.record(rid)
         label = status.label(chain, records, records["answers"], rid)
         basis = ", ".join(one for one in [basis_of(record), label, *documents.notes(chain, rid)] if one)
