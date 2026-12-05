@@ -188,3 +188,12 @@ def rewrite(folder, chain):
 def example_catalogues():
     return {path.stem: json.loads(path.read_text(encoding="utf-8"))
             for path in sorted((FIXTURES / "catalogues").glob("*.json"))}
+
+
+def resolved(folder):
+    """(chain, catalogues, matches, gaps) of a strategy folder, with its accept records."""
+    from strat2task import catalogue, gaps, match
+    from strat2task.chain import Chain
+    chain, found = Chain(folder), catalogue.load(folder)
+    matches = match.resolve(chain, found)
+    return chain, found, matches, gaps.build(chain, found, matches, gaps.read(folder)["accept"])
