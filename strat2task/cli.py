@@ -8,10 +8,10 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, gaps, match, sources, status
+from . import catalogue, confirm, gaps, match, render, sources, status, tasking
 from .chain import Chain
 from .checks import show, strings
-from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, sort_key
+from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, dumps, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
 EXAMPLE = PACKAGE / "data" / "example"
@@ -298,6 +298,84 @@ def _coverage(args):
     return found.code
 
 
+def _task_id(chain, given):
+    rid = given.removeprefix("TK-")
+    if chain.kind(rid) != "task":
+        raise Refused(f"{rid} is not a task; only a task has a tasking")
+    return rid
+
+
+def _snapshots(folder):
+    """The snapshots, refused when any file is not loaded: a tasking says nothing about half of them."""
+    found = catalogue.load(folder)
+    if found.problems:
+        raise Refused("; ".join(found.problems[:5]))
+    return found
+
+
+def _built(folder, chain, catalogues, task):
+    """A tasking that the independent linter passes."""
+    out = tasking.build(chain, tasking.records(folder), catalogues, task)
+    wrong = tasking.problems(out, chain, catalogues)
+    if wrong:
+        raise Refused(f"TK-{task} does not pass its linter: " + "; ".join(wrong[:5]))
+    return out
+
+
+def _out_folder(args):
+    if args.out is None:
+        return sources.subfolder(_writable(args.data), "taskings", make=True)
+    out = Path(args.out)
+    if out.is_symlink():
+        raise Refused("--out is a link")
+    where, data = _writable(out).resolve(), args.data.resolve()
+    if any(where == data / name or data / name in where.parents
+           for name in ("sources", "chain", "records", "catalogues")):
+        raise Refused("--out is a folder the chain is read from")
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def _tasking(args):
+    if (args.id is None) != args.all:
+        print("usage: s2t tasking ID | --all [--out DIR]", file=sys.stderr)
+        return 2
+    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    if chain.problems:
+        raise Refused("the chain fails its checks: " + "; ".join(chain.problems[:5]))
+    tasks = chain.ids("task") if args.all else [_task_id(chain, args.id)]
+    built = [_built(args.data, chain, catalogues, task) for task in tasks]
+    if not args.all and args.out is None:
+        print(dumps(built[0]), end="")
+        return 0
+    out = _out_folder(args)
+    for one in built:                       # every target is looked at before any is written
+        for name in (f"{one['id']}.json", f"{one['id']}.md"):
+            if (out / name).is_symlink():
+                raise Refused(f"{name} is a link, so nothing is written")
+    for one in built:
+        sources.write_text(out / f"{one['id']}.json", dumps(one))
+        sources.write_text(out / f"{one['id']}.md", render.markdown(one))
+        print(render.header(one) + f" | written {one['id']}")
+    return 0
+
+
+def _get(args):
+    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    if args.id.startswith("TK-"):
+        task = _task_id(chain, args.id)
+        _loaded(args.data, task)
+        print(render.text(_built(args.data, chain, catalogues, task), args.section), end="")
+        return 0
+    chain = _loaded(args.data, args.id)
+    if args.section not in render.RECORD_SECTIONS:
+        raise Refused(f"a chain record has no section {args.section}; ask for the tasking, TK-<task id>")
+    records = gaps.read(args.data)
+    found = gaps.build(chain, catalogues, match.resolve(chain, catalogues), records["accept"])
+    print(render.record_text(chain, status.records(args.data), found, args.id, args.section), end="")
+    return 0
+
+
 def _parser():
     top = argparse.ArgumentParser(prog="s2t", description="From a strategy to taskings. It takes no action.")
     top.add_argument("--data", help="the strategy folder (also S2T_DATA)")
@@ -329,6 +407,13 @@ def _parser():
     command("match", _match, "what the snapshots hold for each task").add_argument("id", nargs="?")
     command("gaps", _gaps, "what nothing does, worst first").add_argument("--type", choices=GAP_TYPES)
     command("coverage", _coverage, "per strategy and objective: matched, gaps, measures not recorded")
+    written = command("tasking", _tasking, "write the tasking of a task, or of all")
+    written.add_argument("id", nargs="?")
+    written.add_argument("--all", action="store_true")
+    written.add_argument("--out", help="a folder for JSON and Markdown (--all: default <data>/taskings)")
+    one = command("get", _get, "one section of a record or a tasking")
+    one.add_argument("id", help="a chain record, or TK-<task id>")
+    one.add_argument("--section", choices=render.SECTIONS, default="summary")
     actions = command("gap", _gap, "a person's record on one gap").add_subparsers(dest="action", required=True)
     accepted = actions.add_parser("accept", help="accept it until a date; it stays listed")
     accepted.add_argument("--why", required=True)

@@ -8,7 +8,7 @@ import json
 import re
 import shlex
 
-from . import __version__, checks, gaps, match, status
+from . import __version__, checks, gaps, match, prompt, status
 from .checks import strings, tables
 from .model import CHAIN_STATUS, SCHEMAS, Refused, sha256 as hash_of, sort_key
 
@@ -121,6 +121,7 @@ def build(chain, records_, catalogues, task_id):
         "for": {"case": None, "case_reason": "the export for CASE is not built yet",
                 "path": None, "path_reason": "the export for PATH is not built yet"},
     }
+    out["prompt"] = prompt.build(out)
     out["header"]["tasking_sha256"] = sha256(out)
     return out
 

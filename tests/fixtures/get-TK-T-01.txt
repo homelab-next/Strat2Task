@@ -1,0 +1,5 @@
+status: confirmed (chain) | rests on: hunt T1053.005 windows drafted (snapshot 2026-12-05) | gaps: 0
+Task T-01 [PD-WRL-006 Threat Analysis]: Hunt for scheduled-task persistence on workstations.
+  creates E-01 Every new scheduled task on a workstation is known and explained.   (confirmed, a.rivera)
+  for     O-01 An intruder's persistence on a workstation is found within 24 hours.   (cited S1:L6)
+  for     S-01 Stolen staff credentials must not give an intruder a lasting hold on our systems.   (cited S1:L3)
