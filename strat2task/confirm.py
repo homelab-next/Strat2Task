@@ -15,6 +15,7 @@ from .checks import show
 from .model import Refused, sort_key
 
 MAX_RECORDS = 2_000_000                     # bytes of one records file
+MAX_VALUE = 500                             # characters of one value in one
 CONFIRM_KEYS = ("id", "sha256", "by", "date")
 REVIEW_KEYS = ("id", "sha256", "by", "date", "verdict", "notes")
 VERDICTS = ("pass", "fail")
@@ -43,7 +44,8 @@ def read_records(folder, name, keys):
         raise Refused(f"records/{name}.toml: not TOML") from None
     entries = data.get(name)
     if set(data) != {name} or not isinstance(entries, list) or not all(
-            isinstance(e, dict) and set(e) == set(keys) and all(isinstance(v, str) for v in e.values())
+            isinstance(e, dict) and set(e) == set(keys)
+            and all(isinstance(v, str) and len(v) <= MAX_VALUE and v.isprintable() for v in e.values())
             for e in entries):
         raise Refused(f"records/{name}.toml: not a list of [[{name}]] tables with {', '.join(keys)}")
     return entries
@@ -103,7 +105,7 @@ def read(folder):
     return read_records(folder, "confirm", CONFIRM_KEYS)
 
 
-def check_line(key, value, cap=500):
+def check_line(key, value, cap=MAX_VALUE):
     if not isinstance(value, str) or not value.strip() or len(value) > cap or not value.isprintable():
         raise Refused(f"{key}: one line of 1 to {cap} characters")
     return value

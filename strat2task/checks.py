@@ -97,6 +97,12 @@ def _plain(text):
     return not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp", "Cs") for c in text)
 
 
+def label(record, fallback):
+    """The record's ID as the start of a message; a long or unprintable one is not repeated."""
+    rid = record_id(record)
+    return rid if rid and len(rid) <= 40 and _plain(rid) and ":" not in rid else fallback
+
+
 def text_problems(key, text, cap=None):
     """Why one text value cannot be written: too long, not one line, or (for prose) shaped like an address."""
     cap = cap or CAPS.get(key, MAX_TEXT)
@@ -259,7 +265,9 @@ def _nesting_problems(chain):
     reach = {node: _reach(graph, node) for node in graph}
     cycles = {tuple(sorted((m for m in reach[node] if node in reach[m]), key=sort_key))
               for node in graph if node in reach[node]}
-    out = [f"{cycle[0]}: supports: a cycle among {', '.join(cycle)}" for cycle in sorted(cycles)]
+    named = {node: label({"id": node}, "objective") for node in graph}
+    out = [f"{named[cycle[0]]}: supports: a cycle among {', '.join(named[n] for n in cycle)}"
+           for cycle in sorted(cycles)]
     if out:
         return out
     depth, left = {}, set(graph)
@@ -269,7 +277,7 @@ def _nesting_problems(chain):
             depth[node] = 1 + max((depth[s] for s in graph[node] if s in depth), default=0)
         left -= set(ready)
     limit = CAPS["objective_depth"]
-    return [f"{node}: supports: objectives are nested {depth[node]} deep, more than {limit}"
+    return [f"{named[node]}: supports: objectives are nested {depth[node]} deep, more than {limit}"
             for node in sorted(depth, key=sort_key) if depth[node] > limit]
 
 
@@ -284,7 +292,7 @@ def chain_problems(chain, roles):
     for kind in KINDS:
         for number, record in enumerate(chain[kind], 1):
             rid = record_id(record)
-            label = rid if rid and len(rid) <= 40 and _plain(rid) else f"{kind} number {number}"
+            name = label(record, f"{kind} number {number}")
             found = _record_problems(kind, record, roles)
             if kind in LINKS:
                 key, allowed = LINKS[kind]
@@ -299,13 +307,13 @@ def chain_problems(chain, roles):
                                            f"{' or '.join(allowed)}"))
                 if kind == "task" and targets and all(effects.get(t, {}).get("kind") == "undesired" for t in targets):
                     found.append((key, "a task creates at least one desired effect, not only undesired ones"))
-            out += [f"{label}: {key}: {what}" for key, what in found]
+            out += [f"{name}: {key}: {what}" for key, what in found]
     return out + _nesting_problems(chain)
 
 
 def chain_warnings(chain):
     """What a reviewer must answer; wording cannot be judged by pattern alone."""
-    return [f"{record_id(r)}: statement: ways-and-means: an objective states a result, not how it is reached"
+    return [f"{label(r, 'objective')}: statement: ways-and-means: an objective states a result, not how it is reached"
             for r in chain["objective"] if isinstance(r.get("statement"), str) and _WAYS.search(r["statement"])]
 
 
@@ -348,7 +356,8 @@ def load_chain(folder):
                     seen.setdefault(record_id(record), []).append(path.name)
     for rid in sorted(seen, key=sort_key):
         if len(seen[rid]) > 1:
-            problems.append(f"{rid[:40]}: id: used more than once, in {', '.join(sorted(seen[rid]))[:200]}")
+            where = ", ".join(map(repr, sorted(seen[rid])))[:200]
+            problems.append(f"{label({'id': rid}, show(rid))}: id: used more than once, in {where}")
     for kind in KINDS:
         for record in chain[kind]:
             for key in ("measure", "match"):            # the order of tables in a file means nothing

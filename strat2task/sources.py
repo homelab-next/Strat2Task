@@ -93,7 +93,7 @@ def _stored(entry):
 
 def _entry_ok(entry):
     return (isinstance(entry, dict) and isinstance(entry.get("id"), str) and bool(_SID.fullmatch(entry["id"]))
-            and isinstance(entry.get("name"), str) and len(entry["name"]) <= MAX_NAME
+            and isinstance(entry.get("name"), str) and len(entry["name"]) <= MAX_NAME and entry["name"].isprintable()
             and isinstance(entry.get("sha256"), str) and bool(_SHA.fullmatch(entry["sha256"])))
 
 
@@ -195,20 +195,35 @@ def parse_locator(locator):
     return f"S{match[1]}", first, last
 
 
+def reader(folder, manifest):
+    """span(locator) over a folder, each stored copy read once and only if it still has its hash."""
+    read = {}
+
+    def lines_of_source(source_id):
+        if source_id not in read:
+            entry = entry_of(manifest, source_id)
+            why = changed(folder, entry)
+            read[source_id] = why or _lines(stored_bytes(folder, entry))
+        if isinstance(read[source_id], str):
+            raise Refused(read[source_id])
+        return read[source_id]
+
+    def span(locator):
+        source_id, first, last = parse_locator(locator)
+        try:
+            lines = lines_of_source(source_id)
+        except UnicodeDecodeError:
+            raise Refused(f"source {source_id}: not UTF-8 text") from None
+        if last > len(lines):
+            raise Refused(f"bad locator {locator!r}: the source has {len(lines)} lines")
+        text = "\n".join(lines[first - 1:last])
+        if len(text) > MAX_SPAN:
+            raise Refused(f"bad locator {locator!r}: over {MAX_SPAN} characters; cite a smaller part")
+        return text
+
+    return span
+
+
 def span(folder, manifest, locator):
     """The text of the lines a locator names, from a stored copy that still has its hash."""
-    source_id, first, last = parse_locator(locator)
-    entry = entry_of(manifest, source_id)
-    why = changed(folder, entry)
-    if why:
-        raise Refused(why)
-    try:
-        lines = _lines(stored_bytes(folder, entry))
-    except UnicodeDecodeError:
-        raise Refused(f"source {source_id}: not UTF-8 text") from None
-    if last > len(lines):
-        raise Refused(f"bad locator {locator!r}: the source has {len(lines)} lines")
-    text = "\n".join(lines[first - 1:last])
-    if len(text) > MAX_SPAN:
-        raise Refused(f"bad locator {locator!r}: over {MAX_SPAN} characters; cite a smaller part")
-    return text
+    return reader(folder, manifest)(locator)

@@ -259,7 +259,7 @@ def _gaps(args):
         print(f"    {gap['why']}")
         for entry in found.records["note"]:
             if gaps.key_of(entry) == gaps.key_of(gap):
-                print(f"    note {entry['by']!r} {entry['date']!r}: {entry['text']!r}")
+                print(f"    note {entry['by']} {entry['date']}: {entry['text']}")
     for name in ("accept", "note"):
         for entry in gaps.unused(found.gaps, found.records[name]):
             print(f"unused {name} record: {show(entry['task'])} {show(entry['type'])} {show(entry['wanted'])}")

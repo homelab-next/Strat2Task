@@ -7,8 +7,8 @@ All of it is code over the text of the cited lines; nothing in a source can inst
 import re
 
 from . import sources
-from .checks import PERSON, record_id, show, strings, tables
-from .model import KINDS, Refused
+from .checks import MAX_LIST, PERSON, label, show, strings, tables
+from .model import CAPS, KINDS, Refused
 
 _QUOTES = str.maketrans({**dict.fromkeys("‘’‚‛", "'"), **dict.fromkeys("“”„‟", '"')})
 _NUMBER = re.compile(r"[0-9]+(?:[.,][0-9]+)*")
@@ -85,7 +85,8 @@ def _record_problems(kind, record, span):
     if record.get("derived") is True and basis != "cited":
         out.append(("derived", "only a cited record is derived"))
     spans = []
-    for locator in strings(at) if basis != "asserted" else []:
+    cited = strings(at)[:MAX_LIST]
+    for locator in cited if basis != "asserted" else []:
         try:
             spans.append(span(locator))
         except Refused as error:
@@ -94,8 +95,8 @@ def _record_problems(kind, record, span):
         statement = record.get("statement")
         if not strings(at):
             out.append(("at", "a cited record needs its source lines"))
-        elif isinstance(statement, str) and len(spans) == len(strings(at)):
-            where = ", ".join(strings(at))[:100]
+        elif isinstance(statement, str) and len(statement) <= CAPS["statement"] and len(spans) == len(cited):
+            where = ", ".join(cited)[:100]
             if record.get("derived") is True and kind != "strategy":
                 known = set(_NUMBER.findall("\n".join(spans)))
                 out += [("statement", f"the number {number} is not in {where}")
@@ -115,11 +116,9 @@ def problems(chain, manifest, folder):
         if why:
             out.append(f"sources: {entry['id']}: {why}")
 
-    def span(locator):
-        return sources.span(folder, manifest, locator)
-
+    span = sources.reader(folder, manifest)
     for kind in KINDS:
-        for record in chain[kind]:
-            label = record_id(record)[:40] or kind
-            out += [f"{label}: {key}: {what}" for key, what in _record_problems(kind, record, span)]
+        for record in chain[kind][:CAPS["records_per_kind"]]:
+            name = label(record, kind)
+            out += [f"{name}: {key}: {what}" for key, what in _record_problems(kind, record, span)]
     return out
