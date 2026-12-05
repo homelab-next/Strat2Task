@@ -1,0 +1,58 @@
+{
+ "content_sha256": "9d8d3672a68533c1ecbc63ab7d646b8669d99829105cae67b338614f836097cc",
+ "items": [
+  {
+   "action_effect": "read-only",
+   "id": "T1053",
+   "kind": "plan",
+   "sections": [
+    "summary",
+    "steps"
+   ],
+   "sha256": "885bfcc49c59b4c23f0a64fde5a86dcddcf459c455b493e7ce9afe7d891495c3",
+   "status": {
+    "linux": "skeleton",
+    "windows": "drafted"
+   },
+   "title": "Scheduled Task/Job"
+  },
+  {
+   "action_effect": "read-only",
+   "id": "T1053.003",
+   "kind": "plan",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "59f73836651fcfc127ea960f8d2c036365b17a517320aeafc9ab075dba8aa1fa",
+   "status": {
+    "linux": "skeleton"
+   },
+   "title": "Cron"
+  },
+  {
+   "action_effect": "read-only",
+   "id": "T1053.005",
+   "kind": "plan",
+   "sections": [
+    "summary",
+    "hypothesis",
+    "evidence",
+    "steps",
+    "benign",
+    "disposition",
+    "next",
+    "blind"
+   ],
+   "sha256": "eb766f7219510bb7cbcd25038c78c818197c16e42bc3f286a50f76d47dc984de",
+   "status": {
+    "windows": "drafted"
+   },
+   "title": "Scheduled Task"
+  }
+ ],
+ "library": "hunt",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {}
+}

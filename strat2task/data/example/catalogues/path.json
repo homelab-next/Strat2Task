@@ -1,0 +1,37 @@
+{
+ "content_sha256": "98a08de1d2da0f967325ea4b3b391bf1bac704e9e9866555e0971bacaed8d987",
+ "items": [
+  {
+   "id": "assets",
+   "kind": "inventory",
+   "sections": [],
+   "sha256": "62abbf4655b3717b889e14e334367f434bebed2363196d31c1261f8cc3040949",
+   "status": "listed",
+   "title": "Asset inventory"
+  },
+  {
+   "id": "host-accounts",
+   "kind": "pivot",
+   "sections": [],
+   "sha256": "beb322b6c7642a6ceb781983358fed6d8f6b9fe92ed7aefd5ac5b0115f94152c",
+   "status": "listed",
+   "title": "Accounts seen on a host"
+  }
+ ],
+ "library": "path",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {
+  "reach": {
+   "host": [
+    "account"
+   ]
+  },
+  "types": [
+   "account",
+   "address",
+   "host"
+  ]
+ }
+}

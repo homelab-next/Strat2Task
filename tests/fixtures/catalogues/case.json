@@ -1,0 +1,36 @@
+{
+ "content_sha256": "243062057623d5e50fabaf4c419e877bbcca42ce6d4634e052167b4f5a3c2458",
+ "items": [
+  {
+   "id": "containment",
+   "kind": "loop",
+   "sections": [],
+   "sha256": "b2ad0f3122d1f911ecb80fa0aa07748a02ceeca98fc441fde0f6f96503eeb7d8",
+   "status": "planned",
+   "title": "Containment"
+  },
+  {
+   "id": "investigation",
+   "kind": "loop",
+   "sections": [],
+   "sha256": "9d927d486848c46c59870fbaff89eb7db890d4614a3e58ef8591119c2f596be0",
+   "status": "built",
+   "title": "Investigation"
+  }
+ ],
+ "library": "case",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {
+  "measures": [
+   "benign-explained-per-week",
+   "creator-explained",
+   "groups-restricted",
+   "hunts-run",
+   "quarterly-checks",
+   "removals-planned",
+   "unexplained-scheduled-tasks"
+  ]
+ }
+}

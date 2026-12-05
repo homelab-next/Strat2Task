@@ -19,6 +19,7 @@ LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
 KIND_LIBRARY = {"hunt": "hunt", "respond": "clear", "investigate": "case", "route": "path",
                 "harden": "harden", "assess": "assess", "other": None}
 MEASURE_KINDS = ("mop", "moe")
+ACTION_EFFECTS = ("read-only", "changes", "destructive")       # CLEAR's label, called action_effect here
 GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
              "no-route", "weak-item", "no-target", "not-recorded")
 WEAK = ("skeleton", "not-covered", "planned", "weak-fit")

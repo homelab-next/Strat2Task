@@ -133,7 +133,7 @@ def make_folder(tmp, sources=None, chain=None, roles=None, catalogues=None, reco
     texts = EXAMPLE["sources"] if sources is None else sources
     chain = EXAMPLE["chain"] if chain is None else chain
     roles = EXAMPLE["roles"] if roles is None else roles
-    catalogues = EXAMPLE.get("catalogues", {}) if catalogues is None else catalogues
+    catalogues = example_catalogues() if catalogues is None else catalogues
     folder = Path(tmp) / "strategy"
     originals = Path(tmp) / "originals"
     folder.mkdir()
@@ -183,3 +183,8 @@ def confirm_example(folder, ids=CONFIRMED):
 def rewrite(folder, chain):
     for kind, entries in chain.items():
         (folder / "chain" / f"{kind}.toml").write_text(chain_toml(kind, entries), encoding="utf-8")
+
+
+def example_catalogues():
+    return {path.stem: json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((FIXTURES / "catalogues").glob("*.json"))}

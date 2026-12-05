@@ -1,0 +1,30 @@
+{
+ "content_sha256": "1f0a594ffcd57365d46982ee40bd8f79d75967dbca91e03729ad776dbef30c72",
+ "items": [
+  {
+   "id": "T1053.005",
+   "kind": "response",
+   "sections": [
+    "summary",
+    "mitigations",
+    "locate"
+   ],
+   "sha256": "4ff1f823fb636f71abfdf3200caaf075078acef742f75df2f12ca87fad2ba631",
+   "status": "drafted",
+   "title": "Scheduled Task"
+  },
+  {
+   "id": "planner",
+   "kind": "planner",
+   "sections": [],
+   "sha256": "61910ab89384a5765042f2523b64531d7c22ad25f7fae64d7558cdd4d83552e8",
+   "status": "drafted",
+   "title": "Plan the response to an incident"
+  }
+ ],
+ "library": "clear",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {}
+}
