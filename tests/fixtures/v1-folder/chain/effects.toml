@@ -1,0 +1,34 @@
+schema = "s2t-chain/1"
+
+[[effect]]
+id = "E-01"
+supports = ["O-01"]
+kind = "desired"
+statement = "Every new scheduled task on a workstation is known and explained."
+basis = "proposed"
+author = "person:a.rivera"
+attack = ["T1053.005"]
+
+[[effect.measure]]
+id = "unexplained-scheduled-tasks"
+kind = "moe"
+question = "How many scheduled tasks on workstations have no known owner?"
+indicator = "count at the weekly check"
+target = "0"
+target_by = "person:a.rivera"
+recorded_by = "case:unexplained-scheduled-tasks"
+
+[[effect]]
+id = "E-02"
+supports = ["O-01"]
+kind = "undesired"
+statement = "Analysts spend the week explaining routine software updates."
+basis = "asserted"
+by = "person:a.rivera"
+
+[[effect.measure]]
+id = "benign-explained-per-week"
+kind = "moe"
+question = "How much analyst time goes on explaining routine updates?"
+indicator = "benign explanations written per week"
+recorded_by = "case:benign-explained-per-week"

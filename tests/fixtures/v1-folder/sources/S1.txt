@@ -1,0 +1,6 @@
+Security strategy 2027 (invented example)
+
+1. Stolen staff credentials must not give an intruder a lasting hold on our systems.
+2. We must know within one working day when a workstation runs code we did not approve.
+
+By the end of 2027, an intruder's persistence on a workstation is found within 24 hours.

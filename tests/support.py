@@ -175,8 +175,9 @@ DATE = "2026-12-05"
 
 
 def confirm_example(folder, ids=CONFIRMED):
+    """Confirm the records and the links among them."""
     from strat2task import confirm
-    confirm.add(folder, list(ids), "a.rivera", DATE)
+    confirm.add(folder, list(ids), "a.rivera", DATE, subtree=True)
     return folder
 
 

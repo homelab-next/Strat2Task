@@ -1,0 +1,47 @@
+[[confirm]]
+id = "E-01"
+sha256 = "c174de2363c20df0bf2d7a4d14e74038da23ef717f590cd7f33be8b0a77ce8b4"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "E-02"
+sha256 = "30525747fb29843ff3130589cfef40172540d4e4b644a54ea2063561139df311"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "O-01"
+sha256 = "ae58ce450680a24553468db5cd9840c3e73b02a973b9ebd377f241fb904e39e7"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "S-01"
+sha256 = "dd803c763bc0886cc8032be9a43bbc24288a812e30d95707ae48bf2d66a12e12"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "T-01"
+sha256 = "9ea68dd6564e61cf65d9cfb8b322f1949b8129c3ded95706068b3bd284ba109b"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "T-02"
+sha256 = "434d1376bbb432cfe77423c4174074499cb7a6632771e77b3404e7ed2a2fa467"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "T-03"
+sha256 = "038c6ed6d568fcae1c7c760dc16516043e2a0e95b438d166575d48cdef5de1d2"
+by = "a.rivera"
+date = "2026-12-05"
+
+[[confirm]]
+id = "T-04"
+sha256 = "f42b7f8141775fe23a8b828cfa8a385adc0ed796d5c9171aa909cd4f85c375e4"
+by = "a.rivera"
+date = "2026-12-05"

@@ -1,14 +1,18 @@
-"""A strategy folder loaded and checked: records, the links upward, and each record's hash.
+"""A strategy folder loaded and checked: records, the links upward, and each record's own hash.
 
-A record's hash covers the record, the hashes of everything it supports or creates (so a change above is a change
-here) and the SHA-256 of every source it cites, read as the file is now.
+A record's own hash covers what it says: not its links upward, its locators, the sources' bytes or its measures'
+targets; for a derived record also the folded text of the cited lines. A confirmation names it. A link has its own
+confirmation, by both ends' hashes (links.py). sha256_v1 is the hash of the first scheme, kept to migrate it.
 """
 
 import hashlib
 from pathlib import Path
 
 from . import checks, grounding, sources
-from .model import KINDS, Refused, nearest, sha256, sort_key
+from .model import KINDS, Refused, canonical, nearest, sha256, sort_key
+
+NOT_OWN = ("supports", "creates", "at", "ref")              # left out of a record's own hash
+TARGET_KEYS = ("target", "target_by", "target_why")         # and these of each measure
 
 
 class Chain:
@@ -36,11 +40,12 @@ class Chain:
                     self._records.setdefault(rid, record)
                     self._kinds.setdefault(rid, kind)
         self._parents = {rid: self._linked(rid) for rid in self._records}
+        self._parents_v1 = {rid: list(self._parents[rid]) for rid in self._records}
         self._children = {rid: [] for rid in self._records}
         for rid in sorted(self._records, key=sort_key):
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
-        self._hashes, self._sources = {}, {}
+        self._hashes, self._hashes_v1, self._sources = {}, {}, {}
 
     def _linked(self, rid):
         kind = self._kinds[rid]
@@ -65,6 +70,11 @@ class Chain:
     def parents(self, rid):
         self.record(rid)
         return list(self._parents[rid])
+
+    def parents_v1(self, rid):
+        """The parents the first scheme knew: supports and creates."""
+        self.record(rid)
+        return list(self._parents_v1[rid])
 
     def children(self, rid):
         self.record(rid)
@@ -106,24 +116,50 @@ class Chain:
                 found[f"S{match[1]}"] = self._source_sha256(f"S{match[1]}")
         return found
 
+    def sha256_v1(self, rid):
+        return self.sha256(rid)
+
+    def _cited_texts(self, record):
+        """The folded text of each cited span of a derived record."""
+        span = sources.reader(self.folder, self.manifest)
+        out = []
+        for locator in checks.strings(record.get("at"))[:checks.MAX_LIST]:
+            try:
+                out.append(grounding.fold(span(locator)))
+            except Refused:
+                out.append("missing")
+        return sorted(out)
+
     def sha256(self, rid):
-        """The hash a confirmation names."""
+        """The record's own hash: what a confirmation names."""
+        record = {key: value for key, value in self.record(rid).items() if key not in NOT_OWN}
+        measures = record.get("measure")
+        if isinstance(measures, list):                      # sorted again: a target must not decide the order
+            record["measure"] = sorted(({k: v for k, v in m.items() if k not in TARGET_KEYS} if isinstance(m, dict)
+                                        else m for m in measures), key=canonical)
+        body = {"own": record}
+        if record.get("derived") is True:
+            body["cited"] = self._cited_texts(self.record(rid))
+        return sha256(body)
+
+    def sha256_v1(self, rid):
+        """The hash of the first scheme: the record, everything above it and the sources it cites."""
         self.record(rid)
         # parents first, without recursion; a record on a cycle (already refused by the checks) counts as it stands
         stack, opened = [rid], set()
         while stack:
             node = stack[-1]
-            waiting = [p for p in self._parents[node] if p not in self._hashes and p not in opened]
-            if node not in self._hashes and waiting and node not in opened:
+            waiting = [p for p in self._parents_v1[node] if p not in self._hashes_v1 and p not in opened]
+            if node not in self._hashes_v1 and waiting and node not in opened:
                 opened.add(node)
                 stack += waiting
                 continue
             stack.pop()
-            if node not in self._hashes:
+            if node not in self._hashes_v1:
                 record = self._records[node]
-                self._hashes[node] = sha256({"record": record, "sources": self._cited(record),
-                                             "above": sorted(self._hashes.get(p, "cycle") for p in self._parents[node])})
-        return self._hashes[rid]
+                self._hashes_v1[node] = sha256({"record": record, "sources": self._cited(record),
+                                             "above": sorted(self._hashes_v1.get(p, "cycle") for p in self._parents_v1[node])})
+        return self._hashes_v1[rid]
 
     def problems_of(self, rid):
         """The problems that stop rid: those naming it or anything above it, and those naming no record."""

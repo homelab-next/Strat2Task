@@ -6,19 +6,19 @@ and written by the same two functions.
 
 import datetime
 import re
-import tomllib
 from pathlib import Path
 
-from . import sources, tomlout
 from .chain import Chain
 from .checks import show
 from .model import Refused, sort_key
+from .sources import MAX_VALUE, read_records, write_records
 
-MAX_RECORDS = 2_000_000                     # bytes of one records file
-MAX_VALUE = 500                             # characters of one value in one
 CONFIRM_KEYS = ("id", "sha256", "by", "date")
 REVIEW_KEYS = ("id", "sha256", "by", "date", "verdict", "notes")
 VERDICTS = ("pass", "fail")
+SCHEME = 2                                  # what a confirmation's hash covers: the record's own hash
+CONFIRM_MARKS = {"scheme": int, "migrated": bool}
+REVIEW_MARKS = {"migrated": bool}
 _MODEL = re.compile(r"model:[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 
@@ -31,31 +31,6 @@ def check_date(value):
         except ValueError:
             pass
     raise Refused(f"date: {show(value)} is not a real YYYY-MM-DD date")
-
-
-def read_records(folder, name, keys):
-    """The entries of records/<name>.toml: tables of exactly these text keys."""
-    path = sources.subfolder(folder, "records") / f"{name}.toml"
-    if not path.exists() and not path.is_symlink():
-        return []
-    try:
-        data = tomllib.loads(sources.read_regular(path, MAX_RECORDS).decode("utf-8"))
-    except (ValueError, RecursionError):
-        raise Refused(f"records/{name}.toml: not TOML") from None
-    entries = data.get(name)
-    if set(data) != {name} or not isinstance(entries, list) or not all(
-            isinstance(e, dict) and set(e) == set(keys)
-            and all(isinstance(v, str) and len(v) <= MAX_VALUE and v.isprintable() for v in e.values())
-            for e in entries):
-        raise Refused(f"records/{name}.toml: not a list of [[{name}]] tables with {', '.join(keys)}")
-    return entries
-
-
-def write_records(folder, name, entries):
-    text = tomlout.dumps({name: entries})
-    if len(text.encode("utf-8")) > MAX_RECORDS:
-        raise Refused(f"records/{name}.toml would be over {MAX_RECORDS} bytes")
-    sources.write_text(sources.subfolder(folder, "records", make=True) / f"{name}.toml", text)
 
 
 def person(roles, by):
@@ -84,25 +59,43 @@ def loaded(folder, rid):
     return chain, kind
 
 
-def add(folder, ids, by, date):
-    """Confirm the current version of each record; the IDs newly written. One refusal writes nothing."""
+def entries(folder):
+    """records/confirm.toml as written."""
+    return read_records(folder, "confirm", CONFIRM_KEYS, CONFIRM_MARKS)
+
+
+def reviews(folder):
+    return read_records(folder, "review", REVIEW_KEYS, REVIEW_MARKS)
+
+
+def add(folder, ids, by, date, subtree=False):
+    """Confirm the current version of each record; the IDs newly written. One refusal writes nothing. With subtree,
+    each link a person declared between two of these records is confirmed too."""
     folder = Path(folder)
     check_date(date)
-    entries = read_records(folder, "confirm", CONFIRM_KEYS)
-    known = {(e["id"], e["sha256"], e["by"]) for e in entries}
-    added = []
+    old = entries(folder)
+    known = {(e["id"], e["sha256"], e["by"]) for e in old}
+    added, confirmed = [], set()
+    chain = None
     for rid in sorted(set(ids), key=sort_key):
         chain, kind = loaded(folder, rid)
         may_confirm(chain.roles, by, kind)
+        confirmed.add(rid)
         if (rid, chain.sha256(rid), by) not in known:
-            added.append({"id": rid, "sha256": chain.sha256(rid), "by": by, "date": date})
+            added.append({"id": rid, "sha256": chain.sha256(rid), "by": by, "date": date, "scheme": SCHEME})
     if added:
-        write_records(folder, "confirm", entries + added)
+        write_records(folder, "confirm", old + added)
+    if subtree and chain is not None:
+        from . import links                 # links asks this module who may confirm
+        pairs = [(child, parent) for child, parent, author in links.declared(chain)
+                 if child in confirmed and parent in confirmed and not author.startswith("model:")]
+        links.add(folder, pairs, by, date)
     return [e["id"] for e in added]
 
 
 def read(folder):
-    return read_records(folder, "confirm", CONFIRM_KEYS)
+    """Every confirmation of records/confirm.toml, without the marks of how it was written."""
+    return [{key: e[key] for key in CONFIRM_KEYS} for e in entries(folder)]
 
 
 def check_line(key, value, cap=MAX_VALUE):
@@ -120,8 +113,8 @@ def review(folder, rid, by, date, verdict, notes):
     chain, _ = loaded(folder, rid)
     if not _MODEL.fullmatch(str(by)) and by not in chain.roles["people"]:
         raise Refused(f"by: {show(by)} is neither a person of roles.toml nor model:<name>")
-    entries = read_records(folder, "review", REVIEW_KEYS)
+    old = reviews(folder)
     entry = {"id": rid, "sha256": chain.sha256(rid), "by": by, "date": date, "verdict": verdict, "notes": notes}
-    mine = [e for e in entries if (e["id"], e["by"]) == (rid, by)]
+    mine = [{k: e[k] for k in REVIEW_KEYS} for e in old if (e["id"], e["by"]) == (rid, by)]
     if not mine or mine[-1] != entry:
-        write_records(folder, "review", entries + [entry])
+        write_records(folder, "review", old + [entry])

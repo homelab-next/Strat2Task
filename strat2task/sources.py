@@ -11,8 +11,10 @@ import os
 import re
 import stat
 import tempfile
+import tomllib
 from pathlib import Path
 
+from . import tomlout
 from .model import SCHEMAS, Refused, dumps
 
 MAX_SOURCE = 2_000_000                      # bytes
@@ -22,6 +24,8 @@ MAX_NAME = 200
 MAX_LINES = 50                              # in one locator
 MAX_SPAN = 20_000                           # characters
 MAX_MANIFEST = 1_000_000
+MAX_RECORDS = 2_000_000                     # bytes of one records file
+MAX_VALUE = 500                             # characters of one value in one
 
 LOCATOR = re.compile(r"S([1-9][0-9]{0,2}):L([1-9][0-9]{0,6})(?:-([1-9][0-9]{0,6}))?")
 _SID = re.compile(r"S[1-9][0-9]{0,2}")
@@ -75,6 +79,41 @@ def write_text(path, text):
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def _record_value(value, kind):
+    """Whether one value of a records file is of its kind: text, a list of text, or exactly a number or true/false."""
+    if kind is str:
+        return isinstance(value, str) and len(value) <= MAX_VALUE and value.isprintable()
+    if kind is list:
+        return isinstance(value, list) and all(_record_value(item, str) for item in value)
+    return type(value) is kind
+
+
+def read_records(folder, name, keys, optional=None, table=None):
+    """The entries of records/<name>.toml: [[<table or name>]] tables of exactly the text keys, plus the optional
+    {key: type} ones."""
+    path = subfolder(folder, "records") / f"{name}.toml"
+    table, optional = table or name, optional or {}
+    if not path.exists() and not path.is_symlink():
+        return []
+    try:
+        data = tomllib.loads(read_regular(path, MAX_RECORDS).decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise Refused(f"records/{name}.toml: not TOML") from None
+    entries = data.get(table)
+    if set(data) != {table} or not isinstance(entries, list) or not all(
+            isinstance(e, dict) and set(keys) <= set(e) <= {*keys, *optional}
+            and all(_record_value(v, optional.get(k, str)) for k, v in e.items()) for e in entries):
+        raise Refused(f"records/{name}.toml: not a list of [[{table}]] tables with {', '.join(keys)}")
+    return entries
+
+
+def write_records(folder, name, entries, table=None):
+    text = tomlout.dumps({table or name: entries})
+    if len(text.encode("utf-8")) > MAX_RECORDS:
+        raise Refused(f"records/{name}.toml would be over {MAX_RECORDS} bytes")
+    write_text(subfolder(folder, "records", make=True) / f"{name}.toml", text)
 
 
 def _lines(data):

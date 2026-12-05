@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, gaps, match, render, sources, status, tasking
+from . import catalogue, confirm, gaps, match, migrate, render, sources, status, tasking
 from .chain import Chain
 from .checks import show, strings
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, dumps, sort_key
@@ -141,7 +141,7 @@ def _confirm(args):
     if args.subtree:
         chain = Chain(folder)
         ids = [rid for given in args.ids for rid in chain.subtree(given)]
-    added = confirm.add(folder, ids, args.by, args.date)
+    added = confirm.add(folder, ids, args.by, args.date, subtree=args.subtree)
     print(f"confirmed by {args.by}: {', '.join(added)}" if added else "nothing new to confirm")
     return 0
 
@@ -150,6 +150,12 @@ def _review(args):
     folder = _writable(args.data)
     confirm.review(folder, args.id, args.by, args.date, args.verdict, args.notes)
     print(f"review recorded; {args.id} is {status.reason(Chain(folder), status.records(folder), args.id)}")
+    return 0
+
+
+def _migrate(args):
+    lines = migrate.run(_writable(args.data))
+    print("\n".join(["migrated (exact):", *lines]) if lines else "nothing to migrate")
     return 0
 
 
@@ -399,6 +405,7 @@ def _parser():
         one.add_argument("--date", required=True, help="YYYY-MM-DD")
     reviewed.add_argument("--verdict", required=True, choices=confirm.VERDICTS)
     reviewed.add_argument("--notes", required=True)
+    command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)
     listed.add_argument("--role")

@@ -5,13 +5,16 @@ that level and only for the hash it names; a review only from someone who neithe
 "exercised" waits for outcomes and is not returned yet.
 """
 
-from . import confirm
+from . import confirm, links, migrate
 from .model import Refused
 
 
 def records(folder):
-    """The records the status is computed from."""
-    return {"confirm": confirm.read(folder), "review": confirm.read_records(folder, "review", confirm.REVIEW_KEYS)}
+    """The records the status is computed from. A confirmation made before a record had its own hash is read as the
+    exact conversion of it (migrate.plan), first, so that a later entry still has the last word."""
+    older = migrate.plan(folder)
+    return {"confirm": older["confirm"] + confirm.entries(folder), "review": older["review"] + confirm.reviews(folder),
+            "link": older["link"] + links.read(folder)}
 
 
 def _confirmations(chain, records, rid):
@@ -62,15 +65,13 @@ def _state(chain, records, rid):
     if not any(e["sha256"] == current for e in entries):
         if not entries:
             return "proposed", f"proposed: nobody has confirmed {rid}"
-        for above in chain.ancestors(rid):
-            older = _confirmations(chain, records, above)
-            if older and not any(e["sha256"] == chain.sha256(above) for e in older):
-                return "stale", f"stale: {above} above it has changed since {rid} was confirmed"
         return "stale", f"stale: {rid} has changed since it was confirmed"
     for above in chain.ancestors(rid):
-        found = _confirmations(chain, records, above)
-        if not any(e["sha256"] == chain.sha256(above) for e in found):
-            return "proposed", f"proposed: {above} above it is {_state(chain, records, above)[0]}"
+        state = _state(chain, records, above)[0]
+        if state == "stale":
+            return "stale", f"stale: {above} above it is stale since {rid} was confirmed"
+        if state in ("invalid", "proposed"):
+            return "proposed", f"proposed: {above} above it is {state}"
     verdicts = _verdicts(chain, records, rid)
     failed = sorted(by for by, verdict in verdicts.items() if verdict != "pass")
     if failed:
