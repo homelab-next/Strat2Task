@@ -32,7 +32,7 @@ CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, 
 
 def canonical(value):
     """The one JSON text of a value, for hashing."""
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
 
 
 def sha256(value):

@@ -1,2 +1,5 @@
 Strat2Task
 Licensed under the Apache License, Version 2.0
+
+This project uses MITRE ATT&CK (Enterprise 20.1) technique IDs and names. The copyright statement MITRE requires, and
+the source file and its hash, are recorded in strat2task/data/attack_ids.json.
