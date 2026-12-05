@@ -8,7 +8,7 @@ confirmation, by both ends' hashes (links.py). sha256_v1 is the hash of the firs
 import hashlib
 from pathlib import Path
 
-from . import checks, grounding, sources
+from . import checks, documents, grounding, sources
 from .model import KINDS, Refused, by_model, canonical, nearest, sha256, sort_key
 
 NOT_OWN = ("supports", "creates", "at", "ref")              # left out of a record's own hash
@@ -21,17 +21,19 @@ class Chain:
         self.data, problems = checks.load_chain(self.folder)
         self.roles, more = checks.load_roles(self.folder)
         problems += more
-        problems += checks.chain_problems(self.data, self.roles)
         try:
             if not self.folder.is_dir():
                 raise Refused("no such strategy folder")
             self.manifest = sources.load_manifest(self.folder)
+            written = self._recite()
+            problems += checks.chain_problems(self.data, self.roles)
             problems += grounding.problems(self.data, self.manifest, self.folder)
         except Refused as error:
+            written = {}
+            problems += checks.chain_problems(self.data, self.roles)
             self.manifest = {"sources": []}
             problems.append(f"sources: {error}")
         self.problems = problems
-        self.warnings = checks.chain_warnings(self.data)
         self._records, self._kinds = {}, {}
         for kind in KINDS:
             for record in self.data[kind]:
@@ -39,6 +41,7 @@ class Chain:
                 if rid:
                     self._records.setdefault(rid, record)
                     self._kinds.setdefault(rid, kind)
+        self._raw = {rid: written.get(rid, record) for rid, record in self._records.items()}
         authors = {}                    # (child, parent): who declared it; a person's word outranks a model's
         for child, parent, author in checks.declarations(self.data):
             if child in self._records and parent in self._records:
@@ -52,6 +55,38 @@ class Chain:
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
         self._hashes, self._hashes_v1, self._sources = {}, {}, {}
+        self.warnings = checks.chain_warnings(self.data) + documents.mismatches(self)
+
+    def _recite(self):
+        """Apply records/recite.toml to each record's `at`, only where the new lines hold the same words as the old
+        ones; {ID: the record as its file has it} for those moved."""
+        moved = {(e["id"], e["from"]): e["to"]
+                 for e in sources.read_records(self.folder, "recite", documents.RECITE_KEYS)}
+        if not moved:
+            return {}
+        span = sources.reader(self.folder, self.manifest)
+
+        def holds(record, old, new):
+            try:
+                return documents.same_words(record, span(old), span(new))
+            except Refused:
+                return False
+
+        written = {}
+        for kind in KINDS:
+            for number, record in enumerate(self.data[kind]):
+                rid, at = checks.record_id(record), []
+                for locator in checks.strings(record.get("at")):
+                    seen = {locator}
+                    while (rid, locator) in moved and moved[rid, locator] not in seen \
+                            and holds(record, locator, moved[rid, locator]):
+                        locator = moved[rid, locator]
+                        seen.add(locator)
+                    at.append(locator)
+                if at != checks.strings(record.get("at")):
+                    written[rid] = record
+                    self.data[kind][number] = {**record, "at": at}
+        return written
 
     def _declared_v1(self, rid):
         key = checks.LINKS.get(self._kinds[rid])
@@ -161,7 +196,7 @@ class Chain:
                 continue
             stack.pop()
             if node not in self._hashes_v1:
-                record = self._records[node]
+                record = self._raw[node]
                 self._hashes_v1[node] = sha256({"record": record, "sources": self._cited(record),
                                              "above": sorted(self._hashes_v1.get(p, "cycle") for p in self._parents_v1[node])})
         return self._hashes_v1[rid]

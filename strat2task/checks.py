@@ -52,16 +52,16 @@ _CSF = re.compile(r"[A-Z]{2}\.[A-Z]{2}-[0-9]{2}")
 # key: type; the keys before the bar are required
 _TYPES = {"id": str, "statement": str, "basis": str, "at": list, "by": str, "author": str, "owner_role": str,
           "period": str, "supports": list, "creates": list, "derived": bool, "csf": list, "attack": list,
-          "was": str, "was_author": str, "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
+          "ref": list, "was": str, "was_author": str, "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
 _KEYS = {
-    "strategy": ("id statement basis", "at by author owner_role period was was_author"),
-    "objective": ("id statement basis", "supports at by derived author owner_role csf measure was was_author"),
-    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack was was_author"),
-    "task": ("id statement role kind basis measure", "creates conditions asked at by author match"),
+    "strategy": ("id statement basis", "at by author owner_role period was was_author ref"),
+    "objective": ("id statement basis", "supports at by derived author owner_role csf measure was was_author ref"),
+    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack was was_author ref"),
+    "task": ("id statement role kind basis measure", "creates conditions asked at by author match ref"),
 }
 _MEASURE = ("id kind question indicator", "target target_by target_why recorded_by")
 _MATCH = ("library", "id platform section starts goals")
-_PROSE = ("statement", "conditions", "asked", "period", "was", "question", "indicator", "target", "target_why", "why",
+_PROSE = ("version", "statement", "conditions", "asked", "period", "was", "question", "indicator", "target", "target_why", "why",
           "about")
 _LINK = ("child parent", "author")
 # the key each kind declares its upward links in

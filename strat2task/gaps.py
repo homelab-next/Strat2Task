@@ -6,7 +6,7 @@ by its number, and neither takes it off the list.
 
 from pathlib import Path
 
-from . import catalogue, confirm, links, match, status, targets
+from . import catalogue, confirm, documents, links, match, status, targets
 from .chain import Chain
 from .checks import tables
 from .model import KIND_LIBRARY, RANK, Refused, sort_key
@@ -95,6 +95,8 @@ def build(chain, catalogues, matches, accepts, records=None):
         rows = list(_task_gaps(chain, catalogues, matches, rid)) if chain.kind(rid) == "task" else []
         rows += _measure_gaps(chain, records.get("answers", []), rid, catalogues)
         rows += _chain_gaps(chain, records, standing, rid)
+        rows += [("stale-source", "", source, f"it cites {source}, {documents.state(chain.manifest, source)}, "
+                  "in words the current version does not hold") for source in documents.stale_sources(chain, rid)]
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
     accepted = {key_of(e): {name: e[name] for name in ("by", "date", "why", "review_by")}

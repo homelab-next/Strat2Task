@@ -5,6 +5,7 @@ read: no link, no path taken from a file's content. A size over a cap refuses th
 modules read and write the folder's files through here too.
 """
 
+import datetime
 import hashlib
 import json
 import os
@@ -15,7 +16,13 @@ import tomllib
 from pathlib import Path
 
 from . import tomlout
-from .model import SCHEMAS, Refused, dumps
+from .model import CAPS, LEVELS, SCHEMAS, Refused, dumps
+
+_OLD_SCHEMA = "s2t-sources/1"               # read as: level unstated, authority 5, text brought in
+DEFAULTS = {"level": "unstated", "authority": 5, "text": True}
+MAX_LINK = 500
+# what a person may say about a document; none of it is part of any record's hash
+DESCRIBED = ("level", "title", "version", "issued", "replaces", "authority", "link")
 
 MAX_SOURCE = 2_000_000                      # bytes
 MAX_SOURCES = 100
@@ -130,10 +137,64 @@ def _stored(entry):
     return f"{entry['id']}.{tail if dot and re.fullmatch(r'[a-z0-9]{1,8}', tail) else 'txt'}"
 
 
+def _line(value, cap):
+    return isinstance(value, str) and 0 < len(value) <= cap and value.isprintable()
+
+
+def _date(value):
+    if not (isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)):
+        return False
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def field_problem(key, value):
+    """Why one thing said about a document cannot be kept, or None. A title or version reaches taskings, so it holds
+    nothing shaped like an address; a link is where the document lives and is never opened."""
+    if key in ("title", "version"):
+        from .checks import text_problems             # checks reads files through this module
+        found = text_problems(key, value, CAPS["title"]) if isinstance(value, str) else ["not text"]
+        if not found:
+            from .checks import _SHAPES
+            found = [f"holds something shaped like {what}" for what, shape in _SHAPES if shape.search(value)]
+        return f"{key}: {found[0]}" if found else None
+    ok = {"level": value in LEVELS, "issued": _date(value),
+          "replaces": isinstance(value, str) and bool(_SID.fullmatch(value)),
+          "authority": type(value) is int and 1 <= value <= 9, "link": _line(value, MAX_LINK),
+          "text": isinstance(value, bool)}.get(key, False)
+    return None if ok else f"{key}: not allowed"
+
+
 def _entry_ok(entry):
-    return (isinstance(entry, dict) and isinstance(entry.get("id"), str) and bool(_SID.fullmatch(entry["id"]))
-            and isinstance(entry.get("name"), str) and len(entry["name"]) <= MAX_NAME and entry["name"].isprintable()
-            and isinstance(entry.get("sha256"), str) and bool(_SHA.fullmatch(entry["sha256"])))
+    if not (isinstance(entry, dict) and isinstance(entry.get("id"), str) and _SID.fullmatch(entry["id"])
+            and isinstance(entry.get("name"), str) and len(entry["name"]) <= MAX_NAME and entry["name"].isprintable()):
+        return False
+    if any(field_problem(key, entry[key]) for key in (*DESCRIBED, "text") if key in entry):
+        return False
+    if entry.get("text", True) is False:
+        return "sha256" not in entry
+    return isinstance(entry.get("sha256"), str) and bool(_SHA.fullmatch(entry["sha256"]))
+
+
+def replaces_problem(entries):
+    """Why the replaces keys do not form chains of versions, or None."""
+    older = {e["id"]: e["replaces"] for e in entries if "replaces" in e}
+    known = {e["id"] for e in entries}
+    for source_id, target in older.items():
+        if target not in known:
+            return f"{source_id}: replaces: {target} is not a source"
+        seen, node = {source_id}, target
+        while node is not None:
+            if node in seen:
+                return f"{source_id}: replaces: forms a loop"
+            seen.add(node)
+            node = older.get(node)
+    if len(set(older.values())) != len(older):
+        return "replaces: two sources replace the same one"
+    return None
 
 
 def load_manifest(folder):
@@ -144,23 +205,49 @@ def load_manifest(folder):
     try:
         manifest = json.loads(read_regular(path, MAX_MANIFEST).decode("utf-8"))
         entries = manifest["sources"]
-        if (manifest["schema"] != SCHEMAS["sources"] or not isinstance(entries, list) or len(entries) > MAX_SOURCES
-                or not all(_entry_ok(entry) for entry in entries)
-                or len({entry["id"] for entry in entries}) != len(entries)):
+        if (manifest["schema"] not in (SCHEMAS["sources"], _OLD_SCHEMA) or not isinstance(entries, list)
+                or len(entries) > MAX_SOURCES or not all(_entry_ok(entry) for entry in entries)
+                or len({entry["id"] for entry in entries}) != len(entries) or replaces_problem(entries)):
             raise ValueError
     except (KeyError, TypeError, ValueError, RecursionError):
         raise Refused("manifest.json is not a source manifest") from None
+    manifest["sources"] = [{**DEFAULTS, **entry} for entry in entries]
     return manifest
 
 
-def intake(folder, files):
+def write_manifest(folder, entries):
+    """Write the manifest, in the present form, after checking all of it."""
+    wrong = replaces_problem(entries)
+    if wrong:
+        raise Refused(wrong)
+    manifest = {"schema": SCHEMAS["sources"], "sources": [{**DEFAULTS, **entry} for entry in entries]}
+    text = dumps(manifest)
+    if len(entries) > MAX_SOURCES or len(text.encode("utf-8")) > MAX_MANIFEST:
+        raise Refused(f"over {MAX_SOURCES} sources or {MAX_MANIFEST} bytes of manifest")
+    write_text(Path(folder) / "manifest.json", text)
+    return manifest
+
+
+def described(fields):
+    """The given things about a document, each checked; None means not given."""
+    out = {key: value for key, value in fields.items() if value is not None}
+    for key, value in out.items():
+        wrong = f"{key}: not something to say about a document" if key not in DESCRIBED \
+            else field_problem(key, value)
+        if wrong:
+            raise Refused(wrong)
+    return out
+
+
+def intake(folder, files, **fields):
     """Copy each file to folder/sources/S<n>.<ext> and add it to folder/manifest.json, which is returned. A file whose
     bytes are already a source adds nothing, and a stored copy is never rewritten. Nothing is written unless every
-    file is accepted."""
+    file is accepted. fields: what the person says about the documents newly taken in."""
     folder = Path(folder)
+    fields = described(fields)
     manifest = load_manifest(folder)
     entries = list(manifest["sources"])
-    known = {entry["sha256"] for entry in entries}
+    known = {entry.get("sha256") for entry in entries}
     total = sum(entry.get("bytes", 0) for entry in entries if isinstance(entry.get("bytes"), int))
     number = max((int(entry["id"][1:]) for entry in entries), default=0)
     copies = []
@@ -183,10 +270,13 @@ def intake(folder, files):
         total += len(data)
         if number > MAX_SOURCES or total > MAX_TOTAL:
             raise Refused(f"{name!r}: over {MAX_SOURCES} sources or {MAX_TOTAL} bytes together")
-        entry = {"id": f"S{number}", "name": name, "sha256": digest, "bytes": len(data), "lines": len(lines)}
+        entry = {"id": f"S{number}", "name": name, "sha256": digest, "bytes": len(data), "lines": len(lines),
+                 **fields}
         entries.append(entry)
         copies.append((_stored(entry), data))
-    manifest = {"schema": SCHEMAS["sources"], "sources": entries}
+    wrong = replaces_problem(entries)
+    if wrong:
+        raise Refused(wrong)
     folder.mkdir(parents=True, exist_ok=True)
     target = subfolder(folder, "sources", make=True)
     for name, data in copies:
@@ -195,8 +285,7 @@ def intake(folder, files):
                 handle.write(data)
         except FileExistsError:
             raise Refused(f"sources/{name} exists and is not in the manifest; it is not overwritten") from None
-    write_text(folder / "manifest.json", dumps(manifest))
-    return manifest
+    return write_manifest(folder, entries)
 
 
 def entry_of(manifest, source_id):
@@ -208,11 +297,15 @@ def entry_of(manifest, source_id):
 
 def stored_bytes(folder, entry):
     """The stored copy of a source as it is now."""
+    if entry.get("text", True) is False:
+        raise Refused(f"source {entry['id']} is not brought in, so no line of it can be cited")
     return read_regular(subfolder(folder, "sources") / _stored(entry), MAX_SOURCE)
 
 
 def changed(folder, entry):
     """Why the stored copy is not the one taken in, or None."""
+    if entry.get("text", True) is False:
+        return None
     try:
         data = stored_bytes(folder, entry)
     except Refused as error:
@@ -241,7 +334,8 @@ def reader(folder, manifest):
     def lines_of_source(source_id):
         if source_id not in read:
             entry = entry_of(manifest, source_id)
-            why = changed(folder, entry)
+            why = f"source {source_id} is not brought in, so no line of it can be cited" \
+                if entry.get("text", True) is False else changed(folder, entry)
             read[source_id] = why or _lines(stored_bytes(folder, entry))
         if isinstance(read[source_id], str):
             raise Refused(read[source_id])

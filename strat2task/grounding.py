@@ -124,8 +124,11 @@ def problems(chain, manifest, folder):
             out.append(f"sources: {entry['id']}: {why}")
 
     span = sources.reader(folder, manifest)
+    known = {entry["id"] for entry in manifest.get("sources", [])}
     for kind in KINDS:
         for record in chain[kind][:CAPS["records_per_kind"]]:
             name = label(record, kind)
             out += [f"{name}: {key}: {what}" for key, what in _record_problems(kind, record, span)]
+            out += [f"{name}: ref: {show(one)} is not a source of the manifest"
+                    for one in strings(record.get("ref")) if one not in known]
     return out

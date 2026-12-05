@@ -1,6 +1,6 @@
 """Text of a tasking or a chain record, one section at a time. The first line always says what it rests on."""
 
-from . import gaps, status
+from . import documents, gaps, status
 from .checks import strings, tables
 from .prompt import LEAD, SEEN, held
 
@@ -128,7 +128,8 @@ def record_text(chain, states, found, rid, section):
     def line(one):
         record = chain.record(one)
         basis = record["basis"] + (f" {', '.join(strings(record.get('at')))}" if record["basis"] == "cited" else "")
-        return f"{one} {chain.kind(one)} [{status.of(chain, states, one)}; {basis}]: {record['statement']}"
+        told = "".join(f" ({note})" for note in documents.notes(chain, one))
+        return f"{one} {chain.kind(one)} [{status.of(chain, states, one)}; {basis}]: {record['statement']}{told}"
 
     if section == "summary":
         body = [line(rid), f"  above: {', '.join(chain.ancestors(rid)) or 'nothing'}",

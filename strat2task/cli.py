@@ -8,10 +8,10 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, gaps, links, match, migrate, render, sources, status, suggest, tasking
+from . import catalogue, confirm, documents, gaps, links, match, migrate, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import show, strings
-from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, dumps, sort_key
+from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
 EXAMPLE = PACKAGE / "data" / "example"
@@ -104,9 +104,51 @@ def _loaded(folder, rid=None):
 
 
 def _intake(args):
-    manifest = sources.intake(_writable(args.data), args.files)
+    manifest = sources.intake(_writable(args.data), args.files, **_said(args))
     for entry in manifest["sources"]:
-        print(f"{entry['id']}  {entry['sha256'][:12]}  {entry['name']}")
+        print(f"{entry['id']}  {entry.get('sha256', 'not brought in')[:14]}  {entry['name']}")
+    return 0
+
+
+def _said(args):
+    """What the command line says about a document; a flag not given is not said."""
+    return {key: getattr(args, key) for key in sources.DESCRIBED if getattr(args, key, None) is not None}
+
+
+def _document(args):
+    folder = _writable(args.data)
+    if args.id == "add":
+        source_id = documents.add_link(folder, args.link, args.level, args.title)
+    else:
+        source_id = args.id
+        documents.set(folder, source_id, **_said(args))
+    print(f"{source_id}: {documents.state(sources.load_manifest(folder), source_id)}")
+    return 0
+
+
+def _documents(args):
+    for row in documents.listing(Chain(args.data)):
+        if not row["documents"]:
+            print(f"{row['level']}: no document")
+            continue
+        print(f"{row['level']}:")
+        for one in row["documents"]:
+            words = one["title"] or one["name"]
+            version = f" version {one['version']}" if one["version"] else ""
+            print(f"  {one['id']}  {words}{version}  [{one['state']}; authority {one['authority']}; "
+                  f"cited by {one['cited']}]")
+    return 0
+
+
+def _recite(args):
+    folder = _writable(args.data)
+    found = documents.recite(Chain(folder))
+    documents.recite_write(folder, found)
+    for one in found:
+        end = f"carried to {one['to']}" if one["to"] else "not carried: the current version does not hold the words"
+        print(f"{one['id']}  {one['from']}  {end}")
+    if not found:
+        print("no record cites a superseded document")
     return 0
 
 
@@ -205,8 +247,8 @@ def _trace(args):
     records = status.records(args.data)
     for rid in [args.id, *chain.ancestors(args.id)]:
         record = chain.record(rid)
-        print(f"{rid}  {chain.kind(rid):9}  {status.of(chain, records, rid):9}  {record['statement']}"
-              f"  ({basis_of(record)})")
+        basis = ", ".join([basis_of(record), *documents.notes(chain, rid)])
+        print(f"{rid}  {chain.kind(rid):9}  {status.of(chain, records, rid):9}  {record['statement']}  ({basis})")
     return 0
 
 
@@ -408,7 +450,20 @@ def _parser():
         one.set_defaults(run=run)
         return one
 
-    command("intake", _intake, "copy source documents in").add_argument("files", nargs="+")
+    taken = command("intake", _intake, "copy source documents in")
+    taken.add_argument("files", nargs="+")
+    described = command("document", _document, "describe a document (ID), or record a linked one (add)")
+    described.add_argument("id", help="S<n>, or add")
+    described.add_argument("--link", help="where the document lives; never opened")
+    for one in (taken, described):
+        one.add_argument("--level", choices=LEVELS)
+        one.add_argument("--title")
+        one.add_argument("--version")
+        one.add_argument("--issued", help="YYYY-MM-DD")
+        one.add_argument("--replaces", help="the source this is a newer version of")
+        one.add_argument("--authority", type=int, help="1 to 9: whose word carries when two disagree")
+    command("documents", _documents, "the documents of each level, and the levels that have none")
+    command("recite", _recite, "carry citations to a newer version where the same words stand")
     command("new", _new, "commented templates to fill in by hand")
     command("check", _check, "check the chain")
     confirmed = command("confirm", _confirm, "record who stands behind records, by hash")

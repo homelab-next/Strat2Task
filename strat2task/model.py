@@ -20,6 +20,8 @@ LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
 KIND_LIBRARY = {"hunt": "hunt", "respond": "clear", "investigate": "case", "route": "path",
                 "harden": "harden", "assess": "assess", "other": None}
 MEASURE_KINDS = ("mop", "moe")
+LEVELS = ("strategic", "operational", "tactical", "task", "unstated")
+LEVEL_OF = {"strategy": "strategic", "objective": "operational", "effect": "tactical", "task": "task"}
 RANK = {"task": 0, "effect": 1, "objective": 2, "strategy": 3}        # a link goes to a higher rank
 ACTION_EFFECTS = ("read-only", "changes", "destructive")       # CLEAR's label, called action_effect here
 GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
@@ -31,7 +33,7 @@ GATES = ("none", "confirm-chain")
 TARGET_STATES = ("none", "suggested", "skipped", "set")
 ANSWERS = ("accept", "edit", "skip")
 SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/1", "outcome": "s2t-outcome/1",
-           "catalogue": "library-catalogue/1", "sources": "s2t-sources/1"}
+           "catalogue": "library-catalogue/1", "sources": "s2t-sources/2"}
 CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, "asked": 200,
         "records_per_kind": 400, "measures_per_record": 6, "matches_per_task": 8,
         "why": 200, "about": 200, "title": 120, "questions_per_group": 20, "target": 200, "objective_depth": 3}
