@@ -1,0 +1,4 @@
+Operations plan 2027 (invented example)
+
+Persistence work is planned once a year.
+Persistence on a workstation is found within one working day.

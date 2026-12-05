@@ -58,14 +58,20 @@ class Hashes(unittest.TestCase):
         chain = self.changed("O-01", statement="An intruder's persistence on a workstation is found")
         self.assertEqual(self.differing(chain), ["O-01"])
 
-    def test_targets_locators_and_links_change_no_hash(self):
+    def test_locators_links_and_a_models_target_change_no_hash(self):
         data = support.example()
-        support.record(data["chain"], "E-01")["measure"][0].update(target="7", target_by="person:m.okafor")
         support.record(data["chain"], "O-01").update(at=["S1:L5-6"], supports=[])
         support.record(data["chain"], "T-01").update(creates=["E-02"], ref=["S1"])
         support.record(data["chain"], "E-02")["measure"][0].update(target="3", target_by="model:x",
                                                                    target_why="a guess")
         self.assertEqual(self.differing(data["chain"]), [])
+
+    def test_a_persons_target_is_in_the_own_hash_and_not_in_the_wording(self):
+        data = support.example()
+        support.record(data["chain"], "E-01")["measure"][0].update(target="7", target_by="person:m.okafor")
+        self.assertEqual(self.differing(data["chain"]), ["E-01"])
+        first, second = (Chain(support.folder_in(self, chain=c)) for c in (None, data["chain"]))
+        self.assertEqual(first.wording_sha256("E-01"), second.wording_sha256("E-01"))
 
     def test_a_target_does_not_change_the_order_of_measures(self):
         def two(target):
@@ -74,7 +80,8 @@ class Hashes(unittest.TestCase):
             measures.append(dict(measures[0], id="another-count", target=target))
             return data["chain"]
 
-        self.assertEqual(self.differing(two("9"), two("1")), [])
+        first, second = (Chain(support.folder_in(self, chain=two(t))) for t in ("9", "1"))
+        self.assertEqual(first.wording_sha256("E-01"), second.wording_sha256("E-01"))
 
     def test_a_derived_records_cited_text_is_in_its_hash(self):
         derived = self.changed("O-01", derived=True, statement="Persistence is found within 24 hours.")

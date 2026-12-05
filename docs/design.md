@@ -508,14 +508,18 @@ above made everything below `stale`. That would make "add a strategy document la
 Now there are two things a person confirms, each by hash:
 
 - **A record**, by its **own hash**: its identity, statement, basis, author, role, kinds, conditions, tags, match keys,
-  and its measures' `id`, `kind`, `question`, `indicator`, `recorded_by`. For a `derived` record also the folded text
-  of the cited spans. Not covered: its links upward, its locators, the source files' bytes, and measure targets.
-- **A link** (child → parent), by the pair of own hashes at the time: "this wording serves that wording".
+  its measures' `id`, `kind`, `question`, `indicator`, `recorded_by`, and each target that a person or a source line
+  gave (`target`, `target_by`, `target_why`). For a `derived` record also the folded text of the cited spans. Not
+  covered: its links upward, its locators, the source files' bytes, and a model's suggested target (11.2), so that
+  answering one does not make the record stale.
+- **A link** (child → parent), by the pair of **wording hashes** at the time (the own hash without any target): "this
+  wording serves that wording".
 
 | A person changes | Needs confirming again | Keeps its confirmation |
 |---|---|---|
 | a record's statement | that record; its links up and down | every other record |
-| a target | nothing (targets have their own state, 11.2) | everything |
+| a person's or a source line's target | that record | its links and every other record |
+| a model's suggestion, or the answer to one | nothing (targets have their own state, 11.2) | everything |
 | adds a parent above existing work | the new record and the new link | the child and all beneath it |
 | a document is replaced by a new version in which the quoted words still stand | nothing (11.4) | everything |
 
@@ -545,8 +549,9 @@ A measure's target has a **state**, computed:
 - Gaps: `suggested` → gap `suggested-target`; `skipped` and `none` → `no-target`. Neither blocks anything.
 - The CASE export (5.1) writes only `set` targets, because CASE compares values with targets and has no field for a
   label; the others are named in the export's report. Everything else shows the suggestion, labelled.
-- A person can also just edit the chain file: `target = "2"`, `target_by = "person:a.rivera"`. It does not disturb any
-  confirmation.
+- A person can also just edit the chain file: `target = "2"`, `target_by = "person:a.rivera"`. The name must be a
+  person of `roles.toml`, and the record is `stale` until it is confirmed again with that target. `s2t confirm` and the
+  confirm question show the targets that are confirmed with a record.
 
 ### 11.3 The prompt: `s2t ask`
 
@@ -588,7 +593,8 @@ Made cheap:
   standard input and output are both a terminal and the person (`--by`) is in `roles.toml`, never `model:`. `link`
   takes `--by` as `ask` does (else `S2T_BY`, else the only person); its file still names nobody. A model's own review
   (`review --by model:<name>`) needs no terminal: it is nobody's decision, is told in the record's reason, never changes the
-  status word and opens no gate. `migrate` needs none: it writes only the conversion every read already computes (11.9).
+  status word and opens no gate. `migrate` needs none: it writes only the conversion every read already computes. `migrate --carry` is a
+  person's (11.9).
 - The check is the command line's alone. The library takes the name from its host (a screen), which must have signed
   the person in. This is a guard against accident and against an agent following its instructions, not against one
   that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
@@ -749,6 +755,21 @@ parents, by the same person and date, marked `migrated`. That is exact: under sc
 together with everything above it. Entries naming any other hash were already stale and are left as they are. Running
 it twice changes nothing. A folder with no scheme-2 entry is read through the same conversion in memory, so an
 unmigrated folder shows the same statuses as before.
+
+**Scheme 3 (targets are confirmed).** Entries now carry `scheme = 3` and name the own hash of 11.1; the first scheme
+converts straight to it, exactly, since it covered targets. A scheme-2 entry never covered a target:
+
+- Where a record has no person's or source line's target, its scheme-2 hash is the scheme-3 hash. The entry counts as
+  it is and nothing is written. Link confirmations and recorded answers about links and conflicts are unchanged.
+- Where it has one, the entry counts for nothing and the record is `stale`. `s2t migrate` lists these and writes none.
+  The person who made the entry runs `s2t migrate --carry [--by NAME]` at a terminal, is shown each record with its
+  targets **as they are now** (scheme 2 cannot tell whether one was changed since), and types `y`. For their own
+  confirmations and reviews that name the record's current wording, code appends a scheme-3 entry with the same person
+  and date, a confirmation also with `carried_from` (the old hash, so `undo` still takes both). Confirming again does
+  the same job. A second run offers nothing.
+- A host does this with `migrate.pending(folder, by)` and `migrate.carry(folder, by)`, `by` from its own sign-in.
+- `task_sha256` in a tasking changes for a task with such a target, and a skipped `confirm` question about such a
+  record is asked once more.
 
 ### 11.10 Worked example, extended (invented)
 

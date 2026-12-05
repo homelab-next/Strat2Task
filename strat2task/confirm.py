@@ -16,9 +16,9 @@ from .sources import MAX_VALUE, read_records, write_records
 CONFIRM_KEYS = ("id", "sha256", "by", "date")
 REVIEW_KEYS = ("id", "sha256", "by", "date", "verdict", "notes")
 VERDICTS = ("pass", "fail")
-SCHEME = 2                                  # what a confirmation's hash covers: the record's own hash
-CONFIRM_MARKS = {"scheme": int, "migrated": bool}
-REVIEW_MARKS = {"migrated": bool}
+SCHEME = 3                                  # what a confirmation's hash covers: the record's own hash, targets included
+CONFIRM_MARKS = {"scheme": int, "migrated": bool, "carried_from": str}
+REVIEW_MARKS = {"scheme": int, "migrated": bool}
 _MODEL = re.compile(r"model:[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 
@@ -117,6 +117,7 @@ def review(folder, rid, by, date, verdict, notes):
         raise Refused(f"by: {show(by)} is neither a person of roles.toml nor model:<name>")
     old = reviews(folder)
     entry = {"id": rid, "sha256": chain.sha256(rid), "by": by, "date": date, "verdict": verdict, "notes": notes}
+    marked = {**entry, "scheme": SCHEME}
     mine = [{k: e[k] for k in REVIEW_KEYS} for e in old if (e["id"], e["by"]) == (rid, by)]
     if not mine or mine[-1] != entry:
-        write_records(folder, "review", old + [entry])
+        write_records(folder, "review", old + [marked])

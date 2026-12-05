@@ -77,6 +77,10 @@ def _state(chain, records, rid):
     if not any(e["sha256"] == current for e in entries):
         if not entries:
             return "proposed", f"proposed: nobody has confirmed {rid}"
+        wording = chain.wording_sha256(rid)
+        if wording != current and any(e.get("scheme") == 2 and e["sha256"] == wording for e in entries):
+            return "stale", (f"stale: {rid} was confirmed before its targets were part of a confirmation; the person "
+                             "runs s2t migrate --carry, or confirms it again")
         return "stale", f"stale: {rid} has changed since it was confirmed"
     # only a person's review gives or takes the word: anyone can type "model:<name>", so a model's verdict is only told
     verdicts = _verdicts(chain, records, rid)

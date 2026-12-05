@@ -53,6 +53,11 @@ not know is still not marked `weak-item` (only the four of `model.WEAK` are); th
 
 - `--issued` and `--replaces` need a person at a terminal too, as `--authority` does.
 
+- A person's or a source line's target is part of the confirmed hash (scheme 3, design 11.9); a model's suggestion is
+  not. `person:<name>` in `target_by` must be in `roles.toml`. Scheme-2 confirmations of records with such a target
+  count again only after their person runs `s2t migrate --carry` or confirms again. Links keep the wording hash. This
+  replaces the readings above that say targets are outside every hash.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 

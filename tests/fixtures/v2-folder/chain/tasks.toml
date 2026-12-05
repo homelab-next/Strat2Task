@@ -1,0 +1,137 @@
+schema = "s2t-chain/1"
+
+[[task]]
+id = "T-01"
+creates = ["E-01"]
+statement = "Hunt for scheduled-task persistence on workstations."
+role = "PD-WRL-006"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+conditions = "Weekly; process-creation and task-scheduler records for all workstation groups are available."
+
+[[task.measure]]
+id = "hunts-run"
+kind = "mop"
+question = "Was the hunt run this week?"
+indicator = "hunt runs per week"
+recorded_by = "case:hunts-run"
+target = "1"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "hunt"
+id = "T1053.005"
+platform = "windows"
+section = ["hypothesis", "steps", "benign"]
+
+[[task]]
+id = "T-02"
+creates = ["E-01"]
+statement = "Plan the removal of a confirmed scheduled-task persistence."
+role = "PD-WRL-003"
+kind = ["respond"]
+basis = "proposed"
+author = "person:a.rivera"
+
+[[task.measure]]
+id = "removals-planned"
+kind = "mop"
+question = "Does each confirmed persistence have a removal plan?"
+indicator = "share of confirmed cases with a plan"
+recorded_by = "case:removals-planned"
+target = "100"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "clear"
+id = "T1053.005"
+
+[[task]]
+id = "T-03"
+creates = ["E-01"]
+statement = "Explain who created a given scheduled task."
+role = "PD-WRL-001"
+kind = ["investigate", "route"]
+basis = "proposed"
+author = "person:a.rivera"
+asked = "Who created this scheduled task?"
+
+[[task.measure]]
+id = "creator-explained"
+kind = "mop"
+question = "Was the creating account named?"
+indicator = "share of examined tasks with a named creator"
+recorded_by = "case:creator-explained"
+target = "100"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "case"
+id = "investigation"
+
+[[task.match]]
+library = "path"
+starts = ["host"]
+goals = ["account"]
+
+[[task]]
+id = "T-04"
+creates = ["E-01"]
+statement = "Stop standard users creating scheduled tasks."
+role = "PD-WRL-004"
+kind = ["harden"]
+basis = "proposed"
+author = "person:a.rivera"
+
+[[task.measure]]
+id = "groups-restricted"
+kind = "mop"
+question = "How many workstation groups restrict task creation?"
+indicator = "share of workstation groups restricted"
+recorded_by = "case:groups-restricted"
+target = "100"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "harden"
+id = "M1026"
+
+[[task]]
+id = "T-05"
+creates = ["E-01"]
+statement = "Check each quarter that new scheduled tasks are still being explained."
+role = "PD-WRL-001"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+
+[[task.measure]]
+id = "quarterly-checks"
+kind = "mop"
+question = "Was the quarterly check done?"
+indicator = "checks done per quarter"
+recorded_by = "case:quarterly-checks"
+target = "1"
+target_by = "person:a.rivera"
+
+[[task]]
+id = "T-06"
+statement = "Hunt for new services installed on servers."
+role = "PD-WRL-006"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+
+[[task.measure]]
+id = "service-hunts-run"
+kind = "mop"
+question = "Was the service hunt run this week?"
+indicator = "hunt runs per week"
+recorded_by = "case:service-hunts-run"
+target = "1"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "hunt"
+id = "T1543.003"

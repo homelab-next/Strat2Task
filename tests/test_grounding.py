@@ -16,7 +16,7 @@ class Base(unittest.TestCase):
             folder = support.make_folder(tmp, sources=texts, chain=data["chain"])
             chain, problems = checks.load_chain(folder)
             self.assertEqual(problems, [])
-            return grounding.problems(chain, sources.load_manifest(folder), folder)
+            return grounding.problems(chain, sources.load_manifest(folder), folder, support.ROLES)
 
     def refused(self, mutate, *words, source=None):
         problems = self.run_grounding(mutate, source)
@@ -91,7 +91,7 @@ class Grounding(Base):
             folder = support.make_folder(tmp)
             (folder / "sources" / "S1.txt").write_text(support.SOURCE + "more\n", encoding="utf-8")
             chain, _ = checks.load_chain(folder)
-            problems = grounding.problems(chain, sources.load_manifest(folder), folder)
+            problems = grounding.problems(chain, sources.load_manifest(folder), folder, support.ROLES)
         self.assertTrue(any("S1" in p and "changed" in p for p in problems), problems)
 
     def test_basis(self):

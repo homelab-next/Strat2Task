@@ -1,0 +1,16 @@
+schema = "s2t-chain/1"
+
+[[objective]]
+id = "O-01"
+supports = ["S-01"]
+statement = "An intruder's persistence on a workstation is found within 24 hours."
+basis = "cited"
+at = ["S1:L6"]
+author = "person:a.rivera"
+
+[[objective]]
+id = "O-02"
+statement = "Persistence on a workstation is found within one working day."
+basis = "cited"
+at = ["S2:L4"]
+author = "person:a.rivera"

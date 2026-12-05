@@ -37,7 +37,7 @@ def _author(value):
         and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,99}", value.partition(":")[2]))
 
 
-def _target_problems(measure, model, span):
+def _target_problems(measure, model, span, people):
     name = f"measure {show(measure.get('id', ''))}"
     target, by = measure.get("target"), measure.get("target_by")
     if target is None and by is None:
@@ -51,7 +51,9 @@ def _target_problems(measure, model, span):
     if by.startswith("person:"):
         if model:
             return [(f"{name}: target_by", "a model-authored record cannot give a person's target")]
-        return [] if _person(by) else [(f"{name}: target_by", "not person:<name>")]
+        if not _person(by):
+            return [(f"{name}: target_by", "not person:<name>")]
+        return [] if by[7:] in people else [(f"{name}: target_by", f"{show(by[7:])} is not a person of roles.toml")]
     if not sources.LOCATOR.fullmatch(by):
         return [(f"{name}: target_by", "neither a source locator, person:<name> nor model:<name>")]
     try:
@@ -64,7 +66,7 @@ def _target_problems(measure, model, span):
     return []
 
 
-def _record_problems(kind, record, span):
+def _record_problems(kind, record, span, people):
     """[(key, what)] of one record's basis."""
     out = []
     basis, at, by, author = (record.get(key) for key in ("basis", "at", "by", "author"))
@@ -111,11 +113,11 @@ def _record_problems(kind, record, span):
             elif not any(_quoted(statement, text) for text in spans):
                 out.append(("statement", f"not a literal quote of {where}"))
     for measure in tables(record, "measure"):
-        out += _target_problems(measure, model, span)
+        out += _target_problems(measure, model, span, people)
     return out
 
 
-def problems(chain, manifest, folder):
+def problems(chain, manifest, folder, roles):
     """The grounding problems of a loaded chain, in a fixed order."""
     out = []
     for entry in manifest.get("sources", []):
@@ -128,7 +130,7 @@ def problems(chain, manifest, folder):
     for kind in KINDS:
         for record in chain[kind][:CAPS["records_per_kind"]]:
             name = label(record, kind)
-            out += [f"{name}: {key}: {what}" for key, what in _record_problems(kind, record, span)]
+            out += [f"{name}: {key}: {what}" for key, what in _record_problems(kind, record, span, roles["people"])]
             out += [f"{name}: ref: {show(one)} is not a source of the manifest"
                     for one in strings(record.get("ref")) if one not in known]
     return out

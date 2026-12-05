@@ -1,125 +1,69 @@
 [[confirm]]
 id = "E-01"
-sha256 = "cc18af9fc6533a4d7307f4999883ea8c89380a34f13181be342248a3f1ac4d1d"
+sha256 = "0f5987381a93990f99aa72396c46a1af47a1415784f4a554ac70e06cc403a4d7"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "E-02"
 sha256 = "9fdbd3e926d12fc9d001a2eb961321c6534c27f6734ccdc5601ac07d7c898edb"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "O-01"
 sha256 = "0b1a43ec7326c6e18a48d8f61e2aa12f68a271e2baaaec6311654d517b497aaa"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "S-01"
 sha256 = "d767c358672155fb8369849f1a12f32634a7a62e2150ca39e4d90ab02575503b"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "T-01"
-sha256 = "533d5d54c68cf4d5e8c6f76fb8ee014a478c98ac1e4ce018ecf16c69abef5bf9"
+sha256 = "a8eaee59c9ec342f5653ec9e6c4e637c750dfb71577c98cb83e2b9ab9d2d8a7f"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "T-02"
-sha256 = "e4de693c94663be33979c59997a1afa3cc4a3bcd867bb867034bf901ec817a8b"
+sha256 = "bf0796de577cb8d02974a02373b145a9b211b8266aef4c676863337c17fbacb1"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "T-03"
-sha256 = "957f9a36c9285b4d65664a7ad39c827c460fd3ad273da30377cdd59d60e18e93"
+sha256 = "d84e8576afe19131a9946b283c373f1c26e78620fc82211a1ed8650edb1c2166"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
+scheme = 3
 
 [[confirm]]
 id = "T-04"
-sha256 = "89d34d842b31f7ef4c676a28896fdd0fb9381d081bd1c370f83b0fc97330c7df"
+sha256 = "28ec89da9f37623a375732d6d14a160f5d4c11457711dc7a5f9bf2718e49d12a"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
-migrated = true
-
-[[confirm]]
-id = "E-01"
-sha256 = "c174de2363c20df0bf2d7a4d14e74038da23ef717f590cd7f33be8b0a77ce8b4"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "E-02"
-sha256 = "30525747fb29843ff3130589cfef40172540d4e4b644a54ea2063561139df311"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "O-01"
-sha256 = "ae58ce450680a24553468db5cd9840c3e73b02a973b9ebd377f241fb904e39e7"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "S-01"
-sha256 = "dd803c763bc0886cc8032be9a43bbc24288a812e30d95707ae48bf2d66a12e12"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "T-01"
-sha256 = "9ea68dd6564e61cf65d9cfb8b322f1949b8129c3ded95706068b3bd284ba109b"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "T-02"
-sha256 = "434d1376bbb432cfe77423c4174074499cb7a6632771e77b3404e7ed2a2fa467"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "T-03"
-sha256 = "038c6ed6d568fcae1c7c760dc16516043e2a0e95b438d166575d48cdef5de1d2"
-by = "a.rivera"
-date = "2026-12-05"
-
-[[confirm]]
-id = "T-04"
-sha256 = "f42b7f8141775fe23a8b828cfa8a385adc0ed796d5c9171aa909cd4f85c375e4"
-by = "a.rivera"
-date = "2026-12-05"
+scheme = 3
 
 [[confirm]]
 id = "O-02"
 sha256 = "03ac8004b06ca108ef90ca54eccc0512e949bb141acef0bf1760156fe439d7f7"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
+scheme = 3
 
 [[confirm]]
 id = "T-06"
-sha256 = "9146ac7e9772e0f4a62476a71a96fb720df95d7ca501d0c934a5ee9d1769c524"
+sha256 = "a8b9701cbd33ee40b776d06ba2313856765fff712360caa42ef9bf0d71fe9715"
 by = "a.rivera"
 date = "2026-12-05"
-scheme = 2
+scheme = 3

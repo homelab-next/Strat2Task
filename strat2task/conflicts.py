@@ -55,7 +55,7 @@ def level(chain, between):
 
 def key(chain, conflict):
     """The stable key of the question about one conflict: it changes when what is asked about does."""
-    asked = [[chain.sha256(rid) for rid in conflict["between"]], conflict["about"], conflict["computed"]["id"]]
+    asked = [[chain.wording_sha256(rid) for rid in conflict["between"]], conflict["about"], conflict["computed"]["id"]]
     return sha256(["conflict", [conflict["id"]], asked])[:16]
 
 

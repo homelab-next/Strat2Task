@@ -1,8 +1,10 @@
 """A strategy folder loaded and checked: records, the links upward, and each record's own hash.
 
-A record's own hash covers what it says: not its links upward, its locators, the sources' bytes or its measures'
-targets; for a derived record also the folded text of the cited lines. A confirmation names it. A link has its own
-confirmation, by both ends' hashes (links.py). sha256_v1 is the hash of the first scheme, kept to migrate it.
+A record's own hash covers what it says and the targets a person or a source line gave its measures: not its links
+upward, its locators, the sources' bytes or a model's suggested target (answering one must not make the record stale);
+for a derived record also the folded text of the cited lines. A confirmation or a review names it. The wording hash is
+the same without any target: a link has its own confirmation, by both ends' wording (links.py). Where no target counts
+the two are equal. sha256_v1 is the hash of the first scheme, kept to migrate it.
 """
 
 import hashlib
@@ -12,7 +14,13 @@ from . import checks, documents, grounding, sources
 from .model import KINDS, Refused, by_model, canonical, nearest, sha256, sort_key
 
 NOT_OWN = ("supports", "creates", "at", "ref")              # left out of a record's own hash
-TARGET_KEYS = ("target", "target_by", "target_why")         # and these of each measure
+TARGET_KEYS = ("target", "target_by", "target_why")         # of each measure: in the own hash unless a model's
+
+
+def _covered(measure):
+    """Whether a measure holds a target that a confirmation covers: a person's or a source line's."""
+    return isinstance(measure, dict) and ("target" in measure or "target_by" in measure) \
+        and not by_model(measure.get("target_by"))
 
 
 class Chain:
@@ -27,7 +35,7 @@ class Chain:
             self.manifest = sources.load_manifest(self.folder)
             written = self._recite()
             problems += checks.chain_problems(self.data, self.roles)
-            problems += grounding.problems(self.data, self.manifest, self.folder)
+            problems += grounding.problems(self.data, self.manifest, self.folder, self.roles)
         except Refused as error:
             written = {}
             problems += checks.chain_problems(self.data, self.roles)
@@ -54,7 +62,7 @@ class Chain:
         for rid in sorted(self._records, key=sort_key):
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
-        self._own, self._hashes, self._hashes_v1, self._sources = {}, {}, {}, {}
+        self._own, self._hashes_v1, self._sources = {}, {}, {}
         self._by_people = {node: [p for p in parents if not by_model(self.link_authors[node, p])]
                            for node, parents in self._parents.items()}
         self.warnings = checks.chain_warnings(self.data) + documents.mismatches(self)
@@ -158,9 +166,6 @@ class Chain:
                 found[f"S{match[1]}"] = self._source_sha256(f"S{match[1]}")
         return found
 
-    def sha256_v1(self, rid):
-        return self.sha256(rid)
-
     def _cited_texts(self, record):
         """The folded text of each cited span of a derived record."""
         span = sources.reader(self.folder, self.manifest)
@@ -173,21 +178,40 @@ class Chain:
         return sorted(out)
 
     def sha256(self, rid):
-        """The record's own hash: what a confirmation names."""
+        """The record's own hash: what a confirmation and a review name."""
+        return self._hashed(rid)[0]
+
+    def wording_sha256(self, rid):
+        """The own hash without any target: what a link's confirmation names (the own hash of scheme 2)."""
+        return self._hashed(rid)[1]
+
+    def covered_targets(self, rid):
+        """[(measure ID, target, target_by)] that the own hash covers, for a person to see before they confirm."""
+        return [(str(m.get("id")), str(m.get("target")), str(m.get("target_by")))
+                for m in checks.tables(self.record(rid), "measure") if _covered(m)]
+
+    def _hashed(self, rid):
         if rid not in self._own:
             self._own[rid] = self._hash_own(rid)
         return self._own[rid]
 
     def _hash_own(self, rid):
+        """(own, wording)."""
         record = {key: value for key, value in self.record(rid).items() if key not in NOT_OWN}
-        measures = record.get("measure")
+        measures, pairs = record.get("measure"), []
         if isinstance(measures, list):                      # sorted again: a target must not decide the order
-            record["measure"] = sorted(({k: v for k, v in m.items() if k not in TARGET_KEYS} if isinstance(m, dict)
-                                        else m for m in measures), key=canonical)
-        body = {"own": record}
-        if record.get("derived") is True:
-            body["cited"] = self._cited_texts(self.record(rid))
-        return sha256(body)
+            for measure in measures:
+                bare = {k: v for k, v in measure.items() if k not in TARGET_KEYS} if isinstance(measure, dict) \
+                    else measure
+                pairs.append((bare, measure if _covered(measure) else bare))
+            pairs.sort(key=lambda pair: (canonical(pair[0]), canonical(pair[1])))
+        cited = {"cited": self._cited_texts(self.record(rid))} if record.get("derived") is True else {}
+        found = []
+        for which in (1, 0):
+            if isinstance(measures, list):
+                record["measure"] = [pair[which] for pair in pairs]
+            found.append(sha256({"own": record, **cited}))
+        return tuple(found)
 
     def sha256_v1(self, rid):
         """The hash of the first scheme: the record, everything above it and the sources it cites."""

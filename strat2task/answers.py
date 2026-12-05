@@ -64,7 +64,8 @@ def _held(folder):
 
 
 def _names(confirmations, linked):
-    return ([f"confirm:{e['id']}:{e['sha256']}" for e in confirmations],
+    # a confirmation carried to a newer scheme goes by the name it had, so that undo still finds it
+    return ([f"confirm:{e['id']}:{e.get('carried_from', e['sha256'])}" for e in confirmations],
             [f"link:{e['child']}:{e['parent']}:{e['child_sha256']}:{e['parent_sha256']}" for e in linked])
 
 

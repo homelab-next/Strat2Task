@@ -157,7 +157,7 @@ def _order(new):
 
 
 def _checked(chain, data, folder):
-    return set(checks.chain_problems(data, chain.roles)) | set(grounding.problems(data, chain.manifest, folder))
+    return set(checks.chain_problems(data, chain.roles)) | set(grounding.problems(data, chain.manifest, folder, chain.roles))
 
 
 def add(folder, data):

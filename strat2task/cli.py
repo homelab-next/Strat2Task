@@ -210,6 +210,10 @@ def _confirm(args):
             chain.record(given)
         ids = list(args.ids) + [rid for given in args.ids for rid in links.beneath(chain, records, given)]
     added = confirm.add(folder, ids, args.by, args.date, subtree=args.subtree)
+    chain = Chain(folder)
+    for rid in added:
+        for measure, value, by in chain.covered_targets(rid):
+            print(f"  {rid} target {measure}: {value} ({by})")
     print(f"confirmed by {args.by}: {', '.join(added)}" if added else "nothing new to confirm")
     return 0
 
@@ -292,8 +296,40 @@ def _ask(args):
 
 
 def _migrate(args):
-    lines = migrate.run(_writable(args.data))
+    folder = _writable(args.data)
+    if args.carry:
+        return _carry(args, folder)
+    lines = migrate.run(folder)
     print("\n".join(["migrated (exact):", *lines]) if lines else "nothing to migrate")
+    waiting = migrate.pending(folder)
+    if waiting:
+        print("made before targets were part of a confirmation, so not counted until that person carries them "
+              "(s2t migrate --carry) or confirms again:")
+        for one in waiting:
+            print(f"  {migrate.line(one)}")
+    return 0
+
+
+def _carry(args, folder):
+    """A person says again, with the targets as they are now, what they confirmed or reviewed without them."""
+    _persons("migrate --carry")
+    by = _who(args)
+    confirm.person(Chain(folder).roles, by)
+    waiting = migrate.pending(folder, by)
+    if not waiting:
+        print(f"nothing of {by} waits to be carried")
+        return 0
+    for one in waiting:
+        print(f"  {migrate.line(one)}")
+    print("type y to carry these onto the targets as they are now:")
+    try:
+        said = input().strip()
+    except EOFError:
+        said = ""
+    if said != "y":
+        print("nothing carried")
+        return 0
+    print(f"{len(migrate.carry(folder, by))} carried as {by}")
     return 0
 
 
@@ -616,7 +652,10 @@ def _parser():
     modes = prompted.add_mutually_exclusive_group()
     modes.add_argument("--sheet", help="write the questions to this file, to fill in an editor")
     modes.add_argument("--apply", help="apply a filled sheet, after showing what it would do")
-    command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
+    moved = command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
+    moved.add_argument("--carry", action="store_true",
+                       help="a person's: carry your confirmations of scheme 2 onto the targets as they are now")
+    moved.add_argument("--by", help="who you are, with --carry (also S2T_BY, or the only person of roles.toml)")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)
     listed.add_argument("--role")

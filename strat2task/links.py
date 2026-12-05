@@ -1,8 +1,9 @@
 """A link child -> parent, and who confirmed that this wording serves that wording.
 
 A link is declared in the child (supports, creates) or in a [[link]] table of any chain file; s2t link appends one to
-chain/links.toml, which only code writes. It is confirmed by the pair of both records' own hashes, so a
-change at either end makes the link stale and leaves the records' own confirmations as they are.
+chain/links.toml, which only code writes. It is confirmed by the pair of both records' wording hashes, so a
+change of words at either end makes the link stale and leaves the records' own confirmations as they are; a target is
+not what a link joins.
 """
 
 import tomllib
@@ -27,7 +28,7 @@ def declared(chain):
 
 def key(chain, child, parent):
     """The stable key of the question about one link: it changes when either end's words do."""
-    return sha256(["link", [child, parent], [chain.sha256(child), chain.sha256(parent)]])[:16]
+    return sha256(["link", [child, parent], [chain.wording_sha256(child), chain.wording_sha256(parent)]])[:16]
 
 
 def declare(folder, child, parent):
@@ -78,8 +79,8 @@ def add(folder, pairs, by, date):
         confirm.person(chain.roles, by)
         if parent not in chain.parents(child):
             raise Refused(f"{child}: no link to {parent!r} is declared")
-        entry = {"child": child, "parent": parent, "child_sha256": chain.sha256(child),
-                 "parent_sha256": chain.sha256(parent), "by": by, "date": date}
+        entry = {"child": child, "parent": parent, "child_sha256": chain.wording_sha256(child),
+                 "parent_sha256": chain.wording_sha256(parent), "by": by, "date": date}
         if identity(entry) not in known:
             added.append(entry)
             names.append(f"{child} -> {parent}")
@@ -100,7 +101,8 @@ def state(chain, records, child, parent):
             except Refused:
                 continue
             found.append(entry)
-    if any((e["child_sha256"], e["parent_sha256"]) == (chain.sha256(child), chain.sha256(parent)) for e in found):
+    if any((e["child_sha256"], e["parent_sha256"]) == (chain.wording_sha256(child), chain.wording_sha256(parent))
+           for e in found):
         return "confirmed"
     answers = records.get("answers", [])
     if answers:

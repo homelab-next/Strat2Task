@@ -1,0 +1,32 @@
+schema = "s2t-chain/1"
+
+[[effect]]
+id = "E-03"
+kind = "desired"
+statement = "Every new service on a server is known and explained."
+basis = "inferred"
+author = "model:local-example"
+
+[[effect.measure]]
+id = "unexplained-services"
+kind = "moe"
+question = "How many services on servers have no known owner?"
+indicator = "count at the weekly check"
+
+[[link]]
+child = "T-06"
+parent = "E-03"
+author = "model:local-example"
+
+[[target]]
+record = "E-02"
+measure = "benign-explained-per-week"
+target = "5"
+by = "model:local-example"
+why = "one a working day"
+
+[[conflict]]
+id = "C-01"
+between = ["O-01", "O-02"]
+about = "24 hours against one working day"
+author = "model:local-example"

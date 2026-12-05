@@ -67,6 +67,11 @@ def _group(chain, standing, rid):
     return standing[rid][0] if standing[rid] else rid
 
 
+def target_lines(chain, rid):
+    """The targets that confirming rid confirms too."""
+    return [f"target {measure}: {value} ({by})" for measure, value, by in chain.covered_targets(rid)]
+
+
 def _record_questions(chain, records, standing, rid):
     answers = records.get("answers", [])
     state = status.of(chain, records, rid)
@@ -80,14 +85,16 @@ def _record_questions(chain, records, standing, rid):
         if not _skipped(chain, answers, key, level):
             hung = ", ".join(chain.children(rid))
             yield _question("parent", key, [rid], rid, f"Is this yours? {_words(chain, records, rid)}",
-                            [f"inferred by {record['author']} from {hung}", *below, *above], EVERY,
+                            [f"inferred by {record['author']} from {hung}", *target_lines(chain, rid), *below, *above],
+                            EVERY,
                             record["statement"], f"inferred by {record['author']} from {hung}")
         return
     key = record_key(chain, "confirm", rid)
     if not _skipped(chain, answers, key, level):
         yield _question("confirm", key, [rid], _group(chain, standing, rid),
                         f"Confirm {_words(chain, records, rid)}",
-                        [status.reason(chain, records, rid), f"to edit it: {where(chain.folder, rid)}", *above],
+                        [status.reason(chain, records, rid), *target_lines(chain, rid),
+                         f"to edit it: {where(chain.folder, rid)}", *above],
                         ("accept", "skip"), record["statement"])
 
 
