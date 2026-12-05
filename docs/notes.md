@@ -38,8 +38,8 @@ Slice 1 (Tasks 1 to 11) is built. Owner decisions in `decisions.md` still overri
 
 ## Tests first
 Each task's tests were run against a stub before the code. Exceptions: the copied hygiene test and the no-action
-test's planted cases pass by themselves; a few tests errored instead of failing on an assertion (Tasks 1, 4, 8, 10,
-11); two tests of the packaged example passed once the example existed (Task 6). Some test mistakes were corrected
+test's planted cases pass by themselves; a few tests errored instead of failing on an assertion (Tasks 1, 2, 4, 7, 8,
+10, 11); two tests of the packaged example passed once the example existed (Task 6). Some test mistakes were corrected
 after the code was written (Tasks 2, 3, 5). The random-values test in `tests/test_hostile.py` passed at once.
 
 ## Left for later
