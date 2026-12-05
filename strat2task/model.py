@@ -19,6 +19,7 @@ LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
 KIND_LIBRARY = {"hunt": "hunt", "respond": "clear", "investigate": "case", "route": "path",
                 "harden": "harden", "assess": "assess", "other": None}
 MEASURE_KINDS = ("mop", "moe")
+RANK = {"task": 0, "effect": 1, "objective": 2, "strategy": 3}        # a link goes to a higher rank
 ACTION_EFFECTS = ("read-only", "changes", "destructive")       # CLEAR's label, called action_effect here
 GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
              "no-route", "weak-item", "no-target", "not-recorded")
@@ -59,6 +60,11 @@ def _distance(a, b):
         for j, right in enumerate(b, 1):
             last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (left != right))
     return row[-1]
+
+
+def by_model(author):
+    """Whether what has this author was declared by a model."""
+    return str(author).partition(":")[0].strip().lower() == "model"
 
 
 def nearest(wanted, known, n=3):

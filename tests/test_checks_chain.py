@@ -52,7 +52,7 @@ class Structure(Base):
     def test_unknown_and_missing_keys(self):
         self.refused("T-01", change("T-01", team="blue"), "team")
         self.refused("S-01", change("S-01", derived=True), "derived")
-        for rid, key in (("S-01", "statement"), ("O-01", "supports"), ("E-01", "kind"), ("T-01", "creates"),
+        for rid, key in (("S-01", "statement"), ("E-01", "kind"),
                          ("T-01", "basis"), ("T-01", "role"), ("T-01", "kind")):
             with self.subTest(rid=rid, key=key):
                 self.refused(rid, change(rid, **{key: None}), key)
@@ -104,14 +104,42 @@ class Structure(Base):
         self.refused("T-01", lambda c: record(c, "T-01")["match"][0].update(library="other"), "library")
 
     def test_links(self):
-        self.refused("O-01", change("O-01", supports=[]), "supports")
-        self.refused("T-01", change("T-01", creates=[]), "creates")
         self.refused("T-01", change("T-01", creates=["E-09"]), "creates", "E-09")
-        self.refused("T-01", change("T-01", creates=["O-01"]), "creates", "O-01")
-        self.refused("E-01", change("E-01", supports=["S-01"]), "supports", "S-01")
+        self.refused("E-01", change("E-01", supports=["T-01"]), "supports", "T-01")
         self.refused("O-01", change("O-01", supports=["E-01"]), "supports", "E-01")
         self.refused("T-01", change("T-01", creates=["E-02"]), "creates", "undesired")
         self.assertEqual(self.run_checks(mutate=change("T-01", creates=["E-01", "E-02"])), [])
+
+    def test_links_upward_are_optional_and_may_skip_a_level(self):
+        for rid, key in (("T-01", "creates"), ("E-01", "supports"), ("O-01", "supports")):
+            for value in (None, []):
+                with self.subTest(rid=rid, value=value):
+                    self.assertEqual(self.run_checks(mutate=change(rid, **{key: value})), [])
+        for rid, key, parent in (("T-01", "creates", "S-01"), ("T-01", "creates", "O-01"),
+                                 ("E-01", "supports", "S-01")):
+            with self.subTest(rid=rid, parent=parent):
+                self.assertEqual(self.run_checks(mutate=change(rid, **{key: [parent]})), [])
+
+    def linked(self, *links, mutate=None):
+        def apply(chain):
+            if mutate:
+                mutate(chain)
+            chain["link"] = [dict(zip(("child", "parent", "author"), one)) for one in links]
+        return self.run_checks(mutate=apply)
+
+    def test_link_tables(self):
+        bare = change("T-01", creates=None)
+        self.assertEqual(self.linked(("T-01", "E-01"), mutate=bare), [])
+        self.assertEqual(self.linked(("T-01", "S-01"), mutate=bare), [])
+        self.assertNamed(self.linked(("T-01", "E-09")), "T-01", "link", "E-09")
+        self.assertNamed(self.linked(("T-09", "E-01")), "T-09", "link")
+        self.assertNamed(self.linked(("S-01", "O-01")), "S-01", "O-01", "link")
+        self.assertNamed(self.linked(("E-01", "T-01")), "E-01", "T-01", "link")
+        self.assertNamed(self.linked(("E-01", "E-02")), "E-01", "E-02", "link")
+        self.assertNamed(self.linked(("O-01", "O-01")), "O-01", "cycle")
+        self.assertNamed(self.linked(("T-01", "E-02"), mutate=bare), "T-01", "undesired")
+        self.assertNamed(self.linked(("T-01", "E-01", "somebody")), "T-01", "author")
+        self.assertNamed(self.run_checks(mutate=lambda c: c.update(link=[{"child": "T-01"}])), "parent")
 
     def nest(self, count):
         def apply(chain):
@@ -232,7 +260,7 @@ class Structure(Base):
     def test_shuffled_tables_give_the_same_problems(self):
         def broken(chain):
             record(chain, "T-01")["role"] = "nobody"
-            record(chain, "T-03")["creates"] = []
+            record(chain, "T-03")["creates"] = ["E-09"]
 
         def shuffled(chain):
             broken(chain)

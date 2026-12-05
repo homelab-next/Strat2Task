@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, gaps, match, migrate, render, sources, status, tasking
+from . import catalogue, confirm, gaps, links, match, migrate, render, sources, status, tasking
 from .chain import Chain
 from .checks import show, strings
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, dumps, sort_key
@@ -150,6 +150,14 @@ def _review(args):
     folder = _writable(args.data)
     confirm.review(folder, args.id, args.by, args.date, args.verdict, args.notes)
     print(f"review recorded; {args.id} is {status.reason(Chain(folder), status.records(folder), args.id)}")
+    return 0
+
+
+def _link(args):
+    if links.declare(_writable(args.data), args.child, args.parent):
+        print(f"declared in chain/links.toml: {args.child} -> {args.parent}; not confirmed")
+    else:
+        print(f"already declared: {args.child} -> {args.parent}")
     return 0
 
 
@@ -405,6 +413,9 @@ def _parser():
         one.add_argument("--date", required=True, help="YYYY-MM-DD")
     reviewed.add_argument("--verdict", required=True, choices=confirm.VERDICTS)
     reviewed.add_argument("--notes", required=True)
+    linked = command("link", _link, "declare that a record serves a higher one (chain/links.toml)")
+    linked.add_argument("child")
+    linked.add_argument("parent")
     command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)

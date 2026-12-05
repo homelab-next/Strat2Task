@@ -11,7 +11,7 @@ import unicodedata
 from pathlib import Path
 
 from .model import (BASIS, CAPS, EFFECT_KINDS, KIND_LIBRARY, KINDS, LIBRARIES, MEASURE_KINDS, PREFIX, SCHEMAS,
-                    TASK_KINDS, Refused, canonical, sort_key)
+                    TASK_KINDS, RANK, Refused, by_model, canonical, sort_key)
 from .sources import read_regular, subfolder
 
 ATTACK_IDS = Path(__file__).parent / "data" / "attack_ids.json"
@@ -55,16 +55,36 @@ _TYPES = {"id": str, "statement": str, "basis": str, "at": list, "by": str, "aut
           "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
 _KEYS = {
     "strategy": ("id statement basis", "at by owner_role period"),
-    "objective": ("id supports statement basis", "at by derived author owner_role csf measure"),
-    "effect": ("id supports statement basis kind measure", "at by derived author owner_role csf attack"),
-    "task": ("id creates statement role kind basis measure", "conditions asked at by author match"),
+    "objective": ("id statement basis", "supports at by derived author owner_role csf measure"),
+    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack"),
+    "task": ("id statement role kind basis measure", "creates conditions asked at by author match"),
 }
 _MEASURE = ("id kind question indicator", "target target_by recorded_by")
 _MATCH = ("library", "id platform section starts goals")
 _PROSE = ("statement", "conditions", "asked", "period", "question", "indicator", "target")
-# the kinds a record's upward links may name
-LINKS = {"objective": ("supports", ("strategy", "objective")), "effect": ("supports", ("objective",)),
-         "task": ("creates", ("effect",))}
+_LINK = ("child parent", "author")
+# the key each kind declares its upward links in
+LINKS = {"objective": "supports", "effect": "supports", "task": "creates"}
+# the other tables a chain file may hold, beside the records
+EXTRA = ("link",)
+
+
+def may_link(child_kind, parent_kind):
+    """A link goes to a higher level, any of them; an objective may also support an objective."""
+    return RANK[parent_kind] > RANK[child_kind] or (child_kind == parent_kind == "objective")
+
+
+def declarations(chain):
+    """[(child, parent, author)] as the files declare them, from supports, creates and [[link]] tables."""
+    out = []
+    for kind, key in LINKS.items():
+        for record in chain[kind]:
+            author = record.get("author") or record.get("by") or ""
+            out += [(record_id(record), parent, str(author)) for parent in strings(record.get(key))]
+    for link in chain.get("link", []):
+        if all(isinstance(link.get(key), str) for key in ("child", "parent")):
+            out.append((link["child"], link["parent"], str(link.get("author", ""))))
+    return out
 
 
 def show(value):
@@ -247,7 +267,11 @@ def _record_problems(kind, record, roles):
 
 
 def _supports_graph(chain):
-    return {record_id(r): [s for s in strings(r.get("supports")) if s.startswith("O-")] for r in chain["objective"]}
+    graph = {record_id(r): [] for r in chain["objective"]}
+    for child, parent, _ in declarations(chain):
+        if child in graph and parent.startswith("O-"):
+            graph[child].append(parent)
+    return {node: sorted(set(parents), key=sort_key) for node, parents in graph.items()}
 
 
 def _reach(graph, start):
@@ -281,6 +305,35 @@ def _nesting_problems(chain):
             for node in sorted(depth, key=sort_key) if depth[node] > limit]
 
 
+def _link_problems(chain, kind_of, effects):
+    out = []
+    for number, link in enumerate(chain.get("link", []), 1):
+        child, parent = link.get("child"), link.get("parent")
+        name = label({"id": child}, f"link number {number}")
+        found = [(f"link: {key}", what) for key, what in _table_problems(link, *map(str.split, _LINK), {})]
+        author = link.get("author")
+        if isinstance(author, str) and not re.fullmatch(r"(person|model):[A-Za-z0-9][A-Za-z0-9._/-]{0,99}", author):
+            found.append(("link: author", "not person:<name> or model:<name>"))
+        if isinstance(child, str) and isinstance(parent, str):
+            if child not in kind_of or parent not in kind_of:
+                found += [("link", f"{show(one)} is not a record of this chain")
+                          for one in (child, parent) if one not in kind_of]
+            elif not may_link(kind_of[child], kind_of[parent]):
+                found.append(("link", f"{child} is a {kind_of[child]} and {parent} a {kind_of[parent]}; "
+                                      "a link goes to a higher level"))
+        out += [f"{name}: {key}: {what}" for key, what in found]
+    parents = {}
+    for child, parent, author in declarations(chain):
+        if not by_model(author):                            # a suggestion invalidates nothing
+            parents.setdefault(child, set()).add(parent)
+    for record in chain["task"]:
+        mine = parents.get(record_id(record), set())
+        if mine and all(effects.get(p, {}).get("kind") == "undesired" for p in mine):
+            out.append(f"{label(record, 'task')}: creates: a task creates at least one desired effect, "
+                       "not only undesired ones")
+    return out
+
+
 def chain_problems(chain, roles):
     """The structural problems of a loaded chain, in a fixed order."""
     out = []
@@ -295,20 +348,14 @@ def chain_problems(chain, roles):
             name = label(record, f"{kind} number {number}")
             found = _record_problems(kind, record, roles)
             if kind in LINKS:
-                key, allowed = LINKS[kind]
-                targets = strings(record.get(key))
-                if key in record and not targets:
-                    found.append((key, "names nothing"))
-                for target in targets:
+                key = LINKS[kind]
+                for target in strings(record.get(key)):
                     if target not in kind_of:
                         found.append((key, f"{show(target)} is not a record of this chain"))
-                    elif kind_of[target] not in allowed:
-                        found.append((key, f"{target} is a {kind_of[target]}; a {kind} {key} only "
-                                           f"{' or '.join(allowed)}"))
-                if kind == "task" and targets and all(effects.get(t, {}).get("kind") == "undesired" for t in targets):
-                    found.append((key, "a task creates at least one desired effect, not only undesired ones"))
+                    elif not may_link(kind, kind_of[target]):
+                        found.append((key, f"{target} is a {kind_of[target]}; a {kind} {key} only a higher level"))
             out += [f"{name}: {key}: {what}" for key, what in found]
-    return out + _nesting_problems(chain)
+    return out + _link_problems(chain, kind_of, effects) + _nesting_problems(chain)
 
 
 def chain_warnings(chain):
@@ -328,7 +375,7 @@ def _toml(path):
 
 def load_chain(folder):
     """(every record of chain/*.toml by kind, each list sorted by ID; the problems of the files themselves)."""
-    chain, problems, seen = {kind: [] for kind in KINDS}, [], {}
+    chain, problems, seen = {kind: [] for kind in (*KINDS, *EXTRA)}, [], {}
     try:
         where = subfolder(folder, "chain")
     except Refused as error:
@@ -347,12 +394,13 @@ def load_chain(folder):
             problems.append(f"{name}: schema: not {SCHEMAS['chain']}")
             continue
         for key, value in data.items():
-            if key not in KINDS or not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
-                problems.append(f"{name}: {show(key)}: not a [[strategy]], [[objective]], [[effect]] or [[task]] table")
+            if key not in chain or not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
+                problems.append(f"{name}: {show(key)}: not a [[strategy]], [[objective]], [[effect]], [[task]] or "
+                                "[[link]] table")
                 continue
             for record in value:
                 chain[key].append(record)
-                if record_id(record):
+                if key in KINDS and record_id(record):
                     seen.setdefault(record_id(record), []).append(path.name)
     for rid in sorted(seen, key=sort_key):
         if len(seen[rid]) > 1:
@@ -364,6 +412,8 @@ def load_chain(folder):
                 if isinstance(record.get(key), list):
                     record[key].sort(key=canonical)
         chain[kind].sort(key=lambda r: (sort_key(record_id(r)), canonical(r)))
+    for key in EXTRA:
+        chain[key].sort(key=canonical)
     return chain, problems
 
 

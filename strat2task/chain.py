@@ -9,7 +9,7 @@ import hashlib
 from pathlib import Path
 
 from . import checks, grounding, sources
-from .model import KINDS, Refused, canonical, nearest, sha256, sort_key
+from .model import KINDS, Refused, by_model, canonical, nearest, sha256, sort_key
 
 NOT_OWN = ("supports", "creates", "at", "ref")              # left out of a record's own hash
 TARGET_KEYS = ("target", "target_by", "target_why")         # and these of each measure
@@ -39,19 +39,24 @@ class Chain:
                 if rid:
                     self._records.setdefault(rid, record)
                     self._kinds.setdefault(rid, kind)
-        self._parents = {rid: self._linked(rid) for rid in self._records}
-        self._parents_v1 = {rid: list(self._parents[rid]) for rid in self._records}
+        authors = {}                    # (child, parent): who declared it; a person's word outranks a model's
+        for child, parent, author in checks.declarations(self.data):
+            if child in self._records and parent in self._records:
+                if (child, parent) not in authors or by_model(authors[child, parent]):
+                    authors[child, parent] = author
+        self.link_authors = authors
+        self._parents = {rid: sorted({p for c, p in authors if c == rid}, key=sort_key) for rid in self._records}
+        self._parents_v1 = {rid: self._declared_v1(rid) for rid in self._records}
         self._children = {rid: [] for rid in self._records}
         for rid in sorted(self._records, key=sort_key):
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
         self._hashes, self._hashes_v1, self._sources = {}, {}, {}
 
-    def _linked(self, rid):
-        kind = self._kinds[rid]
-        if kind not in checks.LINKS:
+    def _declared_v1(self, rid):
+        key = checks.LINKS.get(self._kinds[rid])
+        if key is None:
             return []
-        key = checks.LINKS[kind][0]
         return sorted({p for p in checks.strings(self._records[rid].get(key)) if p in self._records}, key=sort_key)
 
     def ids(self, kind=None):

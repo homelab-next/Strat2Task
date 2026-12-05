@@ -9,7 +9,7 @@ PACKAGE = Path(__file__).resolve().parent.parent / "strat2task"
 AGENT = ("suggest.py", "questions.py", "draft.py", "mcp.py")
 ANSWERING = frozenset({"answers", "ask", "confirm"})
 # the writers of confirmations and answers that live in a module an agent's side may read from
-WRITERS = frozenset({("links", "add"), ("migrate", "run")})
+WRITERS = frozenset({("links", "add"), ("links", "declare"), ("migrate", "run")})
 
 
 def faults(path):

@@ -1,13 +1,16 @@
 """A link child -> parent, and who confirmed that this wording serves that wording.
 
-A link is declared in the child (supports, creates). It is confirmed by the pair of both records' own hashes, so a
+A link is declared in the child (supports, creates) or in a [[link]] table of any chain file; s2t link appends one to
+chain/links.toml, which only code writes. It is confirmed by the pair of both records' own hashes, so a
 change at either end makes the link stale and leaves the records' own confirmations as they are.
 """
 
+import tomllib
 from pathlib import Path
 
-from . import confirm
-from .model import Refused, sort_key
+from . import checks, confirm, sources, tomlout
+from .chain import Chain
+from .model import SCHEMAS, Refused, by_model, sort_key
 from .sources import read_records, write_records
 
 KEYS = ("child", "parent", "child_sha256", "parent_sha256", "by", "date")
@@ -16,13 +19,38 @@ FILE = "links"                              # records/links.toml, of [[link]] ta
 
 
 def declared(chain):
-    """[(child, parent, who declared it)] in a fixed order."""
-    out = []
-    for child in chain.ids():
-        record = chain.record(child)
-        author = str(record.get("author") or record.get("by") or "")
-        out += [(child, parent, author) for parent in chain.parents(child)]
-    return out
+    """[(child, parent, who declared it)] in a fixed order; a pair declared twice is one link. An author of "" is the
+    person whose file it is."""
+    return [(child, parent, chain.link_authors[child, parent])
+            for child in chain.ids() for parent in chain.parents(child)]
+
+
+def declare(folder, child, parent):
+    """Append a person's [[link]] to chain/links.toml; False when the pair is already declared."""
+    folder = Path(folder)
+    chain = Chain(folder)
+    if parent in chain.parents(child) and not by_model(chain.link_authors[child, parent]):
+        return False
+    child_kind, parent_kind = chain.kind(child), chain.kind(parent)
+    if not checks.may_link(child_kind, parent_kind):
+        raise Refused(f"{child} is a {child_kind} and {parent} a {parent_kind}; a link goes to a higher level")
+    candidate = {**chain.data, "link": [*chain.data["link"], {"child": child, "parent": parent}]}
+    new = set(checks.chain_problems(candidate, chain.roles)) - set(checks.chain_problems(chain.data, chain.roles))
+    if new:
+        raise Refused("; ".join(sorted(new)[:5]))
+    path = sources.subfolder(folder, "chain", make=True) / "links.toml"
+    found = []
+    if path.exists() or path.is_symlink():
+        try:
+            data = tomllib.loads(sources.read_regular(path, checks.MAX_FILE).decode("utf-8"))
+        except (ValueError, RecursionError):
+            raise Refused("chain/links.toml: not TOML") from None
+        found = data.get("link", [])
+        if data.get("schema") != SCHEMAS["chain"] or set(data) - {"schema", "link"}:
+            raise Refused("chain/links.toml holds something s2t link did not write; it is not rewritten")
+    sources.write_text(path, tomlout.dumps({"schema": SCHEMAS["chain"],
+                                            "link": [*found, {"child": child, "parent": parent}]}))
+    return True
 
 
 def read(folder):
