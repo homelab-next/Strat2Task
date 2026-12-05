@@ -9,7 +9,7 @@ that level and only for the hash it names; a review only from someone who neithe
 """
 
 from . import confirm, links, migrate
-from .model import CHAIN_STATUS, RANK, Refused, sort_key
+from .model import CHAIN_STATUS, RANK, Refused, by_model, sort_key
 from .sources import read_records
 
 ANSWER_KEYS = ("key", "kind", "answer", "value", "by", "date")
@@ -115,6 +115,8 @@ def label(chain, records, answers, rid):
         who = confirmed_by(chain, records, rid) if holds(chain, records, rid) else []
         end = f"accepted by {', '.join(who)}" if who else "not accepted"
         return f"inferred by {record.get('author')}, {end}"
+    if by_model(record.get("author")) and not holds(chain, records, rid):
+        return f"written by {record['author']}, not accepted"
     if "was_author" in record:
         return (f"asserted by {str(record.get('by')).removeprefix('person:')} "
                 f"(was inferred by {record['was_author']})")

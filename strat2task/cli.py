@@ -9,9 +9,9 @@ import os
 import sys
 from pathlib import Path
 
-from . import ask, catalogue, confirm, documents, gaps, links, match, migrate, questions, render, sources, status, suggest, tasking
+from . import ask, catalogue, confirm, documents, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
 from .chain import Chain
-from .checks import show, strings
+from .checks import show, strings, tables
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
@@ -269,6 +269,16 @@ def _migrate(args):
     return 0
 
 
+def _suggested(chain, records, rid):
+    """The targets of a record that a model had a hand in, each as every output words it."""
+    out = ""
+    for measure in tables(chain.record(rid), "measure"):
+        held = render.record_measure(chain, records, rid, measure)
+        if held["target_state"] in ("suggested", "skipped") or held["suggested_by"]:
+            out += f" | {measure['id']}: {prompt.target_text({**held, 'why': None})}"
+    return out
+
+
 def _list(args):
     chain = Chain(args.data)
     records = status.records(args.data)
@@ -280,6 +290,8 @@ def _list(args):
         if args.status and found != args.status:
             continue
         words = "(not served: it fails a check)" if found == "invalid" else record["statement"]
+        if found != "invalid":
+            words += render.record_label(chain, records, rid) + _suggested(chain, records, rid)
         print(f"{rid}  {chain.kind(rid):9}  {found:9}  {words}")
     return 0
 
@@ -297,10 +309,14 @@ def basis_of(record):
 def _trace(args):
     chain = _loaded(args.data, args.id)
     records = status.records(args.data)
-    for rid in [args.id, *chain.ancestors(args.id)]:
+    above = [args.id, *chain.ancestors(args.id)]
+    for rid in above:
         record = chain.record(rid)
-        basis = ", ".join([basis_of(record), *documents.notes(chain, rid)])
-        print(f"{rid}  {chain.kind(rid):9}  {status.of(chain, records, rid):9}  {record['statement']}  ({basis})")
+        label = status.label(chain, records, records["answers"], rid)
+        basis = ", ".join(one for one in [basis_of(record), label, *documents.notes(chain, rid)] if one)
+        states = [links.state(chain, records, child, rid) for child in above if rid in chain.parents(child)]
+        link = "" if not states or "confirmed" in states else f"  [link {states[0]}]"
+        print(f"{rid}  {chain.kind(rid):9}  {status.of(chain, records, rid):9}  {record['statement']}  ({basis}){link}")
     return 0
 
 
@@ -365,10 +381,20 @@ def gap_line(gap):
 def _gaps(args):
     found = _Matched(args)
     for rid in gaps.unserved(found.chain, found.gaps):
-        print(f"unserved: {rid} {found.chain.record(rid)['statement']}")
-    for gap in gaps.rank(found.gaps, found.chain):
+        label = render.record_label(found.chain, status.records(args.data), rid)
+        print(f"unserved: {rid} {found.chain.record(rid)['statement']}{label}")
+    states = status.records(args.data)
+    loose = False
+    for gap in gaps.rank(found.gaps, found.chain, states):
         if args.type and gap["type"] != args.type:
             continue
+        untraced = gap["type"] not in gaps.MEASURE_GAPS + gaps.CHAIN_GAPS \
+            and gaps.untraced(found.chain, states, gap["task"])
+        if untraced and not loose:
+            print("not traced to a strategy:")
+        elif loose and not untraced:
+            print("the rest:")
+        loose = untraced
         taken = gap["accepted"]
         mark = f"  [accepted by {taken['by']}, review by {taken['review_by']}]" if taken else ""
         print(f"{gap['id']} {gap_line(gap)}{mark}")
@@ -411,7 +437,17 @@ def _coverage(args):
                         key=lambda g: (sort_key(g["task"]), g["wanted"]))
         names = ", ".join(f"{g['task']} {g['wanted']}" for g in silent) or "none"
         print(f"  measures not recorded: {names}")
+    _rooted(chain, status.records(args.data))
     return found.code
+
+
+def _rooted(chain, states):
+    found = gaps.rooted(chain, states)
+    loose = found["untraced_tasks"]
+    print(f"not traced to a strategy: {len(loose)} task{'' if len(loose) == 1 else 's'} ({', '.join(loose) or 'none'})")
+    counts = "; ".join(f"{row['kind']} {row['rooted']} of {row['records']}" for row in found["rooted"])
+    print(f"rooted in a confirmed strategy: {counts}")
+    print(f"levels with no document: {', '.join(found['levels_without_a_document']) or 'none'}")
 
 
 def _task_id(chain, given):

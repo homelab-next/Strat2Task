@@ -54,7 +54,9 @@ class Chain:
         for rid in sorted(self._records, key=sort_key):
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
-        self._hashes, self._hashes_v1, self._sources = {}, {}, {}
+        self._own, self._hashes, self._hashes_v1, self._sources = {}, {}, {}, {}
+        self._by_people = {node: [p for p in parents if not by_model(self.link_authors[node, p])]
+                           for node, parents in self._parents.items()}
         self.warnings = checks.chain_warnings(self.data) + documents.mismatches(self)
 
     def _recite(self):
@@ -172,6 +174,11 @@ class Chain:
 
     def sha256(self, rid):
         """The record's own hash: what a confirmation names."""
+        if rid not in self._own:
+            self._own[rid] = self._hash_own(rid)
+        return self._own[rid]
+
+    def _hash_own(self, rid):
         record = {key: value for key, value in self.record(rid).items() if key not in NOT_OWN}
         measures = record.get("measure")
         if isinstance(measures, list):                      # sorted again: a target must not decide the order
@@ -205,7 +212,5 @@ class Chain:
         """The problems that stop rid: those naming it or anything a person declared above it, and those naming no
         record."""
         self.record(rid)
-        declared = {node: [p for p in self._parents[node] if not by_model(self.link_authors[node, p])]
-                    for node in self._records}
-        mine = {rid, *self._walk(rid, declared)}
+        mine = {rid, *self._walk(rid, self._by_people)}
         return [p for p in self.problems if p.partition(":")[0] in mine or p.partition(":")[0] not in self._records]

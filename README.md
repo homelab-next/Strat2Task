@@ -3,7 +3,7 @@
 Holds a checked chain from strategy to objective to effect to task, and writes one "tasking" per task for an executor
 (CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing.
 
-> Status: the first slice is built (chain, matching, gaps, taskings). No exports, MCP server or model drafting yet. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
+> Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). No exports, MCP server or model drafting yet. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
 
 ## Glossary
 
@@ -15,6 +15,10 @@ Holds a checked chain from strategy to objective to effect to task, and writes o
 | task | a piece of work, verb first, with a role, a kind and a measure of performance |
 | tasking | what code writes for one task: why, who, how we will know, with what, and what is missing |
 | gap | something a task or a measure needs that nothing provides; computed, never typed |
+| suggested | written by a model (a target, a link, a conflict) and not yet answered by a person; labelled in every output |
+| inferred | a parent a model wrote from what hangs beneath it; it roots nothing until a person takes it, and its origin stays printed |
+| traced to | the highest level reached from a record over confirmed links to confirmed records; below "strategy" it is printed as NOT TO A STRATEGY |
+| link | child -> parent, confirmed apart from either record, by both records' own hashes |
 | `action_effect` | CLEAR's label on a step (`read-only`, `changes`, `destructive`); not the chain level "effect" |
 
 ## Use
@@ -32,9 +36,23 @@ python3 -m strat2task --data DIR match [ID] | gaps | coverage
 python3 -m strat2task --data DIR gap accept|note G-0001 ...
 python3 -m strat2task --data DIR tasking ID|--all [--out DIR]
 python3 -m strat2task --data DIR get ID|TK-ID [--section S]
+python3 -m strat2task --data DIR link CHILD PARENT
+python3 -m strat2task --data DIR intake FILE... [--level L --title T --authority N --replaces S1]
+python3 -m strat2task --data DIR document S2 [--authority N ...] | document add --link WHERE --level L --title T
+python3 -m strat2task --data DIR documents | recite | migrate
+python3 -m strat2task --data DIR questions [--json]        the open questions; reads only
+python3 -m strat2task --data DIR suggest FILE              what a model suggests, labelled
+python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at a terminal
 ```
 
 `--data` is the strategy folder (also `S2T_DATA`). Without it the invented example in the package is read:
 `python3 -m strat2task get TK-T-01`. Catalogue snapshots go in `DIR/catalogues/*.json` (`library-catalogue/1`).
+
+## Who can answer
+
+- No flag, environment variable, file or MCP tool records an answer. `ask` (and `--apply`) refuse unless standard
+  input and output are a terminal, `--by` is a person in `roles.toml`, and never `model:`. `confirm` and `review`
+  keep their existing rules. This is a guard against accident and against an agent following its instructions, not
+  against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
 
 **A real strategy never lives in this repository.** Keep its folder outside every repository.

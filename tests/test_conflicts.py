@@ -131,6 +131,20 @@ class Conflicts(unittest.TestCase):
                 found = Chain(self.folder(chain=chain_with(dict(DECLARED, **change)))).problems
                 self.assertTrue(any(word in p for p in found), found)
 
+    def test_a_models_side_keeps_its_label_in_a_tasking(self):
+        from strat2task import render
+        data = {"effect": [dict(support.E3, id="E-04")],
+                "link": [{"child": "T-01", "parent": "E-04", "author": support.MODEL}],
+                "conflict": [dict(support.CONFLICT, between=["E-01", "E-04"])]}
+        folder = support.confirm_example(support.folder_in(self))
+        suggest.add(folder, data)
+        found = support.built(folder)[0]
+        self.assertEqual([s["label"] for s in found["conflicts"][0]["sides"]],
+                         [None, "inferred by model:local-example, not accepted"])
+        for line in render.text(found, "conflicts").splitlines():
+            if "Every new service" in line:
+                self.assertIn("not accepted", line)
+
 
 if __name__ == "__main__":
     unittest.main()

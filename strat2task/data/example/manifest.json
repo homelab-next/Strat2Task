@@ -1,12 +1,27 @@
 {
- "schema": "s2t-sources/1",
+ "schema": "s2t-sources/2",
  "sources": [
   {
+   "authority": 7,
    "bytes": 306,
    "id": "S1",
+   "level": "unstated",
    "lines": 6,
    "name": "security-strategy-2027.txt",
-   "sha256": "079a943b5d8f7399edf9636d15dfd188780934d040ff31f5490d76d05397ae56"
+   "sha256": "079a943b5d8f7399edf9636d15dfd188780934d040ff31f5490d76d05397ae56",
+   "text": true,
+   "title": "Security strategy 2027"
+  },
+  {
+   "authority": 5,
+   "bytes": 144,
+   "id": "S2",
+   "level": "operational",
+   "lines": 4,
+   "name": "operations-plan-2027.txt",
+   "sha256": "4374037925511858808f7e5c4345b0ac5e1b2dfd8de84b52ca09546a330c3cfb",
+   "text": true,
+   "title": "Operations plan 2027"
   }
  ]
 }

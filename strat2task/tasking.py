@@ -8,7 +8,7 @@ import json
 import re
 import shlex
 
-from . import __version__, checks, gaps, match, prompt, status
+from . import __version__, checks, conflicts, documents, gaps, links, match, prompt, sources, status, targets
 from .checks import strings, tables
 from .model import CHAIN_STATUS, SCHEMAS, Refused, sha256 as hash_of, sort_key
 
@@ -43,28 +43,89 @@ def _pull(entry):
     return {"commands": commands, "mcp": calls, "note": None}
 
 
-def _measures(chain, rid, kind, catalogues):
+def _target(chain, states, rid, measure_id):
+    """What a measure of a tasking says of its target. A skipped one carries nothing of what was suggested."""
+    found = targets.state(chain, states.get("answers", []), rid, measure_id)
+    out = {"target": None, "target_by": None, "target_state": found["state"], "suggested_by": None, "why": None}
+    if found["state"] == "suggested":
+        out.update(target=found["value"], suggested_by=found["suggested_by"], why=found["why"])
+    elif found["state"] == "set":
+        by = found["by"]
+        out.update(target=found["value"], suggested_by=found["suggested_by"], why=found["why"],
+                   target_by=by if sources.LOCATOR.fullmatch(by) else f"person:{by}")
+    return out
+
+
+def _measures(chain, states, rid, kind, catalogues):
     case = catalogues.get("case")
     recorded = {f"case:{m}" for m in case.vocab.get("measures", [])} if case else set()
     return [{"record": rid, "id": m["id"], "question": m["question"], "indicator": m["indicator"],
-             "target": m.get("target"), "target_by": m.get("target_by"),
+             **_target(chain, states, rid, m["id"]),
              "recorded_by": m["recorded_by"] if m.get("recorded_by") in recorded else "declared"}
             for m in tables(chain.record(rid), "measure") if m["kind"] == kind]
+
+
+def _label(chain, states, rid):
+    """Where the words came from when a model had them, and what a reader must know of the documents they name."""
+    found = [status.label(chain, states, states.get("answers", []), rid), *documents.notes(chain, rid)]
+    return "; ".join(one for one in found if one) or None
+
+
+def _link(chain, states, rid, lower):
+    """The state of the link that reaches rid from the nearest of the records in lower, or None."""
+    found = [links.state(chain, states, child, rid) for child in lower if rid in chain.parents(child)]
+    return "confirmed" if "confirmed" in found else (found[0] if found else None)
 
 
 def _entry(chain, states, rid):
     record, kind = chain.record(rid), chain.kind(rid)
     out = {"id": rid, "kind": kind, "statement": record["statement"], "basis": record["basis"],
            "at": strings(record.get("at")), "by": record.get("by"), "status": status.of(chain, states, rid),
-           "confirmed_by": status.confirmed_by(chain, states, rid)}
+           "confirmed_by": status.confirmed_by(chain, states, rid), "label": _label(chain, states, rid)}
     if kind == "effect":
         out["effect_kind"] = record["kind"]
     return out
 
 
-def _trace(chain, task):
-    above = chain.ancestors(task)           # nearest first; the sort keeps that order within a kind
-    return sorted(above, key=lambda rid: _ORDER.index(chain.kind(rid)))
+def _by_level(chain, found):
+    """Effects, then objectives, then the strategy; within a level the order given (nearest first)."""
+    return sorted(found, key=lambda rid: _ORDER.index(chain.kind(rid)))
+
+
+def _above(chain, states, task):
+    """(traced(), the entries of the confirmed trace, the entries declared above that do not count)."""
+    traced = status.traced(chain, states, task)
+    through = _by_level(chain, traced["through"])
+    reached = [task, *traced["through"]]
+    trace = [{**_entry(chain, states, rid), "link": _link(chain, states, rid, reached)} for rid in through]
+    why = {one["id"]: one["why"] for one in traced["above"]}
+    beyond = [{**_entry(chain, states, rid), "link": _link(chain, states, rid, [task, *chain.ancestors(task)]),
+               "why": why[rid]} for rid in _by_level(chain, list(why))]
+    return traced, trace, beyond
+
+
+def _conflicts(chain, states, task):
+    found = conflicts.found(chain, states.get("answers", []))
+    mine = {task, *chain.ancestors(task)}
+    out = []
+    for one in conflicts.touching(chain, found, task):
+        winner = one["prevails"]["id"]
+        lost = winner not in (None, conflicts.BOTH) and winner not in mine and bool(mine & set(one["between"]))
+        out.append({**{key: one[key] for key in ("id", "about", "author", "label", "between", "prevails")},
+                    "sides": [{**{key: side[key] for key in ("id", "statement", "documents", "authority")},
+                               "label": _label(chain, states, side["id"])} for side in one["sides"]],
+                    "task_side": "does not prevail" if lost else None})
+    return out
+
+
+def _documents(chain, ids):
+    out = []
+    for source_id in sorted({s for rid in ids for s in documents.named(chain.record(rid))},
+                            key=lambda s: (len(s), s)):
+        entry = sources.entry_of(chain.manifest, source_id)
+        out.append({"id": source_id, "title": entry.get("title", ""), "level": entry.get("level", "unstated"),
+                    "version": entry.get("version", ""), "state": documents.state(chain.manifest, source_id)})
+    return out
 
 
 def _role(chain, role):
@@ -79,45 +140,58 @@ def sha256(t):
     return hash_of({**t, "header": header})
 
 
+def _gate(state):
+    return "none" if CHAIN_STATUS.index(state) >= CHAIN_STATUS.index("confirmed") else "confirm-chain"
+
+
 def build(chain, records_, catalogues, task_id):
-    """The s2t-tasking/1 of one task. A chain that fails its checks gives none."""
+    """The s2t-tasking/2 of one task. A chain that fails its checks gives none."""
     if chain.kind(task_id) != "task":
         raise Refused(f"{task_id} is not a task; only a task has a tasking")
     matches = match.resolve(chain, catalogues)
     found = gaps.build(chain, catalogues, matches, records_.get("accept", []), records_)
     record = chain.record(task_id)
-    trace = [_entry(chain, records_, rid) for rid in _trace(chain, task_id)]
-    state = min([status.of(chain, records_, task_id), *(e["status"] for e in trace)], key=CHAIN_STATUS.index)
-    objectives = {e["id"] for e in trace if e["kind"] == "objective"}
+    traced, trace, beyond = _above(chain, records_, task_id)
+    state = status.of(chain, records_, task_id)
+    # what to avoid is read off every objective a person declared above, whether or not the trace reaches it
+    declared = links.reached(links.standing(chain, records_), task_id)
+    objectives = {rid for rid in declared
+                  if chain.kind(rid) == "objective" and not status.unaccepted(chain, records_, rid)}
+    shown = {e["id"] for e in trace + beyond}
     undesired = [rid for rid in chain.ids("effect")
                  if chain.record(rid)["kind"] == "undesired" and objectives & set(chain.parents(rid))
-                 and rid not in {e["id"] for e in trace}]
+                 and rid not in shown and not status.unaccepted(chain, records_, rid)]
     served = sorted((e["id"] for e in trace if e["kind"] != "strategy" and e.get("effect_kind") != "undesired"),
                     key=lambda rid: (_ORDER.index(chain.kind(rid)), sort_key(rid)))
     mine = matches[task_id]
     out = {
         "schema": SCHEMAS["tasking"],
         "id": f"TK-{task_id}",
-        "header": {"chain_sha256": chain.sha256(task_id), "s2t_version": __version__,
+        "header": {"task_sha256": chain.sha256(task_id), "s2t_version": __version__,
                    "attack_version": json.loads(checks.ATTACK_IDS.read_text(encoding="utf-8"))["attack_version"],
                    "snapshots": {name: {"sha256": c.sha256, "taken": c.taken, "version": c.version}
                                  for name, c in sorted(catalogues.items())}},
         "status": state,
         "confirmed_by": status.confirmed_by(chain, records_, task_id),
         "reviewed_by": status.reason(chain, records_, task_id).split(":")[0] if state == "reviewed" else None,
+        "traced_to": {"level": traced["level"], "through": traced["through"]},
+        "trace_status": status.trace_status(chain, records_, task_id),
         "rests_on": [{"library": m["library"], "item": match.key_text(m), "platform": m["platform"],
                       "status": f"route {m['route']}" if m["library"] == "path" else m["status"]} for m in mine],
-        "gate": "none" if CHAIN_STATUS.index(state) >= CHAIN_STATUS.index("confirmed") else "confirm-chain",
+        "gate": _gate(state),
         "task": {"id": task_id, "statement": record["statement"], "kind": sorted(record["kind"]),
-                 "conditions": record.get("conditions")},
+                 "conditions": record.get("conditions"), "label": _label(chain, records_, task_id)},
         "role": _role(chain, record["role"]),
         "trace": trace,
-        "measures": {"mop": _measures(chain, task_id, "mop", catalogues),
-                     "moe": [m for rid in served for m in _measures(chain, rid, "moe", catalogues)]},
-        "undesired": [{**_entry(chain, records_, rid), "measures": _measures(chain, rid, "moe", catalogues)}
-                      for rid in undesired],
+        "above_not_accepted": beyond,
+        "measures": {"mop": _measures(chain, records_, task_id, "mop", catalogues),
+                     "moe": [m for rid in served for m in _measures(chain, records_, rid, "moe", catalogues)]},
+        "undesired": [{**_entry(chain, records_, rid),
+                       "measures": _measures(chain, records_, rid, "moe", catalogues)} for rid in undesired],
         "matches": [{**m, "pull": _pull(m)} for m in mine],
         "gaps": [g for g in found if g["task"] == task_id],
+        "conflicts": _conflicts(chain, records_, task_id),
+        "documents": _documents(chain, [task_id, *(e["id"] for e in trace)]),
         "for": {"case": None, "case_reason": "the export for CASE is not built yet",
                 "path": None, "path_reason": "the export for PATH is not built yet"},
     }
@@ -147,33 +221,50 @@ def _match_problem(entry, catalogues):
 def _lint(t, chain, catalogues):
     out = []
     if t["schema"] != SCHEMAS["tasking"]:
-        out.append("schema: not s2t-tasking/1")
+        out.append(f"schema: not {SCHEMAS['tasking']}")
     if t["header"].get("tasking_sha256") != sha256(t):
         out.append("hash: the header's hash is not the tasking's")
     task = t["task"]["id"]
     if chain.kind(task) != "task" or t["id"] != f"TK-{task}":
         return [*out, "schema: not the tasking of a task of this chain"]
-    above = _trace(chain, task)
-    listed = [e["id"] for e in t["trace"]]
-    if listed != above:
-        out.append(f"trace: the records above {task} are {', '.join(above)}, in that order")
-    for entry in [t["task"], *t["trace"], *t["undesired"]]:
-        if entry["id"] in chain.ids() and entry["statement"] != chain.record(entry["id"])["statement"]:
-            out.append(f"statement: {entry['id']} is not worded as the chain words it")
+    states = records(chain.folder)
+    traced, trace, beyond = _above(chain, states, task)
+    listed, wanted = [e["id"] for e in t["trace"]], [e["id"] for e in trace]
+    if listed != wanted:
+        out.append(f"trace: the confirmed trace of {task} is {', '.join(wanted) or 'empty'}, in that order")
+    if t["traced_to"] != {"level": traced["level"], "through": traced["through"]}:
+        out.append(f"traced: {task} is traced to {traced['level']}")
+    if [e["id"] for e in t["above_not_accepted"]] != [e["id"] for e in beyond]:
+        out.append("traced: the records above that do not count are not the ones listed")
+    for entry in [t["task"], *t["trace"], *t["above_not_accepted"], *t["undesired"]]:
+        if entry["id"] in chain.ids():
+            if entry["statement"] != chain.record(entry["id"])["statement"]:
+                out.append(f"statement: {entry['id']} is not worded as the chain words it")
+            if entry["label"] != _label(chain, states, entry["id"]):
+                out.append(f"label: {entry['id']} does not carry its label")
+    measures = [*t["measures"]["mop"], *t["measures"]["moe"], *(m for e in t["undesired"] for m in e["measures"])]
+    for measure in measures:
+        held = _target(chain, states, measure["record"], measure["id"])
+        if any(measure[key] != value for key, value in held.items()):
+            out.append(f"target: {measure['record']} {measure['id']} is {held['target_state']}")
+    expected = {one["id"]: one for one in _conflicts(chain, states, task)}
+    present = {one["id"]: one for one in t["conflicts"]}
+    out += [f"conflict: {cid} is missing" for cid in sorted(set(expected) - set(present))]
+    out += [f"conflict: {cid} does not hold" for cid in sorted(set(present) - set(expected))]
+    out += [f"label: {cid} does not carry its label" for cid in sorted(set(present) & set(expected))
+            if present[cid]["label"] != expected[cid]["label"]]
     for entry in t["matches"]:
         why = _match_problem(entry, catalogues)
         if why:
             out.append(f"match: {why}")
-    states = records(chain.folder)
-    expected = {gaps.key_of(g)
-                for g in gaps.build(chain, catalogues, match.resolve(chain, catalogues), []) if g["task"] == task}
+    expected = {gaps.key_of(g) for g in gaps.build(chain, catalogues, match.resolve(chain, catalogues), [], states)
+                if g["task"] == task}
     present = {gaps.key_of(g) for g in t["gaps"]}
     out += [f"gap: {kind} {library} {wanted} is missing" for _, kind, library, wanted in sorted(expected - present)]
     out += [f"gap: {kind} {library} {wanted} does not hold" for _, kind, library, wanted in sorted(present - expected)]
-    weakest = min((status.of(chain, states, rid) for rid in [task, *above]), key=CHAIN_STATUS.index)
-    gate = "none" if CHAIN_STATUS.index(weakest) >= CHAIN_STATUS.index("confirmed") else "confirm-chain"
-    if t["gate"] != gate:
-        out.append(f"gate: {task} is {weakest}, so the gate is {gate}")
+    state = status.of(chain, states, task)
+    if t["gate"] != _gate(state):
+        out.append(f"gate: {task} is {state}, so the gate is {_gate(state)}")
     return out
 
 

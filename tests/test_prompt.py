@@ -51,6 +51,14 @@ class Prompt(unittest.TestCase):
         self.assertIn("clearplan get T1053.005", self.of("T-02"))
         self.assertIn("pivot routes --start host --goal account", self.of("T-03"))
 
+    def test_why_when_not_traced_to_a_strategy(self):
+        data = support.example()
+        del support.record(data["chain"], "O-01")["supports"]
+        folder = support.confirm_example(support.folder_in(self, chain=data["chain"]))
+        text = self.of(folder=folder)
+        self.assertIn("\nWhy: not traced to a strategy. Highest stated reason: O-01 ", text)
+        self.assertNotIn("Stolen staff", text)
+
 
 if __name__ == "__main__":
     unittest.main()

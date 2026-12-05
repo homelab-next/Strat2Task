@@ -148,7 +148,7 @@ def recite(chain):
                         whole[newest] = sources.stored_bytes(chain.folder, entry).decode("utf-8-sig").replace("\r", "")
                     text = whole[newest].rstrip("\n")
                     derived = record.get("derived") is True
-                    if derived or (record.get("basis") == "cited" and _quoted(record["statement"], text)):
+                    if derived or (record.get("basis") == "cited" and _quoted(str(record.get("statement", "")), text)):
                         to = _find(record, old, text, newest)
                 except (Refused, UnicodeDecodeError):
                     to = None

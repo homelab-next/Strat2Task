@@ -114,3 +114,24 @@ indicator = "checks done per quarter"
 recorded_by = "case:quarterly-checks"
 target = "1"
 target_by = "person:a.rivera"
+
+[[task]]
+id = "T-06"
+statement = "Hunt for new services installed on servers."
+role = "PD-WRL-006"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+
+[[task.measure]]
+id = "service-hunts-run"
+kind = "mop"
+question = "Was the service hunt run this week?"
+indicator = "hunt runs per week"
+recorded_by = "case:service-hunts-run"
+target = "1"
+target_by = "person:a.rivera"
+
+[[task.match]]
+library = "hunt"
+id = "T1543.003"

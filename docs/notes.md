@@ -1,6 +1,6 @@
 # Build notes: where the plan was wrong or silent, and the reading taken
 
-Slice 1 (Tasks 1 to 11) is built. Owner decisions in `decisions.md` still override everything.
+Slices 1 (Tasks 1 to 11) and 1b (Tasks A1 to A10) are built. Owner decisions in `decisions.md` still override everything.
 
 ## Where the design or plan could not be built as written
 - The worked example shows E-01 and T-01 authored by a model while carrying a person's target. The plan forbids that,
@@ -44,3 +44,57 @@ after the code was written (Tasks 2, 3, 5). The random-values test in `tests/tes
 
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
+
+## Slice 1b: how a screen (a web page, CASE's workbench) calls it
+The command line and the terminal prompt are front ends over plain functions. Everything returned goes through `json`
+as it is.
+
+| Need | Call |
+|---|---|
+| the queue | `questions.queue(folder, kinds=None, under=None, limit=None)`: `{answered, left, questions[], groups[]}` |
+| one question's trace and source lines | `questions.details(folder, key)` |
+| accept, edit, skip | `answers.answer(folder, key, answer, value, by, date)`: the entry, `answered`, `left` |
+| accept a whole group | `answers.plan_batch(folder, keys, by)` to show it, `answers.batch(folder, keys, by, date)` |
+| undo | `answers.undo(folder, by)` |
+| a filled sheet or form | `answers.review_sheet(folder, [{key, answer}], by)` (writes nothing), `answers.apply_sheet(..., date)` |
+| documents, conflicts, targets | `documents.listing(chain)`, `conflicts.found(chain, answers)`, `targets.state(...)` |
+| one tasking | `tasking.build(chain, tasking.records(folder), catalogues, task_id)` |
+
+Record lists, traces and the per-objective coverage rows are still composed in `cli.py` from `status.of`,
+`status.label`, `status.traced`, `targets.state` and `gaps.beneath`; a host composes them the same way, or they move
+into the library when the screen is designed. The rootedness counts are `gaps.rooted(chain, records)`.
+
+A refusal raises `model.Refused` with a sentence to show. A question has `key, kind, subjects, records, group, text,
+context[], suggested, why, options[]`.
+
+**The person's identity (`by`) and the date come from the host application.** The library checks only that `by` is a
+person of `roles.toml` who may answer at that level, and never `model:`. It signs nobody in, and the terminal check is
+the command line's (`cli._terminal`), not the library's: a host must authenticate its user itself, take `by` from that
+session and never from a request an agent can write, and give agents `questions` and `suggest` only.
+
+## Slice 1b: where the plan or design could not be built as written, and the reading taken
+- `s2t confirm`, `review`, `link`, `gap accept|note` and `migrate` need no terminal (design 11.3 keeps confirm and
+  review as they are), so an agent with a shell and piped input can still run them under a person's name. Only `ask`,
+  `--sheet` and `--apply` ask for a terminal. The owner should decide whether `confirm` must too.
+- `no-parent`: a record not yet confirmed whose parent a person declared is a question, not yet a gap. The gap is
+  raised for a record that is confirmed and not rooted, or that nobody declared a parent for. Read literally, the plan
+  would have given gaps on every unconfirmed folder and changed tests it did not name.
+- Gap ranking: the boost for an unserved objective does not apply to gaps of the chain.
+- An older (v1) confirmation or review is always read through the exact conversion, also after the folder has newer
+  entries; the plan said only for a folder with none. This keeps a first new confirmation from making the rest stale.
+- `confirm.read` returns entries without their `scheme` and `migrated` marks.
+- A subtree confirmation takes only links a person declared, and no inferred record unless it is named.
+- A link a model declared invalidates nothing; it can still make a later objective cycle show as a check problem.
+- A person's `[[link]]` with no author counts as a person's.
+- The packaged example keeps T-05 proposed, so it shows five questions, not the four of design 11.10 (the extra one
+  confirms T-05). The tests of the four use a folder where T-05 is confirmed.
+- The prompt block names no person beside a target; the terminal-free outputs elsewhere do. Its "Why" names who
+  confirmed a task that stands alone, as design 11.5 words it.
+- A summary and a prompt show a conflict only when the task's side does not prevail, or people's records disagree with
+  no answer; every tasking holds all of them in `conflicts` and `get --section conflicts`.
+- `S1` of the example has no `level`, so that `check` stays free of a `level-mismatch` warning.
+- Tests changed beyond those the plan named: `support.confirm_example` now confirms the links too; in
+  `test_checks_chain.py` the missing-`supports`/`creates` cases and the shuffle test's second fault; the packaged
+  example tests in `test_cli_chain.py` and `test_cli_match.py`; `test_render.py`'s status line.
+- Tests first: each task's tests were run against a stub. Some errored instead of failing on an assertion (A1, A3, A5,
+  A6, A7, A8, A9, A10), and some test mistakes were corrected after the code (A9, A10).

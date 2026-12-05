@@ -8,6 +8,7 @@ from test_cli_chain import run
 
 from strat2task import questions, status
 from strat2task.chain import Chain
+from strat2task.model import Refused
 
 
 def files(folder):
@@ -78,6 +79,18 @@ class Queue(unittest.TestCase):
         self.assertEqual(json.loads(first[1]), questions.queue(folder))
         self.assertEqual(run("--data", folder, "questions")[0], 0)
         self.assertEqual(files(folder), before)
+
+    def test_a_chain_that_fails_its_checks_is_refused_not_crashed(self):
+        folder = support.design_1110(self)
+        path = folder / "chain" / "objective.toml"
+        text = path.read_text(encoding="utf-8")
+        path.write_text("".join(line for line in text.splitlines(True) if not line.startswith("statement")),
+                        encoding="utf-8")
+        with self.assertRaises(Refused):
+            questions.queue(folder)
+        for argv in (["questions"], ["documents"], ["recite"], ["list"]):
+            with self.subTest(argv=argv):
+                self.assertIn(run("--data", folder, *argv)[0], (0, 1))
 
 
 if __name__ == "__main__":

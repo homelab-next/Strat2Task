@@ -130,9 +130,21 @@ def untraced(chain, records, rid):
     return status.traced(chain, records, rid)["level"] != "strategy"
 
 
+def rooted(chain, records):
+    """What stands outside a strategy: {"untraced_tasks": [ids], "rooted": [{kind, rooted, records}],
+    "levels_without_a_document": [levels]}."""
+    counts = []
+    for kind in ("objective", "effect", "task"):
+        ids = chain.ids(kind)
+        inside = sum(status.holds(chain, records, r) and not untraced(chain, records, r) for r in ids)
+        counts.append({"kind": kind, "rooted": inside, "records": len(ids)})
+    return {"untraced_tasks": [t for t in chain.ids("task") if untraced(chain, records, t)], "rooted": counts,
+            "levels_without_a_document": [row["level"] for row in documents.listing(chain) if not row["documents"]]}
+
+
 def rank(found, chain, records=None):
-    """Gaps under an unserved objective first; then work gaps of traced work, work gaps of untraced work, gaps of the
-    chain and gaps of a measure; then by how many objectives sit above, then by number."""
+    """Work and measure gaps under an unserved objective first; then work gaps of traced work, work gaps of untraced
+    work, gaps of the chain and gaps of a measure; then by how many objectives sit above, then by number."""
     records = status.records(chain.folder) if records is None else records
     nothing = set(unserved(chain, found, records))
     loose = {rid: untraced(chain, records, rid) for rid in {g["task"] for g in found}}
@@ -140,7 +152,7 @@ def rank(found, chain, records=None):
     def order(gap):
         above = {r for r in [gap["task"], *gap["serves"]] if chain.kind(r) == "objective"}
         kind = 3 if gap["type"] in MEASURE_GAPS else 2 if gap["type"] in CHAIN_GAPS else int(loose[gap["task"]])
-        return (not above & nothing, kind, -len(above), gap["id"])
+        return (kind == 2 or not above & nothing, kind, -len(above), gap["id"])
 
     return sorted(found, key=order)
 

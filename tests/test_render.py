@@ -24,12 +24,15 @@ class Render(unittest.TestCase):
         self.assertEqual(run("--data", cli.EXAMPLE, "get", "TK-T-01")[1], wanted)
 
     def test_every_section_starts_with_what_it_rests_on(self):
-        for task, state, count in (("T-01", "confirmed", 0), ("T-04", "confirmed", 1), ("T-05", "proposed", 1)):
+        for task, state, count in (("T-01", "confirmed (a.rivera) | traced to: strategy", 0),
+                                   ("T-04", "confirmed (a.rivera) | traced to: strategy", 1),
+                                   ("T-05", "proposed (not confirmed) | traced to: task, NOT TO A STRATEGY | above, "
+                                            "not accepted: E-01 [link proposed], O-01 [beyond], S-01 [beyond]", 1)):
             for section in SECTIONS:
                 with self.subTest(task=task, section=section):
                     found = support.built(self.folder, task)[0]
                     first = render.text(found, section).splitlines()[0]
-                    self.assertTrue(first.startswith(f"status: {state} (chain) | rests on: "), first)
+                    self.assertTrue(first.startswith(f"status: {state} | rests on: "), first)
                     self.assertTrue(first.endswith(f"| gaps: {count}"), first)
 
     def test_sections(self):

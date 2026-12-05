@@ -17,19 +17,25 @@ def run(*argv):
     return code, out.getvalue(), err.getvalue()
 
 
+# what the packaged example has confirmed: everything a person wrote but T-05
+SHIPPED = [*support.CONFIRMED, "O-02", "T-06"]
+
+
 class Packaged(unittest.TestCase):
     """The invented folder the package ships is the one the tests build from dicts."""
 
     def test_it_is_the_worked_example(self):
         shipped, problems = checks.load_chain(cli.EXAMPLE)
-        built, _ = checks.load_chain(support.folder_in(self))
+        folder = support.design_1110(self, confirm=SHIPPED)
+        built, _ = checks.load_chain(folder)
         self.assertEqual(problems, [])
+        self.assertEqual((cli.EXAMPLE / "sources" / "S2.txt").read_text(encoding="utf-8"), support.SOURCE2)
         self.assertEqual(shipped, built)
-        self.assertEqual(checks.load_roles(cli.EXAMPLE)[0], checks.load_roles(support.folder_in(self))[0])
+        self.assertEqual(checks.load_roles(cli.EXAMPLE)[0], checks.load_roles(folder)[0])
         self.assertEqual((cli.EXAMPLE / "sources" / "S1.txt").read_text(encoding="utf-8"), support.SOURCE)
 
     def test_all_but_t05_are_confirmed(self):
-        self.assertEqual(sorted(e["id"] for e in confirm.read(cli.EXAMPLE)), sorted(support.CONFIRMED))
+        self.assertEqual(sorted({e["id"] for e in confirm.read(cli.EXAMPLE)}), sorted(SHIPPED))
 
     def test_check_is_clean(self):
         with mock.patch.dict(os.environ, {}, clear=False):

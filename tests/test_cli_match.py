@@ -27,12 +27,38 @@ class Commands(unittest.TestCase):
                 self.assertTrue(self.lines(*argv)[0].startswith("status:"))
 
     def test_gaps_in_order(self):
-        for folder in (self.folder, cli.EXAMPLE):
+        for folder, wanted in ((self.folder, ["T-04 no-library", "T-05 no-match", "E-02 no-target"]),
+                               (cli.EXAMPLE, ["T-04 no-library", "T-05 no-match", "O-01 conflict", "O-02 no-parent",
+                                              "T-06 no-parent", "T-06 not-recorded", "E-02 suggested-target", "E-03 no-target",
+                                              "E-03 not-recorded"])):
             code, out, _ = run("--data", folder, "gaps")
             self.assertEqual(code, 0)
-            self.assertEqual([line.split()[1] for line in out.splitlines() if line.startswith("G-")],
-                             ["T-04", "T-05", "E-02"])
+            found = [" ".join(line.split()[1:3]) for line in out.splitlines() if line.startswith("G-")]
+            self.assertEqual(sorted(found), sorted(wanted))
+            self.assertEqual(found[:2], wanted[:2])
             self.assertIn("T-04 no-library harden (M1026) — under E-01, O-01, S-01", out)
+
+    def test_an_unserved_objective_a_model_wrote_keeps_its_label(self):
+        data = support.example()
+        data["chain"]["objective"].append({"id": "O-09", "statement": "Servers are known.", "basis": "proposed",
+                                           "author": "model:x"})
+        folder = support.confirm_example(support.folder_in(self, chain=data["chain"]))
+        self.assertIn("unserved: O-09 Servers are known. (written by model:x, not accepted)",
+                      run("--data", folder, "gaps")[1])
+
+    def test_untraced_work_has_its_own_heading_and_line(self):
+        data = support.with_t6()
+        support.record({"task": data["task"]}, "T-06")["match"] = [{"library": "hunt", "id": "T9999"}]
+        folder = support.confirm_example(support.folder_in(self, chain=data), [*support.CONFIRMED, "T-05", "T-06"])
+        out = run("--data", folder, "gaps")[1]
+        before, _, after = out.partition("not traced to a strategy:\n")
+        self.assertIn("T-06 no-item", after)
+        self.assertNotIn("T-06 no-item", before)
+        self.assertIn("T-04 no-library", before)
+        out = run("--data", folder, "coverage")[1].splitlines()
+        self.assertIn("not traced to a strategy: 1 task (T-06)", out)
+        self.assertIn("rooted in a confirmed strategy: objective 1 of 1; effect 2 of 2; task 5 of 6", out)
+        self.assertIn("levels with no document: strategic, operational, tactical, task", out)
 
     def test_gaps_of_one_type(self):
         found = [line for line in self.lines("gaps", "--type", "no-match") if line.startswith("G-")]

@@ -33,7 +33,7 @@ GATES = ("none", "confirm-chain")
 TARGET_STATES = ("none", "suggested", "skipped", "set")
 ANSWERS = ("accept", "edit", "skip")
 QUESTION_KINDS = ("parent", "link", "confirm", "target", "conflict")         # the order they are asked in
-SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/1", "outcome": "s2t-outcome/1",
+SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/2", "outcome": "s2t-outcome/1",
            "catalogue": "library-catalogue/1", "sources": "s2t-sources/2"}
 CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, "asked": 200,
         "records_per_kind": 400, "measures_per_record": 6, "matches_per_task": 8,

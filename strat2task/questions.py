@@ -29,8 +29,6 @@ def _words(chain, records, rid):
     """One record as a question shows it, with the label of what a model wrote."""
     record = chain.record(rid)
     label = status.label(chain, records, records.get("answers", []), rid)
-    if label is None and by_model(record.get("author")):
-        label = f"written by {record['author']}"
     told = "".join(f" [{note}]" for note in [label, *documents.notes(chain, rid)] if note)
     return f"{rid} {chain.kind(rid)}{told}: {record['statement']}"
 
@@ -144,6 +142,8 @@ def _conflict_questions(chain, records):
 
 def open(chain, records, answers):
     """Every question open now, in the order they are asked: by kind, then top down, then by ID."""
+    if chain.problems:
+        raise Refused("the chain fails its checks, so nothing is asked about it: " + "; ".join(chain.problems[:5]))
     records = {**records, "answers": answers}
     standing = links.standing(chain, records)
     found = [q for rid in chain.ids() for q in _record_questions(chain, records, standing, rid)]
