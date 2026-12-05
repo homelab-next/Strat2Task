@@ -197,3 +197,11 @@ def resolved(folder):
     chain, found = Chain(folder), catalogue.load(folder)
     matches = match.resolve(chain, found)
     return chain, found, matches, gaps.build(chain, found, matches, gaps.read(folder)["accept"])
+
+
+def built(folder, task="T-01"):
+    """(tasking, chain, catalogues) of one task of a strategy folder."""
+    from strat2task import catalogue, tasking
+    from strat2task.chain import Chain
+    chain, found = Chain(folder), catalogue.load(folder)
+    return tasking.build(chain, tasking.records(folder), found, task), chain, found
