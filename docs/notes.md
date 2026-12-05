@@ -72,6 +72,9 @@ not know is still not marked `weak-item` (only those of `model.WEAK` are); the p
   them is kept on the `Records` object that `status.records` returns and dies with it: a host reads again after any
   write. At the caps (400 of each kind) `confirm --subtree`, `gaps`, `coverage` and `tasking --all` take seconds.
 
+- An answer that `records/answers.toml` could not take is refused before it is carried out, and `undo` refuses, changing
+  nothing, an entry that names a retyped record with no earlier wording.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 

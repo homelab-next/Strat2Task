@@ -9,7 +9,7 @@ no terminal here: a host that lets an agent choose `by` has let it answer. Nothi
 import re
 from pathlib import Path
 
-from . import confirm, conflicts, links, questions, sources, status, suggest
+from . import confirm, conflicts, links, questions, sources, status, suggest, tomlout
 from .chain import Chain
 from .checks import chain_problems, show, text_problems
 from .model import ANSWERS, CAPS, Refused, by_model
@@ -127,6 +127,15 @@ def _perform(folder, question, answer, value, by, date):
     return added + new_files
 
 
+_ADDED = 2000                 # more than the names of what one answer writes can take
+
+
+def _room(entries):
+    """Refused when records/answers.toml could not take these entries."""
+    if len(tomlout.dumps({"answer": entries}).encode("utf-8")) + _ADDED > sources.MAX_RECORDS:
+        raise Refused(f"records/answers.toml would be over {sources.MAX_RECORDS} bytes, so nothing is done")
+
+
 def record(folder, question, answer, value, by, date):
     """Record one answer and carry it out; the entry written. The question is looked up again by its key: nothing else
     of what the caller passes is believed."""
@@ -139,9 +148,10 @@ def record(folder, question, answer, value, by, date):
     _may(chain, current, by)
     value = value_of(current, answer, value)
     old = read(folder)
-    added = _perform(folder, current, answer, value, by, date)
     entry = {"key": current["key"], "kind": current["kind"], "answer": answer, "value": value, "by": by, "date": date,
-             "subjects": list(current["subjects"]), "added": added}
+             "subjects": list(current["subjects"]), "added": []}
+    _room(old + [entry])                              # before anything is done that undo would need this entry for
+    entry["added"] = _perform(folder, current, answer, value, by, date)
     sources.write_records(folder, "answers", old + [entry], table="answer")
     return entry
 
@@ -200,10 +210,17 @@ def undo(folder, by):
         raise Refused(f"{by} has no answer to undo")
     entry = old.pop(mine[-1])
     added = set(entry.get("added", []))
+    retyped = [name.partition(":")[2] for name in sorted(added) if name.startswith("retyped:")]
+    typed = {r.get("id") for kind in suggest.RECORDS for r in suggest.current(folder).get(kind, [])
+             if "was" in r and "was_author" in r}
+    for rid in retyped:                                     # all looked at before anything is changed
+        if rid not in typed:
+            raise Refused(f"records/answers.toml says {show(rid)} was retyped, and chain/suggested.toml holds no "
+                          "earlier wording of it; nothing is undone")
     confirmations, linked = _held(folder)
     kept = _remove(confirmations, added, lambda e: _names([e], [])[0][0], entry)
     kept_links = _remove(linked, added, lambda e: _names([], [e])[1][0], entry)
-    for rid in [name.partition(":")[2] for name in added if name.startswith("retyped:")]:
+    for rid in retyped:
         _retype(folder, rid, _inferred)
     for name, entries, was, table in (("confirm", kept, confirmations, None), ("links", kept_links, linked, "link"),
                                       ("answers", old, None, "answer")):

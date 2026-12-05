@@ -2,10 +2,11 @@
 
 import json
 import unittest
+from unittest import mock
 
 import support
 
-from strat2task import answers, conflicts, links, questions, status, targets
+from strat2task import answers, conflicts, links, questions, sources, status, targets, tomlout
 from strat2task.chain import Chain
 from strat2task.model import Refused
 
@@ -133,6 +134,31 @@ class Answers(Base):
         answers.record(self.folder, question, "accept", "", "a.rivera", support.DATE)
         found = targets.state(Chain(self.folder), status.records(self.folder)["answers"], *TARGET)
         self.assertEqual(found["value"], "5")
+
+
+class WholeOrNothing(Base):
+    def kept(self, count, added):
+        entry = {"key": "0" * 16, "kind": "parent", "answer": "edit", "value": "words", "by": "a.rivera",
+                 "date": support.DATE, "subjects": ["E-03"], "added": added}
+        (self.folder / "records").mkdir(exist_ok=True)
+        path = self.folder / "records" / "answers.toml"
+        path.write_text(tomlout.dumps({"answer": [entry] * count}), encoding="utf-8")
+        return path
+
+    def test_undo_refuses_a_record_that_was_never_retyped(self):
+        self.kept(1, ["retyped:E-03"])
+        before = files(self.folder)
+        with self.assertRaises(Exception) as caught:
+            answers.undo(self.folder, "a.rivera")
+        self.assertIsInstance(caught.exception, Refused, repr(caught.exception))
+        self.assertEqual(files(self.folder), before)
+
+    def test_an_answer_that_cannot_be_recorded_is_not_carried_out(self):
+        path = self.kept(80, [])
+        before = files(self.folder)
+        with mock.patch.object(sources, "MAX_RECORDS", len(path.read_bytes()) + 20), self.assertRaises(Refused):
+            self.give("link", "accept")
+        self.assertEqual(files(self.folder), before)
 
 
 class Batch(Base):
