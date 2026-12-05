@@ -1,0 +1,9 @@
+schema = "s2t-chain/1"
+
+[[strategy]]
+id = "S-01"
+statement = "Stolen staff credentials must not give an intruder a lasting hold on our systems."
+basis = "cited"
+at = ["S1:L3"]
+owner_role = "leader"
+period = "2027"

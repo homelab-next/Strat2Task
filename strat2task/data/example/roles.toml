@@ -1,0 +1,22 @@
+synthetic = true
+
+[roles."leader"]
+title = "Leader"
+
+[roles."PD-WRL-001"]
+title = "Defensive Cybersecurity"
+
+[roles."PD-WRL-003"]
+title = "Incident Response"
+
+[roles."PD-WRL-004"]
+title = "Infrastructure Support"
+
+[roles."PD-WRL-006"]
+title = "Threat Analysis"
+
+[people."a.rivera"]
+roles = ["leader", "PD-WRL-006"]
+
+[people."m.okafor"]
+roles = ["PD-WRL-001"]

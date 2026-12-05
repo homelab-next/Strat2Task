@@ -1,0 +1,12 @@
+{
+ "schema": "s2t-sources/1",
+ "sources": [
+  {
+   "bytes": 306,
+   "id": "S1",
+   "lines": 6,
+   "name": "security-strategy-2027.txt",
+   "sha256": "079a943b5d8f7399edf9636d15dfd188780934d040ff31f5490d76d05397ae56"
+  }
+ ]
+}
