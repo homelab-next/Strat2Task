@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import checks, confirm, sources, targets, tomlout
 from .chain import Chain
-from .model import SCHEMAS, Refused, by_model, sha256, sort_key
+from .model import SCHEMAS, Refused, by_model, once, sha256, sort_key
 from .sources import read_records, write_records
 
 KEYS = ("child", "parent", "child_sha256", "parent_sha256", "by", "date")
@@ -73,9 +73,9 @@ def add(folder, pairs, by, date):
     confirm.check_date(date)
     old = read(folder)
     known = {identity(e) for e in old}
-    added, names = [], []
+    added, names, chain = [], [], Chain(folder) if pairs else None
     for child, parent in sorted(set(pairs), key=lambda p: (sort_key(p[0]), sort_key(p[1]))):
-        chain, _ = confirm.loaded(folder, child)
+        confirm.served(chain, child)
         confirm.person(chain.roles, by)
         if parent not in chain.parents(child):
             raise Refused(f"{child}: no link to {parent!r} is declared")
@@ -93,6 +93,10 @@ def state(chain, records, child, parent):
     """confirmed (an entry by a person who may confirm the child's level names both current hashes), declined (a
     person answered skip), stale (entries for other versions), suggested (a model's, not answered) or proposed (a
     person's, not confirmed)."""
+    return once(records, ("link", chain, child, parent), lambda: _state(chain, records, child, parent))
+
+
+def _state(chain, records, child, parent):
     found = []
     for entry in records.get("link", []):
         if (entry["child"], entry["parent"]) == (child, parent):
@@ -121,7 +125,8 @@ def standing(chain, records):
         found = state(chain, records, child, parent)
         return found == "confirmed" or (found != "declined" and not by_model(chain.link_authors[child, parent]))
 
-    return {child: [parent for parent in chain.parents(child) if counts(child, parent)] for child in chain.ids()}
+    return once(records, ("standing", chain),
+                lambda: {child: [p for p in chain.parents(child) if counts(child, p)] for child in chain.ids()})
 
 
 def reached(graph, rid):

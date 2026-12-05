@@ -404,9 +404,9 @@ class _Matched:
         self.catalogues = catalogue.load(args.data)
         self.matches = match.resolve(self.chain, self.catalogues)
         self.records = gaps.read(args.data)
-        self.gaps = gaps.build(self.chain, self.catalogues, self.matches, self.records["accept"])
-        states = status.records(args.data)
-        found = [status.of(self.chain, states, rid) for rid in tasks or self.chain.ids("task")]
+        self.states = status.records(args.data)
+        self.gaps = gaps.build(self.chain, self.catalogues, self.matches, self.records["accept"], self.states)
+        found = [status.of(self.chain, self.states, rid) for rid in tasks or self.chain.ids("task")]
         print(f"status: {_weakest(found)} (chain, weakest task) | gaps: {len(self.gaps)}")
         for line in self.catalogues.problems:
             print(f"not loaded: {line}")
@@ -447,10 +447,10 @@ def gap_line(gap):
 
 def _gaps(args):
     found = _Matched(args)
-    for rid in gaps.unserved(found.chain, found.gaps):
-        label = render.record_label(found.chain, status.records(args.data), rid)
+    states = found.states
+    for rid in gaps.unserved(found.chain, found.gaps, states):
+        label = render.record_label(found.chain, states, rid)
         print(f"unserved: {rid} {found.chain.record(rid)['statement']}{label}")
-    states = status.records(args.data)
     loose = False
     for gap in gaps.rank(found.gaps, found.chain, states):
         if args.type and gap["type"] != args.type:
@@ -493,9 +493,9 @@ def _gap(args):
 def _coverage(args):
     found = _Matched(args)
     chain = found.chain
-    nothing = set(gaps.unserved(chain, found.gaps))
+    nothing = set(gaps.unserved(chain, found.gaps, found.states))
     for rid in chain.ids("strategy") + chain.ids("objective"):
-        tasks = gaps.beneath(chain, rid)
+        tasks = gaps.beneath(chain, rid, found.states)
         matched = sum(any(not m["weak"] for m in found.matches[t]) for t in tasks)
         print(f"{rid}: {len(tasks)} tasks, {matched} matched, {len(tasks) - matched} gaps")
         if rid in nothing:
@@ -505,7 +505,7 @@ def _coverage(args):
                         key=lambda g: (sort_key(g["task"]), g["wanted"]))
         names = ", ".join(f"{g['task']} {g['wanted']}" for g in silent) or "none"
         print(f"  measures not recorded: {names}")
-    _rooted(chain, status.records(args.data))
+    _rooted(chain, found.states)
     return found.code
 
 
@@ -533,12 +533,16 @@ def _snapshots(folder):
     return found
 
 
-def _built(folder, chain, catalogues, task):
-    """A tasking that the independent linter passes."""
-    out = tasking.build(chain, tasking.records(folder), catalogues, task)
-    wrong = tasking.problems(out, chain, catalogues)
-    if wrong:
-        raise Refused(f"TK-{task} does not pass its linter: " + "; ".join(wrong[:5]))
+def _built(folder, chain, catalogues, tasks):
+    """The taskings of these tasks, each passed by the independent linter. The records are read once to build and once
+    to look, however many tasks there are."""
+    states, looked, out = tasking.records(folder), tasking.records(folder), []
+    for task in tasks:
+        one = tasking.build(chain, states, catalogues, task)
+        wrong = tasking.problems(one, chain, catalogues, looked)
+        if wrong:
+            raise Refused(f"TK-{task} does not pass its linter: " + "; ".join(wrong[:5]))
+        out.append(one)
     return out
 
 
@@ -564,7 +568,7 @@ def _tasking(args):
     if chain.problems:
         raise Refused("the chain fails its checks: " + "; ".join(chain.problems[:5]))
     tasks = chain.ids("task") if args.all else [_task_id(chain, args.id)]
-    built = [_built(args.data, chain, catalogues, task) for task in tasks]
+    built = _built(args.data, chain, catalogues, tasks)
     if not args.all and args.out is None:
         print(dumps(built[0]), end="")
         return 0
@@ -585,7 +589,7 @@ def _get(args):
     if args.id.startswith("TK-"):
         task = _task_id(chain, args.id)
         _loaded(args.data, task)
-        print(render.text(_built(args.data, chain, catalogues, task), args.section), end="")
+        print(render.text(_built(args.data, chain, catalogues, [task])[0], args.section), end="")
         return 0
     chain = _loaded(args.data, args.id)
     if args.section not in render.RECORD_SECTIONS:

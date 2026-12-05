@@ -9,6 +9,25 @@ class Refused(Exception):
     pass
 
 
+class Records(dict):
+    """The records one command read, with what it has already computed from them. Nothing here outlives the command, and
+    a Records is not changed once something has been computed from it."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.known = {}
+
+
+def once(records, key, compute):
+    """compute(), once for each key of a Records; every time for anything else."""
+    known = getattr(records, "known", None)
+    if known is None:
+        return compute()
+    if key not in known:
+        known[key] = compute()
+    return known[key]
+
+
 KINDS = ("strategy", "objective", "effect", "task")
 PREFIX = {"strategy": "S", "objective": "O", "effect": "E", "task": "T"}     # id: <P>-<2 to 4 digits>
 BASIS = {"strategy": ("cited", "asserted", "inferred"), "objective": ("cited", "asserted", "proposed", "inferred"),

@@ -52,11 +52,16 @@ def may_confirm(roles, by, kind):
 def loaded(folder, rid):
     """The chain and rid's kind; refused when rid or anything above it fails a check."""
     chain = Chain(folder)
+    return chain, served(chain, rid)
+
+
+def served(chain, rid):
+    """rid's kind; refused when rid or anything above it fails a check."""
     kind = chain.kind(rid)
     problems = chain.problems_of(rid)
     if problems:
         raise Refused(f"{rid} or something above it fails a check: " + "; ".join(problems[:5]))
-    return chain, kind
+    return kind
 
 
 def entries(folder):
@@ -76,9 +81,9 @@ def add(folder, ids, by, date, subtree=False):
     old = entries(folder)
     known = {(e["id"], e["sha256"], e["by"]) for e in old}
     added, confirmed = [], set()
-    chain = None
+    chain = Chain(folder) if ids else None
     for rid in sorted(set(ids), key=sort_key):
-        chain, kind = loaded(folder, rid)
+        kind = served(chain, rid)
         may_confirm(chain.roles, by, kind)
         confirmed.add(rid)
         if (rid, chain.sha256(rid), by) not in known:

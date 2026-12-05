@@ -10,7 +10,7 @@ import shlex
 
 from . import __version__, checks, conflicts, documents, gaps, links, match, prompt, sources, status, targets
 from .checks import strings, tables
-from .model import CHAIN_STATUS, SCHEMAS, Refused, sha256 as hash_of, sort_key
+from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash_of, sort_key
 
 # the command that fetches an item, as each library spells its own; the others have none that is known
 COMMANDS = {"hunt": ("hunt", "hunt_get"), "clear": ("clearplan", None)}
@@ -20,7 +20,16 @@ _ORDER = ("effect", "objective", "strategy")
 
 def records(folder):
     """The records a tasking is built from."""
-    return {**status.records(folder), "accept": gaps.read(folder)["accept"]}
+    return Records({**status.records(folder), "accept": gaps.read(folder)["accept"]})
+
+
+def _resolved(chain, states, catalogues, accepts):
+    """(the matches, the gaps) of the whole chain, computed once for a command that writes many taskings."""
+    snapshots = tuple(sorted((name, c.sha256) for name, c in catalogues.items()))
+    matches = once(states, ("matches", chain, snapshots), lambda: match.resolve(chain, catalogues))
+    taken = tuple(tuple(sorted(entry.items())) for entry in accepts)
+    return matches, once(states, ("gaps", chain, snapshots, taken),
+                         lambda: gaps.build(chain, catalogues, matches, accepts, states))
 
 
 def _pull(entry):
@@ -105,7 +114,7 @@ def _above(chain, states, task):
 
 
 def _conflicts(chain, states, task):
-    found = conflicts.found(chain, states.get("answers", []))
+    found = once(states, ("conflicts", chain), lambda: conflicts.found(chain, states.get("answers", [])))
     mine = {task, *chain.ancestors(task)}
     out = []
     for one in conflicts.touching(chain, found, task):
@@ -148,8 +157,7 @@ def build(chain, records_, catalogues, task_id):
     """The s2t-tasking/2 of one task. A chain that fails its checks gives none."""
     if chain.kind(task_id) != "task":
         raise Refused(f"{task_id} is not a task; only a task has a tasking")
-    matches = match.resolve(chain, catalogues)
-    found = gaps.build(chain, catalogues, matches, records_.get("accept", []), records_)
+    matches, found = _resolved(chain, records_, catalogues, records_.get("accept", []))
     record = chain.record(task_id)
     traced, trace, beyond = _above(chain, records_, task_id)
     state = status.of(chain, records_, task_id)
@@ -189,7 +197,7 @@ def build(chain, records_, catalogues, task_id):
         "undesired": [{**_entry(chain, records_, rid),
                        "measures": _measures(chain, records_, rid, "moe", catalogues)} for rid in undesired],
         "matches": [{**m, "pull": _pull(m)} for m in mine],
-        "gaps": [g for g in found if g["task"] == task_id],
+        "gaps": [dict(g) for g in found if g["task"] == task_id],
         "conflicts": _conflicts(chain, records_, task_id),
         "documents": _documents(chain, [task_id, *(e["id"] for e in trace)]),
         "for": {"case": None, "case_reason": "the export for CASE is not built yet",
@@ -218,7 +226,7 @@ def _match_problem(entry, catalogues):
     return None
 
 
-def _lint(t, chain, catalogues):
+def _lint(t, chain, catalogues, states):
     out = []
     if t["schema"] != SCHEMAS["tasking"]:
         out.append(f"schema: not {SCHEMAS['tasking']}")
@@ -227,7 +235,6 @@ def _lint(t, chain, catalogues):
     task = t["task"]["id"]
     if chain.kind(task) != "task" or t["id"] != f"TK-{task}":
         return [*out, "schema: not the tasking of a task of this chain"]
-    states = records(chain.folder)
     traced, trace, beyond = _above(chain, states, task)
     listed, wanted = [e["id"] for e in t["trace"]], [e["id"] for e in trace]
     if listed != wanted:
@@ -257,8 +264,7 @@ def _lint(t, chain, catalogues):
         why = _match_problem(entry, catalogues)
         if why:
             out.append(f"match: {why}")
-    expected = {gaps.key_of(g) for g in gaps.build(chain, catalogues, match.resolve(chain, catalogues), [], states)
-                if g["task"] == task}
+    expected = {gaps.key_of(g) for g in _resolved(chain, states, catalogues, [])[1] if g["task"] == task}
     present = {gaps.key_of(g) for g in t["gaps"]}
     out += [f"gap: {kind} {library} {wanted} is missing" for _, kind, library, wanted in sorted(expected - present)]
     out += [f"gap: {kind} {library} {wanted} does not hold" for _, kind, library, wanted in sorted(present - expected)]
@@ -268,11 +274,13 @@ def _lint(t, chain, catalogues):
     return out
 
 
-def problems(t, chain, catalogues):
-    """An independent look at a tasking against the chain, the records and the snapshots; [] when it holds."""
+def problems(t, chain, catalogues, states=None):
+    """An independent look at a tasking against the chain, the records and the snapshots; [] when it holds. states: the
+    records as read for looking, never the object the tasking was built from."""
     try:
-        out = _lint(t, chain, catalogues)
-        if not out and t != build(chain, records(chain.folder), catalogues, t["task"]["id"]):
+        states = records(chain.folder) if states is None else states
+        out = _lint(t, chain, catalogues, states)
+        if not out and t != build(chain, states, catalogues, t["task"]["id"]):
             out.append("tasking: differs from what the chain, records and snapshots give now")
     except (KeyError, TypeError, AttributeError, Refused) as error:
         return [f"schema: not a tasking ({type(error).__name__})"]

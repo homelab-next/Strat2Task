@@ -68,6 +68,10 @@ not know is still not marked `weak-item` (only those of `model.WEAK` are); the p
 - A snapshot whose `content_sha256` does not verify is not loaded (an adapter or a person writing one must compute it
   as design 4.1 says). HUNT's `external` and `rejected` are weak.
 
+- One command reads the chain and the records once (`tasking --all` once more, for the linter). What is computed from
+  them is kept on the `Records` object that `status.records` returns and dies with it: a host reads again after any
+  write. At the caps (400 of each kind) `confirm --subtree`, `gaps`, `coverage` and `tasking --all` take seconds.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 

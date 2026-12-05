@@ -62,7 +62,7 @@ class Chain:
         for rid in sorted(self._records, key=sort_key):
             for parent in self._parents[rid]:
                 self._children[parent].append(rid)
-        self._own, self._hashes_v1, self._sources = {}, {}, {}
+        self._own, self._hashes_v1, self._sources, self._ids = {}, {}, {}, {}
         self._by_people = {node: [p for p in parents if not by_model(self.link_authors[node, p])]
                            for node, parents in self._parents.items()}
         self.warnings = checks.chain_warnings(self.data) + documents.mismatches(self)
@@ -105,7 +105,9 @@ class Chain:
         return sorted({p for p in checks.strings(self._records[rid].get(key)) if p in self._records}, key=sort_key)
 
     def ids(self, kind=None):
-        return sorted((r for r in self._records if kind in (None, self._kinds[r])), key=sort_key)
+        if kind not in self._ids:
+            self._ids[kind] = sorted((r for r in self._records if kind in (None, self._kinds[r])), key=sort_key)
+        return list(self._ids[kind])
 
     def record(self, rid):
         if rid not in self._records:

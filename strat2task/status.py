@@ -9,7 +9,7 @@ person's review makes a record reviewed or takes that away. "exercised" waits fo
 """
 
 from . import confirm, links, migrate
-from .model import CHAIN_STATUS, RANK, Refused, by_model, sort_key
+from .model import CHAIN_STATUS, RANK, Records, Refused, by_model, once, sort_key
 from .sources import read_records
 
 ANSWER_KEYS = ("key", "kind", "answer", "value", "by", "date")
@@ -25,8 +25,8 @@ def records(folder):
     """The records the status is computed from. A confirmation made before a record had its own hash is read as the
     exact conversion of it (migrate.plan), first, so that a later entry still has the last word."""
     older = migrate.plan(folder)
-    return {"confirm": older["confirm"] + confirm.entries(folder), "review": older["review"] + confirm.reviews(folder),
-            "link": older["link"] + links.read(folder), "answers": answers(folder)}
+    return Records(confirm=older["confirm"] + confirm.entries(folder), review=older["review"] + confirm.reviews(folder),
+                   link=older["link"] + links.read(folder), answers=answers(folder))
 
 
 def _confirmations(chain, records, rid):
@@ -43,8 +43,11 @@ def _confirmations(chain, records, rid):
 
 def confirmed_by(chain, records, rid):
     """Who confirmed the current version."""
-    current = chain.sha256(rid)
-    return sorted({e["by"] for e in _confirmations(chain, records, rid) if e["sha256"] == current})
+    def found():
+        current = chain.sha256(rid)
+        return sorted({e["by"] for e in _confirmations(chain, records, rid) if e["sha256"] == current})
+
+    return list(once(records, ("confirmed_by", chain, rid), found))
 
 
 def _writers(record):
@@ -69,6 +72,10 @@ def _verdicts(chain, records, rid):
 
 
 def _state(chain, records, rid):
+    return once(records, ("state", chain, rid), lambda: _computed(chain, records, rid))
+
+
+def _computed(chain, records, rid):
     problems = chain.problems_of(rid)
     if problems:
         return "invalid", f"invalid: {problems[0]}"

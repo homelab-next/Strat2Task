@@ -9,7 +9,7 @@ from pathlib import Path
 from . import conflicts, documents, links, sources, status, targets
 from .chain import Chain
 from .checks import SUGGESTED, strings, tables
-from .model import CAPS, QUESTION_KINDS, RANK, Refused, by_model, sha256, sort_key
+from .model import CAPS, QUESTION_KINDS, RANK, Records, Refused, by_model, sha256, sort_key
 
 EVERY = ["accept", "edit", "skip"]
 GROUP_CAP = CAPS["questions_per_group"]
@@ -151,7 +151,7 @@ def open(chain, records, answers):
     """Every question open now, in the order they are asked: by kind, then top down, then by ID."""
     if chain.problems:
         raise Refused("the chain fails its checks, so nothing is asked about it: " + "; ".join(chain.problems[:5]))
-    records = {**records, "answers": answers}
+    records = Records({**records, "answers": answers})
     standing = links.standing(chain, records)
     found = [q for rid in chain.ids() for q in _record_questions(chain, records, standing, rid)]
     found += _link_questions(chain, records)

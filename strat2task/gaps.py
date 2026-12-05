@@ -9,7 +9,7 @@ from pathlib import Path
 from . import catalogue, confirm, conflicts, documents, links, match, status, targets
 from .chain import Chain
 from .checks import tables
-from .model import KIND_LIBRARY, RANK, Refused, sort_key
+from .model import KIND_LIBRARY, RANK, Refused, once, sort_key
 
 KEY = ("task", "type", "library", "wanted")
 ACCEPT_KEYS = (*KEY, "by", "date", "why", "review_by")
@@ -99,7 +99,7 @@ def build(chain, catalogues, matches, accepts, records=None):
                   "in words the current version does not hold") for source in documents.stale_sources(chain, rid)]
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
-    for conflict in conflicts.found(chain, records.get("answers", [])):
+    for conflict in once(records, ("conflicts", chain), lambda: conflicts.found(chain, records.get("answers", []))):
         # a model's, unanswered or skipped, is only a question: it must not put a line into a task's prompt
         if conflict["prevails"]["id"] is None and not conflict["label"]:
             found.setdefault((conflict["between"][0], "conflict", "", conflict["id"]),
@@ -114,7 +114,7 @@ def build(chain, catalogues, matches, accepts, records=None):
 def beneath(chain, rid, records=None):
     """The tasks under a strategy or an objective, over the links that count as declared."""
     records = status.records(chain.folder) if records is None else records
-    down = links.inverse(links.standing(chain, records))
+    down = once(records, ("down", chain), lambda: links.inverse(links.standing(chain, records)))
     return sorted((r for r in links.reached(down, rid) if chain.kind(r) == "task"), key=sort_key)
 
 
