@@ -8,10 +8,10 @@ import os
 import sys
 from pathlib import Path
 
-from . import confirm, sources, status
+from . import catalogue, confirm, gaps, match, sources, status
 from .chain import Chain
 from .checks import show, strings
-from .model import CHAIN_STATUS, KINDS, Refused
+from .model import CHAIN_STATUS, GAP_TYPES, KINDS, Refused, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
 EXAMPLE = PACKAGE / "data" / "example"
@@ -188,6 +188,116 @@ def _trace(args):
     return 0
 
 
+def _weakest(found):
+    return min(found, key=CHAIN_STATUS.index, default="proposed")
+
+
+class _Matched:
+    """The chain, its snapshots, matches and gaps, read once; the first line of every answer about them."""
+
+    def __init__(self, args, tasks=None):
+        self.chain = Chain(args.data)
+        if self.chain.problems:
+            print("status: invalid (chain)")
+            for line in self.chain.problems:
+                print(line)
+            raise Refused("the chain fails its checks and is not matched")
+        self.catalogues = catalogue.load(args.data)
+        self.matches = match.resolve(self.chain, self.catalogues)
+        self.records = gaps.read(args.data)
+        self.gaps = gaps.build(self.chain, self.catalogues, self.matches, self.records["accept"])
+        states = status.records(args.data)
+        found = [status.of(self.chain, states, rid) for rid in tasks or self.chain.ids("task")]
+        print(f"status: {_weakest(found)} (chain, weakest task) | gaps: {len(self.gaps)}")
+        for line in self.catalogues.problems:
+            print(f"not loaded: {line}")
+        self.code = 1 if self.catalogues.problems else 0
+
+
+def match_line(entry):
+    """One resolved match, in its library's words."""
+    if entry["library"] == "path":
+        what, state = f"{','.join(entry['starts'])} -> {','.join(entry['goals'])}", f"route {entry['route']}"
+    else:
+        what, state = entry["id"] + (f" {entry['platform']}" if entry["platform"] else ""), entry["status"]
+    return f"{entry['library']} {what}: {state} (snapshot {entry['taken']})"
+
+
+def _match(args):
+    if args.id and Chain(args.data).kind(args.id) != "task":
+        raise Refused(f"{args.id} is not a task; only tasks are matched")
+    found = _Matched(args, [args.id] if args.id else None)
+    for task in [args.id] if args.id else found.chain.ids("task"):
+        for entry in found.matches[task]:
+            sections = f" [{', '.join(entry['sections'])}]" if entry["sections"] else ""
+            print(f"{task}  {match_line(entry)}{sections}")
+        mine = [g["id"] for g in found.gaps if g["task"] == task]
+        if not found.matches[task]:
+            print(f"{task}  no match (gaps: {', '.join(mine) or 'none'})")
+        elif mine:
+            print(f"{task}  gaps: {', '.join(mine)}")
+    return found.code
+
+
+def gap_line(gap):
+    library = f" {gap['library']}" if gap["library"] else ""
+    wanted = f" ({gap['wanted']})" if gap["wanted"] else ""
+    above = f" \u2014 under {', '.join(gap['serves'])}" if gap["serves"] else ""
+    return f"{gap['task']} {gap['type']}{library}{wanted}{above}"
+
+
+def _gaps(args):
+    found = _Matched(args)
+    for rid in gaps.unserved(found.chain, found.gaps):
+        print(f"unserved: {rid} {found.chain.record(rid)['statement']}")
+    for gap in gaps.rank(found.gaps, found.chain):
+        if args.type and gap["type"] != args.type:
+            continue
+        taken = gap["accepted"]
+        mark = f"  [accepted by {taken['by']}, review by {taken['review_by']}]" if taken else ""
+        print(f"{gap['id']} {gap_line(gap)}{mark}")
+        print(f"    {gap['why']}")
+        for entry in found.records["note"]:
+            if gaps.key_of(entry) == gaps.key_of(gap):
+                print(f"    note {entry['by']!r} {entry['date']!r}: {entry['text']!r}")
+    for name in ("accept", "note"):
+        for entry in gaps.unused(found.gaps, found.records[name]):
+            print(f"unused {name} record: {show(entry['task'])} {show(entry['type'])} {show(entry['wanted'])}")
+    return found.code
+
+
+def _gap(args):
+    folder = _writable(args.data)
+    found = _Matched(args)
+    gap = next((g for g in found.gaps if g["id"] == args.gap), None)
+    if gap is None:
+        raise Refused(f"no gap {show(args.gap)} now; see s2t gaps")
+    if args.action == "accept":
+        gaps.accept(folder, gaps.key_of(gap), args.by, args.date, args.why, args.review_by)
+    else:
+        gaps.note(folder, gaps.key_of(gap), args.by, args.date, args.text)
+    print(f"{args.action} recorded: {gap_line(gap)}")
+    return found.code
+
+
+def _coverage(args):
+    found = _Matched(args)
+    chain = found.chain
+    nothing = set(gaps.unserved(chain, found.gaps))
+    for rid in chain.ids("strategy") + chain.ids("objective"):
+        tasks = gaps.beneath(chain, rid)
+        matched = sum(any(not m["weak"] for m in found.matches[t]) for t in tasks)
+        print(f"{rid}: {len(tasks)} tasks, {matched} matched, {len(tasks) - matched} gaps")
+        if rid in nothing:
+            print("  unserved")
+        below = set(chain.subtree(rid))
+        silent = sorted((g for g in found.gaps if g["type"] == "not-recorded" and g["task"] in below),
+                        key=lambda g: (sort_key(g["task"]), g["wanted"]))
+        names = ", ".join(f"{g['task']} {g['wanted']}" for g in silent) or "none"
+        print(f"  measures not recorded: {names}")
+    return found.code
+
+
 def _parser():
     top = argparse.ArgumentParser(prog="s2t", description="From a strategy to taskings. It takes no action.")
     top.add_argument("--data", help="the strategy folder (also S2T_DATA)")
@@ -216,6 +326,19 @@ def _parser():
     listed.add_argument("--role")
     listed.add_argument("--status", choices=CHAIN_STATUS)
     command("trace", _trace, "a record and everything above it").add_argument("id")
+    command("match", _match, "what the snapshots hold for each task").add_argument("id", nargs="?")
+    command("gaps", _gaps, "what nothing does, worst first").add_argument("--type", choices=GAP_TYPES)
+    command("coverage", _coverage, "per strategy and objective: matched, gaps, measures not recorded")
+    actions = command("gap", _gap, "a person's record on one gap").add_subparsers(dest="action", required=True)
+    accepted = actions.add_parser("accept", help="accept it until a date; it stays listed")
+    accepted.add_argument("--why", required=True)
+    accepted.add_argument("--review-by", required=True, help="YYYY-MM-DD")
+    noted = actions.add_parser("note", help="put a line of evidence on it")
+    noted.add_argument("--text", required=True)
+    for one in (accepted, noted):
+        one.add_argument("gap", help="G-0001, as s2t gaps numbers it now")
+        one.add_argument("--by", required=True)
+        one.add_argument("--date", required=True, help="YYYY-MM-DD")
     return top
 
 
