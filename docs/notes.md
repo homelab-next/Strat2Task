@@ -58,6 +58,10 @@ not know is still not marked `weak-item` (only the four of `model.WEAK` are); th
   count again only after their person runs `s2t migrate --carry` or confirms again. Links keep the wording hash. This
   replaces the readings above that say targets are outside every hash.
 
+- `s2t ask` replaces control and format characters in everything it writes. A sheet entry whose key is not 16 hex
+  digits is refused by its number and never repeated. `questions.details` still returns source lines as they are: a
+  host that draws them escapes them itself.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 

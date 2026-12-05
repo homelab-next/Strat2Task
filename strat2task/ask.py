@@ -5,6 +5,7 @@ What is open, who may answer, which values fit and which groups may be answered 
 command line's to check; here input and output are only the two functions given.
 """
 
+import unicodedata
 from pathlib import Path
 
 from . import answers, questions, sources, suggest, tomlout
@@ -14,6 +15,12 @@ KEYS = "[a]ccept [e]dit [s]kip [n]ot now [u]ndo [?] [q]uit"
 WORDS = {"a": "accept", "s": "skip"}
 SHEET = "s2t-sheet/1"
 _READ = ("sources", "chain", "records", "catalogues")
+
+
+def _printable(write):
+    """write(), with every control or format character but a new line replaced: nothing from a file of the folder or
+    from a sheet moves the cursor or hides a line of what a person is asked to agree to."""
+    return lambda text: write("".join(c if c == "\n" or unicodedata.category(c) not in ("Cc", "Cf", "Zl", "Zp", "Cs") else "\ufffd" for c in str(text)))
 
 
 def _read(read):
@@ -69,7 +76,7 @@ def _all(folder, group, by, date, read, write):
 
 def run(folder, by, date, read, write, kinds=None, under=None, limit=None):
     """Ask until nothing is left, the limit is reached or the person quits: {"answered", "left"}."""
-    folder = Path(folder)
+    folder, write = Path(folder), _printable(write)
     answers.person(folder, by)
     state = questions.queue(folder, kinds, under)
     write(f"{state['answered']} answered, {state['left']} left")
@@ -104,7 +111,8 @@ def run(folder, by, date, read, write, kinds=None, under=None, limit=None):
                     label = f" [{one['label']}]" if one["label"] else ""
                     write(f"  {one['id']} {one['kind']} ({one['status']}){label}: {one['statement']}")
                 for line in found["lines"]:
-                    write(f"  {line['locator']}: {line['text']}")
+                    text = line["text"].replace("\n", "\n      ")        # a quoted line never starts at the margin
+                    write(f"  {line['locator']}: {text}")
             elif key == "A":
                 done = _all(folder, group, by, date, read, write)
             else:
@@ -137,6 +145,7 @@ def sheet(folder, path):
 
 def apply(folder, path, by, date, read, write):
     """Show what a filled sheet would do, take one y, then do it: {"applied", "not_open", "refused"} counts."""
+    write = _printable(write)
     data = suggest.parse(Path(path))
     if data.get("schema", SHEET) not in (SHEET, SCHEMAS["chain"]) or not isinstance(data.get("question"), list):
         raise Refused("not a sheet that s2t ask --sheet wrote")

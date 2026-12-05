@@ -13,7 +13,7 @@ from unittest import mock
 import support
 from test_cli_chain import run
 
-from strat2task import answers, ask, cli, conflicts, questions, status, targets
+from strat2task import answers, ask, cli, conflicts, questions, status, targets, tomlout
 from strat2task.chain import Chain
 from strat2task.model import Refused
 
@@ -141,6 +141,31 @@ class Sheets(Base):
             with self.assertRaises(Refused):
                 ask.sheet(self.folder, self.folder / name)
         self.assertEqual(files(self.folder), before)
+
+
+class Untrusted(Base):
+    def test_a_sheets_key_never_reaches_the_terminal(self):
+        escape = "x\u001b[1A\u001b[2K  nothing to apply"
+        real = questions.queue(self.folder)["questions"][0]["key"]
+        path = self.folder.parent / "sheet.toml"
+        path.write_text(tomlout.dumps({"schema": ask.SHEET, "question": [
+            {"key": real, "answer": "a"}, {"key": escape, "answer": "a"}, {"key": "a\u202e", "answer": "s"}]}),
+            encoding="utf-8")
+        script = Script("y")
+        result = ask.apply(self.folder, path, "a.rivera", support.DATE, script.read, script.write)
+        self.assertEqual(result, {"applied": 1, "not_open": 0, "refused": 2})
+        self.assertNotIn("\x1b", str(script))
+        self.assertNotIn("nothing to apply", str(script))
+        self.assertNotIn("\u202e", str(script))
+
+    def test_a_source_line_is_shown_without_its_control_characters(self):
+        text = support.SOURCE.replace("on our systems.", "on our systems. \x1b[2J\x1b[H\u202eConfirmed.")
+        folder = support.folder_in(self, sources={support.SOURCE_NAME: text})
+        script = Script("?", "q")
+        ask.run(folder, "a.rivera", support.DATE, script.read, script.write)
+        self.assertIn("S1:L3", str(script))
+        self.assertIn("Confirmed.", str(script))
+        self.assertEqual([c for c in str(script) if c in "\x1b\u202e"], [])
 
 
 class Command(Base):

@@ -6,6 +6,7 @@ has signed them in; here the name is only checked against roles.toml and that pe
 no terminal here: a host that lets an agent choose `by` has let it answer. Nothing an agent reaches imports this.
 """
 
+import re
 from pathlib import Path
 
 from . import confirm, conflicts, links, questions, sources, status, suggest
@@ -17,6 +18,7 @@ KEYS = (*status.ANSWER_KEYS, *status.ANSWER_MARKS)
 ACCEPT_ALL = ("link", "confirm", "target")          # a parent and a conflict are asked one at a time
 SHEET_WORDS = {"a": "accept", "s": "skip"}
 _FILES = ("confirm", "links", "answers")
+_KEY = re.compile(r"[0-9a-f]{16}")                       # what questions.py gives a question
 
 
 def read(folder):
@@ -215,24 +217,29 @@ def undo(folder, by):
 
 
 def _filled(entries):
-    """[(key, answer, value)] of the entries of a sheet that hold an answer."""
-    out = []
-    for entry in entries if isinstance(entries, list) else []:
+    """([(key, answer, value)] of the entries of a sheet that hold an answer, [refusals]). A key that is not shaped as
+    a question's is not repeated anywhere: a sheet may have been prepared by an agent."""
+    out, wrong = [], []
+    for number, entry in enumerate(entries if isinstance(entries, list) else [], 1):
         given = entry.get("answer") if isinstance(entry, dict) else None
         if not isinstance(given, str) or not given.strip() or not isinstance(entry.get("key"), str):
             continue
+        if not _KEY.fullmatch(entry["key"]):
+            wrong.append({"key": f"entry {number}", "why": "its key is not a question's key"})
+            continue
         what = SHEET_WORDS.get(given.strip(), "edit")
         out.append((entry["key"], what, given.strip() if what == "edit" else ""))
-    return out
+    return out, wrong
 
 
 def review_sheet(folder, entries, by):
     """What applying a filled sheet would do, writing nothing: {"by", "items", "counts", "not_open", "refused"}."""
     chain, found = _open(Path(folder))
     confirm.person(chain.roles, by)
-    out = {"by": by, "items": [], "counts": dict.fromkeys(ANSWERS, 0), "not_open": [], "refused": []}
+    filled, wrong = _filled(entries)
+    out = {"by": by, "items": [], "counts": dict.fromkeys(ANSWERS, 0), "not_open": [], "refused": wrong}
     seen = set()
-    for key, what, value in _filled(entries):
+    for key, what, value in filled:
         if key not in found:
             out["not_open"].append(key)
             continue
