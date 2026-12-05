@@ -36,7 +36,7 @@ python3 -m strat2task --data DIR match [ID] | gaps | coverage
 python3 -m strat2task --data DIR gap accept|note G-0001 ...
 python3 -m strat2task --data DIR tasking ID|--all [--out DIR]
 python3 -m strat2task --data DIR get ID|TK-ID [--section S]
-python3 -m strat2task --data DIR link CHILD PARENT
+python3 -m strat2task --data DIR link CHILD PARENT [--by NAME]
 python3 -m strat2task --data DIR intake FILE... [--level L --title T --authority N --replaces S1]
 python3 -m strat2task --data DIR document S2 [--authority N ...] | document add --link WHERE --level L --title T
 python3 -m strat2task --data DIR documents | recite | migrate
@@ -50,9 +50,10 @@ python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at 
 
 ## Who can answer
 
-- No flag, environment variable, file or MCP tool records an answer. `ask` (and `--apply`) refuse unless standard
-  input and output are a terminal, `--by` is a person in `roles.toml`, and never `model:`. `confirm` and `review`
-  keep their existing rules. This is a guard against accident and against an agent following its instructions, not
+- Only a person passes gates. No flag, environment variable, file or MCP tool records a person's decision. `ask`
+  (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept` and `gap note` refuse unless
+  standard input and output are a terminal and the person is in `roles.toml`, never `model:`. A model's review
+  (`--by model:NAME`) is labelled as a model's and opens no gate. This is a guard against accident and against an agent following its instructions, not
   against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
 
 **A real strategy never lives in this repository.** Keep its folder outside every repository.

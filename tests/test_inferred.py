@@ -3,7 +3,7 @@
 import unittest
 
 import support
-from test_cli_chain import run
+from test_cli_chain import at_terminal, run
 
 from strat2task import confirm, links, status, suggest
 from strat2task.chain import Chain
@@ -51,7 +51,7 @@ class Inferred(unittest.TestCase):
         data["link"] = [{"child": "T-01", "parent": "E-04", "author": support.MODEL},
                         {"child": "E-04", "parent": "O-01", "author": support.MODEL}]
         suggest.add(self.folder, data)
-        code, out, err = run("--data", self.folder, "confirm", "O-01", "--subtree", "--by", "a.rivera", "--date",
+        code, out, err = at_terminal("--data", self.folder, "confirm", "O-01", "--subtree", "--by", "a.rivera", "--date",
                              "2027-01-01")
         self.assertEqual(code, 0, err)
         chain, records = self.look()

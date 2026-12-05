@@ -1,7 +1,7 @@
 import unittest
 
 import support
-from test_cli_chain import run
+from test_cli_chain import at_terminal
 
 from strat2task import confirm, links, status
 from strat2task.chain import Chain
@@ -71,8 +71,11 @@ class Links(unittest.TestCase):
         self.assertEqual(len(links.declared(chain)), 9)
 
     def test_the_link_command(self):
+        def link(child, parent):
+            return at_terminal("--data", self.folder, "link", child, parent, "--by", "a.rivera")
+
         before = self.files(self.folder)
-        code, out, err = run("--data", self.folder, "link", "T-01", "O-01")
+        code, out, err = link("T-01", "O-01")
         self.assertEqual(code, 0, err)
         self.assertEqual(Chain(self.folder).parents("T-01"), ["E-01", "O-01"])
         self.assertEqual(Chain(self.folder).problems, [])
@@ -80,13 +83,13 @@ class Links(unittest.TestCase):
         self.assertEqual({n: after[n] for n in before}, before)
         self.assertEqual(sorted(set(after) - set(before)), ["links.toml"])
         self.assertEqual(self.state("T-01", "O-01"), "proposed")
-        self.assertEqual(run("--data", self.folder, "link", "T-02", "S-01")[0], 0)
-        self.assertEqual(run("--data", self.folder, "link", "T-02", "S-01")[0], 0)
+        self.assertEqual(link("T-02", "S-01")[0], 0)
+        self.assertEqual(link("T-02", "S-01")[0], 0)
         written = (self.folder / "chain" / "links.toml").read_bytes()
         for child, parent in (("T-09", "E-01"), ("T-01", "E-09"), ("O-01", "E-01"), ("E-01", "E-02"),
                               ("S-01", "S-01"), ("O-01", "O-01")):
             with self.subTest(child=child, parent=parent):
-                self.assertEqual(run("--data", self.folder, "link", child, parent)[0], 1)
+                self.assertEqual(link(child, parent)[0], 1)
         self.assertEqual((self.folder / "chain" / "links.toml").read_bytes(), written)
 
 

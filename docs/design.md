@@ -575,15 +575,21 @@ Made cheap:
 - `s2t suggest FILE` adds suggestions to `chain/suggested.toml`: targets, inferred parents, links, conflicts. It
   refuses any entry whose author is not `model:<name>`, any `asserted` basis, any `person:` value. Everything it adds
   arrives labelled and becomes a question.
-- No flag, environment variable, file or MCP tool records an answer. `ask` (and `--apply`) refuse unless standard
-  input and output are a terminal, `--by` is a person in `roles.toml`, and never `model:`. `confirm` and `review`
-  keep their existing rules. This is a guard against accident and against an agent following its instructions, not
-  against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
+- **Only a person passes gates.** No flag, environment variable, file or MCP tool records a person's decision.
+  `ask` (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept` and `gap note` refuse unless
+  standard input and output are both a terminal and the person (`--by`) is in `roles.toml`, never `model:`. `link`
+  takes `--by` as `ask` does (else `S2T_BY`, else the only person); its file still names nobody. A model's own review
+  (`review --by model:<name>`) needs no terminal: it is nobody's decision, is shown as `reviewed (model)` and opens
+  no gate. `migrate` needs none: it writes only the conversion every read already computes (11.9).
+- The check is the command line's alone. The library takes the name from its host (a screen), which must have signed
+  the person in. This is a guard against accident and against an agent following its instructions, not against one
+  that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
 
 The MCP server (section 9) gains one read-only tool, `s2t_questions`; it has no tool that suggests or answers.
 
 `chain/suggested.toml` and `chain/links.toml` are the only chain files code writes. People's files are never rewritten, so comments survive.
-`s2t confirm` remains for scripts a person runs; `ask` is the normal way.
+`s2t confirm` remains for a person who knows the IDs, typed or run from their own script at their terminal; `ask` is
+the normal way.
 
 ### 11.4 Many documents per level
 

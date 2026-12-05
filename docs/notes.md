@@ -69,13 +69,20 @@ context[], suggested, why, options[]`.
 
 **The person's identity (`by`) and the date come from the host application.** The library checks only that `by` is a
 person of `roles.toml` who may answer at that level, and never `model:`. It signs nobody in, and the terminal check is
-the command line's (`cli._terminal`), not the library's: a host must authenticate its user itself, take `by` from that
-session and never from a request an agent can write, and give agents `questions` and `suggest` only.
+the command line's (`cli._persons`), not the library's: a host must authenticate its user itself, take `by` from that
+session and never from a request an agent can write, and give agents `questions` and `suggest` only. `links.declare` takes no name at all, so the host
+decides who may call it.
 
 ## Slice 1b: where the plan or design could not be built as written, and the reading taken
-- `s2t confirm`, `review`, `link`, `gap accept|note` and `migrate` need no terminal (design 11.3 keeps confirm and
-  review as they are), so an agent with a shell and piped input can still run them under a person's name. Only `ask`,
-  `--sheet` and `--apply` ask for a terminal. The owner should decide whether `confirm` must too.
+- Decided later by the owner, "only a person passes gates": `confirm`, `review` by a person, `link` and
+  `gap accept|note` now need the terminal and listed person that `ask` needs (design 11.3). `link` gained `--by`.
+  A `model:` review stays free of it. `migrate` stays free of it: it converts exactly, writing only what every read
+  already computes. One difference once written: a later change above no longer lapses the record's own confirmation,
+  only its link (the rule of 11.1), where an unmigrated folder would show the record stale.
+- Not gated, because they record no person's name: `intake` and `document`, although `--authority` sets which side of
+  an undecided conflict prevails. Editing a file of the folder by hand is likewise outside the check.
+- Tests reach the gated commands through the library, or through the command line with a stand-in terminal object put
+  in place of standard input and output (`test_cli_chain.at_terminal`).
 - `no-parent`: a record not yet confirmed whose parent a person declared is a question, not yet a gap. The gap is
   raised for a record that is confirmed and not rooted, or that nobody declared a parent for. Read literally, the plan
   would have given gaps on every unconfirmed folder and changed tests it did not name.

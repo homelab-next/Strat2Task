@@ -94,6 +94,14 @@ def _writable(folder):
     return folder
 
 
+def _persons(command):
+    """The one gate of every command that records a person's decision: only a person at a terminal gets past it. No
+    flag, variable or file opens it; a host that signs people in calls the library, not this."""
+    if not _terminal():
+        raise Refused(f"{command} records a person's decision, so it runs only for a person at a terminal; an agent "
+                      'reads with "s2t questions --json" and proposes with "s2t suggest"')
+
+
 def _loaded(folder, rid=None):
     """The chain; with rid, refused when it or something above it fails a check."""
     chain = Chain(folder)
@@ -179,6 +187,7 @@ def _check(args):
 
 
 def _confirm(args):
+    _persons("confirm")
     folder = _writable(args.data)
     ids = list(args.ids)
     if args.subtree:
@@ -192,6 +201,8 @@ def _confirm(args):
 
 
 def _review(args):
+    if not str(args.by).startswith("model:"):       # a model's review is labelled as one and is nobody's decision
+        _persons("review")
     folder = _writable(args.data)
     confirm.review(folder, args.id, args.by, args.date, args.verdict, args.notes)
     print(f"review recorded; {args.id} is {status.reason(Chain(folder), status.records(folder), args.id)}")
@@ -199,7 +210,10 @@ def _review(args):
 
 
 def _link(args):
-    if links.declare(_writable(args.data), args.child, args.parent):
+    _persons("link")
+    folder = _writable(args.data)
+    confirm.person(Chain(folder).roles, _who(args))     # the file names nobody; a person of roles.toml still must
+    if links.declare(folder, args.child, args.parent):
         print(f"declared in chain/links.toml: {args.child} -> {args.parent}; not confirmed")
     else:
         print(f"already declared: {args.child} -> {args.parent}")
@@ -412,6 +426,7 @@ def _gaps(args):
 
 
 def _gap(args):
+    _persons(f"gap {args.action}")
     folder = _writable(args.data)
     found = _Matched(args)
     gap = next((g for g in found.gaps if g["id"] == args.gap), None)
@@ -570,6 +585,7 @@ def _parser():
     linked = command("link", _link, "declare that a record serves a higher one (chain/links.toml)")
     linked.add_argument("child")
     linked.add_argument("parent")
+    linked.add_argument("--by", help="who you are (also S2T_BY, or the only person of roles.toml)")
     command("suggest", _suggest, "add what a model suggests, labelled, to chain/suggested.toml").add_argument("file")
     asked = command("questions", _questions, "the open questions; reads only")
     asked.add_argument("--json", action="store_true", help="as data, for a program to read")

@@ -1,7 +1,7 @@
 import unittest
 
 import support
-from test_cli_chain import run
+from test_cli_chain import at_terminal, run
 
 from strat2task import cli, gaps
 
@@ -11,7 +11,7 @@ class Commands(unittest.TestCase):
         self.folder = support.confirm_example(support.folder_in(self))
 
     def run_in(self, *argv):
-        return run("--data", self.folder, *argv)
+        return (at_terminal if argv[0] == "gap" else run)("--data", self.folder, *argv)
 
     def lines(self, *argv):
         code, out, _ = self.run_in(*argv)
