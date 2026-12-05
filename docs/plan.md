@@ -3,6 +3,10 @@
 > **For agentic workers (Sonnet):** one task per agent, in order within a stage. Steps use checkbox (`- [ ]`) syntax.
 > Read `design.md` (beside this file) first; it is the specification. Where this plan and the design disagree, stop
 > and report: do not pick one.
+>
+> **State, 2026-12-05:** Slice 1 (Tasks 1 to 11) is built. The owner's later decisions (design section 11) change
+> it: **do Slice 1b (Tasks A1 to A10) next**, before Slice 2. Tasks 12, 14, 16 and 22 below carry notes for it.
+> `decisions.md` overrides this file; `notes.md` says how Slice 1 read the plan.
 
 **Goal:** a dependency-free Python library that holds a chain strategy → objective → effect → task in checked files,
 matches each task to HUNT, CLEAR, CASE and PATH items through catalogue snapshots, records a gap where nothing
@@ -282,10 +286,277 @@ the design that could not be built as written.
 
 ---
 
+# Slice 1b — the amendment (Tasks A1 to A10): do this before Slice 2
+
+Design section 11. Slice 1 is built (169 tests); these tasks change it. **Migration comes first (A1)** so that the
+packaged example and any existing folder keep their statuses while the rest lands. One task per agent, in order.
+Each task leaves every test green; where a task deliberately changes behaviour it names the tests it rewrites, and
+rewriting any other existing test is a defect to report, not to make.
+
+**Owner decides first:** design questions 10 to 13 (defaults: an untraced confirmed task exports with `not stated`;
+accept-all for `link`, `confirm` and `target` only; precedence by `authority` then `issued`; every task keeps a
+measure of performance).
+
+**Added to the global constraints**
+- **Nothing blocks:** a missing parent, an unanswered suggestion or a conflict never makes `check` fail or stops
+  `match`, `gaps`, `tasking` or `get`. Each is a gap or a label.
+- **A model's words are labelled until answered** in every output: record lists, `get`, tasking JSON, Markdown, the
+  prompt block. A test in each rendering task walks every output for the label.
+- **Only a person answers.** No function that records an answer, a confirmation or a link confirmation is reachable
+  from `suggest`, `questions`, `draft` or `mcp`. A1 adds `tests/test_only_people_answer.py`: by `ast`, the modules
+  `suggest.py`, `questions.py`, `draft.py`, `mcp.py` import none of `answers`, `ask`, `confirm` (by name), and the
+  test fails on a planted file that does. It checks the modules that exist and is extended as each arrives.
+- Code writes `chain/suggested.toml` and `chain/links.toml` only; no other file under `chain/` is ever rewritten
+  (test: byte-compare the person's files before and after every command in the suite's command-line tests).
+- The clock is read in one place, `cli.py`, for `ask`'s default date.
+
+**Added to the review focus**
+7. **A label that disappears without an answer.** Any path by which a suggested target, an inferred record or a
+   suggested link is shown, exported or counted as a person's.
+8. **Work sent back that did not change.** Any change (a new parent, a target, a re-cited source, a document's
+   metadata) after which a record whose own content is unchanged is no longer `confirmed`.
+9. **A lost side.** Any conflict after which one of the records, or its tasks, is missing from an output.
+
+**Vocabularies added to `model.py`**
+```python
+BASIS      = {"strategy": ("cited", "asserted", "inferred"),
+              "objective": ("cited", "asserted", "proposed", "inferred"),
+              "effect": ("cited", "asserted", "proposed", "inferred"),
+              "task": ("cited", "asserted", "proposed")}
+LEVELS     = ("strategic", "operational", "tactical", "task", "unstated")
+LEVEL_OF   = {"strategy": "strategic", "objective": "operational", "effect": "tactical", "task": "task"}
+RANK       = {"task": 0, "effect": 1, "objective": 2, "strategy": 3}        # a link goes to a higher rank
+TARGET_STATES = ("none", "suggested", "skipped", "set")
+LINK_STATES = ("declined", "suggested", "proposed", "stale", "confirmed")
+QUESTION_KINDS = ("parent", "link", "confirm", "target", "conflict")         # the order they are asked in
+ANSWERS    = ("accept", "edit", "skip")
+GAP_TYPES += ("no-parent", "skipped-level", "suggested-target", "stale-source", "conflict")
+SCHEMAS   |= {"tasking": "s2t-tasking/2", "sources": "s2t-sources/2"}
+CAPS      |= {"why": 200, "about": 200, "title": 120, "questions_per_group": 20}
+```
+
+### Task A1: Own hashes, link records, migration
+**Files:** `strat2task/chain.py`, `strat2task/confirm.py`, new `strat2task/links.py`, new `strat2task/migrate.py`,
+`cli.py` (`migrate`), `tests/test_chain_hash.py` (rewritten), `tests/test_links.py`, `tests/test_migrate.py`,
+`tests/test_only_people_answer.py`, `tests/fixtures/v1-folder/` (a copy of today's packaged example, frozen).
+**Produces:**
+- `Chain.sha256(rid) -> str`: the **own hash** (design 11.1): the record without `supports`, `creates`, `at`, `ref`
+  and without each measure's `target`, `target_by`, `target_why`; plus, when `derived` is true, the sorted folded
+  texts of its cited spans. `Chain.sha256_v1(rid)`: today's function, renamed, used by `migrate` only.
+- `links.declared(chain) -> list[(child, parent, author)]` (from `supports`/`creates` today; A2 adds `[[link]]`);
+  `links.add(folder, pairs, by, date) -> list[str]` appending `[[link]] child, parent, child_sha256, parent_sha256,
+  by, date` to `records/links.toml`; `links.read(folder)`; `links.state(chain, records, child, parent) -> str`
+  (`confirmed` when an entry by a person who may confirm the child's level names both current own hashes; `stale`
+  when entries exist for other hashes; `proposed` otherwise; `suggested` and `declined` arrive in A5 and A8).
+- `confirm.add` writes `scheme = 2` and the own hash; with `subtree=True` it also calls `links.add` for every
+  declared link between two records it confirms.
+- `migrate.plan(folder) -> dict` and `migrate.run(folder) -> list[str]` (design 11.9); `status.records(folder)`
+  applies the same conversion in memory when the folder has no scheme-2 entry.
+- [ ] Tests: on the frozen v1 folder, every record's status before and after `migrate.run` is what the built code
+  gives today (a table in the test, taken from the current suite); a second run writes nothing (byte-identical
+  files); an entry whose hash is not the current v1 hash is left alone and its record is `stale`; a migrated
+  confirmation yields one link confirmation per parent, each marked `migrated`.
+- [ ] Tests (own hash): changing O-01's statement changes O-01's hash **and no other record's**; changing a target,
+  `target_by`, `at` or `supports` changes no hash; changing a `derived` record's cited span text changes its hash,
+  changing a non-derived record's does not (the quote check still passes or fails by itself); shuffling tables
+  changes nothing.
+- [ ] Tests (links): after O-01's statement changes, link E-01 → O-01 is `stale` and E-01 is still `confirmed`; a
+  link confirmed by someone who may not confirm the child's level does not count; `links.add` refuses `model:` and a
+  pair that is not declared.
+- [ ] Rewrites: the tests in `test_chain_hash.py` asserting "a change above changes the hash below" and "a source's
+  bytes change the hash" (replace with the assertions above). Nothing else.
+
+### Task A2: Optional and skipping links, `[[link]]` tables
+**Files:** `strat2task/checks.py`, `chain.py`, `links.py`, `cli.py` (`link`), `tests/test_checks_chain.py`,
+`tests/test_links.py`.
+**Produces:** `supports`/`creates` optional; a link's parent has a higher `RANK` than its child (objective →
+objective stays allowed, three deep); `[[link]] child, parent, author` tables in any chain file, merged with
+`supports`/`creates` by `links.declared` (a pair declared twice is one link; `author` defaults to the file's
+person); `Chain.parents`/`children`/`ancestors` use the merged links; `cli link CHILD PARENT` appends to
+`chain/links.toml` through `tomlout` and refuses an unknown ID, a parent of lower or equal rank, a cycle.
+- [ ] Tests: a task with no `creates`, an effect and an objective with no `supports` each pass `chain_problems`;
+  a task creating a strategy passes; an effect supporting a task, a strategy with any parent, an objective
+  supporting an effect are refused naming both IDs; a `[[link]]` to an unknown ID is refused; the same pair in
+  `supports` and `[[link]]` gives one parent; `s2t link` leaves every other file under `chain/` byte-identical; a
+  task whose only links are to `undesired` effects is still refused, a task with none is not.
+- [ ] Rewrites: the tests "`supports`/`creates` empty … refused", "a task creating an objective", "an effect
+  supporting a strategy" in `test_checks_chain.py` (the last two now pass).
+
+### Task A3: Status of a record by itself; how far a task is traced; gaps of a partial chain
+**Files:** `strat2task/status.py`, `gaps.py`, `tests/test_status.py`, `tests/test_gaps.py`, `tests/test_trace.py`.
+**Produces:** `status.of`/`reason` on the own hash with **no walk upward**; `status.traced(chain, records, rid) ->
+{"level": "strategy"|"objective"|"effect"|"task", "through": [ids], "above": [{"id", "why"}]}` where `through` is
+every record reached from `rid` over `confirmed` links to records `confirmed` or better, `level` the highest kind in
+`[rid, *through]`, and `above` every other declared ancestor with why it does not count (`link proposed`, `link
+stale`, `O-04 is proposed`, `inferred, not accepted`); `status.trace_status(...)`: the weakest status in
+`[rid, *through]`. `gaps.build` adds `no-parent` (a record that is not a strategy and has no `confirmed` link to a
+confirmed higher record; `wanted` is the next level's name; one gap per such record, attributed to it, never to its
+descendants) and `skipped-level` (per level stepped over by a declared link). `gaps.rank`: work gaps of traced tasks,
+then work gaps of tasks whose `traced.level != "strategy"`, then chain gaps (`no-parent`, `skipped-level`), then
+measure gaps.
+- [ ] Tests: T-01 confirmed while E-01 is `proposed` is **`confirmed`**, with `traced.level == "task"` and `above`
+  naming E-01 and "E-01 is proposed"; the full example chain gives `level == "strategy"`; making the link E-01 →
+  O-01 stale drops T-01 to `level == "effect"` and changes no status; a bare task gives `no-parent` wanting
+  `effect`; an objective with no strategy gives `no-parent` wanting `strategy` and the tasks beneath it give none of
+  their own; a task creating a strategy gives two `skipped-level` gaps; ranking puts an untraced task's `no-item`
+  after a traced task's and before any `no-parent`; `chain.problems` is empty for all of these.
+- [ ] Rewrites: in `test_status.py`, "T-01 confirmed while E-01 is proposed is `proposed`" and "editing O-01 makes
+  E-01 and T-01 `stale`" (now: E-01 and T-01 stay `confirmed`, their links to what changed are `stale`).
+
+### Task A4: Target states and the suggested file
+**Files:** new `strat2task/targets.py`, `checks.py`, `grounding.py`, `chain.py`, `gaps.py`,
+`tests/test_targets.py`, `tests/test_grounding.py`.
+**Format:** a measure may have `target_by = "model:<name>"` and `target_why`. `chain/suggested.toml`
+(`schema = "s2t-chain/1"`, code-written) may hold `[[target]] record, measure, target, by, why`.
+**Produces:** `targets.state(chain, answers, rid, measure_id) -> {"state", "value", "by", "suggested_by", "why"}`
+(design 11.2: a target in a person's file with a locator or `person:` is `set`; `model:` there, or a `[[target]]`
+for a measure with no target in its own file, is `suggested` until an answer for the question's key makes it `set`
+(accept: the value; edit: the answer's value) or `skipped`; a `[[target]]` for a measure that has a target in its
+file is reported by `targets.unused`); `targets.key(rid, measure_id, value, by) -> str`. `answers` is a plain list of
+`{key, answer, value, by}` dicts here (empty until Task A8 gives it a file); tests pass one in. Gaps: `suggested` →
+`suggested-target`; `skipped`/`none` → `no-target`.
+- [ ] Tests: each state; the same suggestion with another value has another key, so an old `skip` does not hide it;
+  a model-authored record with `target_by = "model:x"` passes and with `person:` is still refused; a `[[target]]`
+  with `by = "person:…"`, for an unknown record or measure, or with a value over the cap, is refused; a locator
+  target still needs its number in the span; setting, suggesting, accepting or skipping a target changes no record
+  hash and no status (assert on every record of the example).
+- [ ] Rewrites: in `test_grounding.py` only the message of the `person:` refusal if it changes.
+
+### Task A5: Inferred parents and `suggest`
+**Files:** new `strat2task/suggest.py`, `checks.py`, `grounding.py`, `chain.py`, `links.py`, `status.py`,
+`cli.py` (`suggest`), `tests/test_suggest.py`, `tests/test_inferred.py`.
+**Produces:** basis `inferred` (strategy, objective, effect): needs `author = "model:<name>"`, no `at`, no `by`, and
+at least one `[[link]]` whose parent it is and whose child exists and is of lower rank; such records and their links
+live in `chain/suggested.toml`. `suggest.problems(data, chain) -> list[str]` and `suggest.add(folder, data) ->
+list[str]`: merges a file of `[[strategy|objective|effect]]` (inferred only), `[[link]]`, `[[target]]`,
+`[[conflict]]` into `chain/suggested.toml`; every entry's author is `model:<name>`; an ID already in the chain is
+refused; the same entry again is not added twice. `links.state` returns `suggested` for an unanswered model-authored
+link. `status.label(chain, records, answers, rid) -> str | None`: `inferred by model:x, not accepted`; after a
+confirmation `inferred by model:x, accepted by NAME`; after an edit (A8) `asserted by NAME (was inferred by
+model:x)`. An unaccepted inferred record never appears in `traced.through`, and the `no-parent` gap beneath it stays.
+- [ ] Tests: the worked example's E-03 (design 11.10) loads, is `proposed` with the label, leaves T-06 at
+  `level == "task"` with its `no-parent` gap; confirming E-03 and the link moves T-06 to `level == "effect"` and
+  moves the gap to E-03; an inferred task, an inferred record with no link from below, with `asserted`, with a
+  `person:` author, or in a file other than `chain/suggested.toml` is refused; `suggest.add` with one bad entry adds
+  nothing; `suggest` leaves every person's file byte-identical; a strategy with `basis = "proposed"` is still
+  refused.
+
+### Task A6: Documents: levels, versions, linked-only
+**Files:** `strat2task/sources.py`, new `strat2task/documents.py`, `chain.py`, `gaps.py`, `checks.py` (`ref`),
+`cli.py` (`intake` flags, `document`, `documents`, `recite`), `tests/test_documents.py`, `tests/test_sources.py`.
+**Produces:** manifest `s2t-sources/2` with `level, title, version, issued, replaces, authority, link, text`
+(design 11.4); a version-1 manifest loads with `level = "unstated"`, `authority = 5`, `text = true` and is rewritten
+as version 2 only by a command that writes the manifest; `documents.set(folder, source_id, **fields)`;
+`documents.add_link(folder, link, level, title) -> source_id`; `documents.state(manifest, source_id) ->
+"current" | "superseded by S4" | "not brought in"`; `documents.listing(chain) -> list[dict]` per level with counts,
+including levels with no document; `documents.recite(chain) -> list[{"id", "from", "to" | None}]` (for each locator
+into a superseded source: the first span of the replacing chain of sources whose folded text holds the record's
+folded statement — non-derived — or equals the old span's folded text — derived) and `recite_write(folder, found)`
+to `records/recite.toml`, which `Chain` applies to `at` on load. Gap `stale-source` for a record still citing a
+superseded source. Warning `level-mismatch` when a record cites a document whose `level` is stated and is not the
+record's `LEVEL_OF`.
+- [ ] Tests: metadata changes change no record hash and no status; `replaces` naming an unknown source, itself, or
+  forming a loop is refused; a record citing a text-less source by line is refused naming the source, and one
+  naming it in `ref` passes and is rendered `referring to S5 (not brought in, not checked)`; `recite` carries a
+  quote that moved to another line of the new version and the record stays `confirmed`; a quote reworded in the new
+  version is not carried, the record stays valid and confirmed, and has `stale-source`; the old source file is
+  byte-identical afterwards; `documents` prints `operational: no document` for a folder without one; 30 sources at
+  one level load.
+
+### Task A7: Conflicts
+**Files:** new `strat2task/conflicts.py`, `checks.py`, `gaps.py`, `tests/test_conflicts.py`.
+**Format:** `[[conflict]] id = "C-01", between = [two or more record IDs], about, author`.
+**Produces:** `conflicts.found(chain, answers) -> list[dict]`: the declared ones, plus one generated per measure ID
+that two records carry with different `set` targets (`id` `C-auto-<measure id>`); each with `between`, `about`,
+`author`, `label` (`suggested by model:x` until answered), `sides[]` (`id`, `statement`, `documents[]`, `authority`
+— the highest among the documents its `at` and `ref` name, `None` for none —, `issued`) and `prevails`:
+`{"id" | "both" | None, "ground": "authority" | "issued" | "person:NAME" | "undecided"}`. Precedence: a strictly
+highest `authority`, else among those a strictly latest `issued`, else `None`; a side with no document never
+prevails by computation; a person's answer overrides; a model-suggested conflict has `prevails.id None` until a
+person answers. `conflicts.touching(chain, found, rid) -> list[dict]` for a record, its ancestors and descendants.
+Gap `conflict` while `prevails.id is None`.
+- [ ] Tests: design 11.10's C-01 prevails for O-01 on `authority`; equal authority and a later `issued` decides;
+  equal both is undecided with a gap; an asserted side with no document never wins by computation; an answer
+  `both` is kept with its person; **both records and all their tasks are still in `chain.ids()`, `gaps`, and every
+  tasking after any outcome** (assert the ID sets before and after are equal); a generated conflict disappears when
+  the targets agree; a conflict naming an unknown ID or one record is refused.
+
+### Task A8: Questions and answers
+**Files:** new `strat2task/questions.py`, new `strat2task/answers.py`, `cli.py` (`questions`),
+`tests/test_questions.py`, `tests/test_answers.py`.
+**Produces:** `questions.open(chain, records, answers) -> list[dict]`, each `{"key", "kind", "subjects": [ids],
+"group": id, "text", "context": [lines], "suggested": value | None, "why", "options": ["accept", "edit", "skip"]}`,
+ordered by `QUESTION_KINDS` then top-down by `RANK` then ID; `key` is the first 16 hex of the SHA-256 of
+`(kind, subjects, the own hashes or values asked about)`; kinds exactly as design 11.3 (`link` and `confirm` have no
+`edit`). `answers.read(folder)`; `answers.record(folder, question, answer, value, by, date) -> None`, the **only**
+writer of `records/answers.toml`, which also performs the answer: `confirm.add` (`confirm`; `parent` accept),
+`links.add` (`link` accept), nothing more for `target` and `conflict` (their state is read from the answers); for
+`parent` edit it rewrites that record in `chain/suggested.toml` with the new statement, `basis = "asserted"`,
+`by = "person:NAME"`, `was`, `was_author`, then confirms it. Refusals: `by` not a person of `roles.toml`, or one who
+may not confirm the subject's level; a key that is not open now; `edit` without a value or with one failing the
+text checks; `answers.undo(folder, by) -> str` removes that person's latest entry and what it wrote.
+`cli questions [--json] [--kind] [--under ID]` prints them and writes nothing.
+- [ ] Tests: the four questions of design 11.10 in order; answering them gives the states the design lists and
+  **no other record's status changes**; an answered question is not open again; changing the suggested value opens
+  a new one; `skip` on a parent leaves it labelled and out of every trace; `edit` on a parent keeps `was`; `undo`
+  restores the files byte for byte; `record` with `by = "model:x"` or an unknown person raises `Refused`;
+  `questions --json` output is the same on two runs and leaves the folder byte-identical; with 30 open questions
+  under one objective the group is reported as 20 shown and 10 more.
+
+### Task A9: `s2t ask`
+**Files:** new `strat2task/ask.py`, `cli.py` (`ask`), `tests/test_ask.py`.
+**Produces:** `ask.run(folder, by, date, read, write, kinds=None, under=None, limit=None) -> dict` where `read()`
+returns one line and `write(text)` prints: the loop of design 11.3 (`a e s n u ? q`, `A` then Enter for a group of
+kinds allowed by design question 11); `ask.sheet(folder, path)` and `ask.apply(folder, path, by, date, read, write)`.
+`cli ask` supplies `input`/`print`, takes `by` from `--by`, `S2T_BY`, or the only person in `roles.toml`, the date
+from `--date` or today, and **refuses with exit 1 unless `sys.stdin.isatty()` and `sys.stdout.isatty()`**, saying
+`answers are a person's: read the questions with "s2t questions --json", propose with "s2t suggest"`.
+- [ ] Tests (scripted `read`): `a`, `a`, `e` + `3`, `a` on the worked example gives design 11.10's result; `q` after
+  two answers keeps both and a second run opens with `2 answered, 2 left`; `n` records nothing; `u` undoes; `A` on a
+  `parent` or `conflict` group is refused with a sentence and on a `link` group lists the links first and needs the
+  Enter; an `e` value that fails a check is asked again, not stored; `cli ask` with standard input not a terminal
+  exits 1 with the sentence above and writes nothing; no command-line flag exists that takes an answer (walk the
+  parser: no option of `ask`, `suggest`, `questions` named or described with accept, answer or yes, other than
+  `--apply`); `--apply` without a terminal exits 1; a sheet with an answer for a key no longer open reports it and
+  applies the rest only after the `y`.
+
+### Task A10: Tasking 2, rendering, the example, the README
+**Files:** `strat2task/tasking.py`, `render.py`, `prompt.py`, `cli.py` (`list`, `trace`, `coverage`, `get`),
+`strat2task/data/example/` (extended as design 11.10: `S2`, O-02, T-06, E-03 and the suggested target and conflict
+in `chain/suggested.toml`; `manifest.json` version 2 with `authority = 7` on `S1`; migrated records), `README.md`,
+`tests/test_tasking.py`, `tests/test_render.py`, `tests/test_prompt.py`, `tests/test_cli_*.py`, fixtures.
+**Produces:** `s2t-tasking/2`: adds `traced_to {level, through}`, `trace_status`, `above_not_accepted[]`,
+`header.task_sha256` (replacing `chain_sha256`), per `trace` entry `link` and `label`, per measure `target_state`,
+`suggested_by`, `why`, `conflicts[]` (from `conflicts.touching`), `documents[]` (id, title, level, version, state for
+every source the trace cites); `status` is the task's own; `gate` is `confirm-chain` exactly when the task is below
+`confirmed`. The linter's rules follow. The status line and the prompt's *Why* part as design 11.5.
+- [ ] Tests: T-06's tasking has `traced_to.level == "task"`, gate `none`, a `no-parent` gap, E-03 under
+  `above_not_accepted` with its label, and a prompt whose Why part begins `Why: none recorded.`; T-01's still reads
+  `traced to: strategy`; every rendering of E-02's measure (list, `get`, JSON, Markdown, prompt) holds
+  `model-suggested, not accepted` before the answer and none of them after; after `skip` each holds `no target set`
+  and the value appears nowhere; every tasking under O-01 or O-02 lists C-01 with both statements and the ground;
+  T-06's work gaps come under `not traced to a strategy` in `gaps` and on their own line in `coverage`; the linter
+  refuses, naming its rule: a `traced_to.level` raised by hand, an entry moved from `above_not_accepted` into
+  `through`, a `target_state` changed to `set`, a dropped conflict, a dropped label; the tasking of T-01 is
+  byte-identical before and after `S2`, O-02, T-06 and E-03 are added, except `header` and `conflicts`.
+- [ ] Rewrites: the fixtures of `get TK-T-01` and of the prompt (new status line), the gate test for T-05 (T-05 is
+  `proposed`, so still `confirm-chain`), the schema string. README: the glossary gains *suggested*, *inferred*,
+  *traced to*, *link*; the "who can answer" paragraph of design 11.3 word for word.
+
+**Slice 1b ends here.** Hand back: the test count, `s2t documents`, `s2t questions` and `s2t gaps` on the example,
+and anything in design 11 that could not be built as written (add it to `docs/notes.md`).
+
+---
+
 # Slice 2 — executors (Stage 4)
 **Owner decides first:** the CASE chain mapping (design question 2); whether CASE gains an import (question 3).
 
 ### Task 12: Export for CASE
+**After Slice 1b:** a level missing from `traced_to.through` is written `not stated` (design question 10); only
+`set` targets are written, `suggested` and `skipped` ones go in the report with their state; the export is refused
+only when the task itself is below `confirmed`. Add tests: T-06 exports with three `not stated` levels; E-02's
+suggested target is absent from the YAML and named in the report; an unaccepted inferred parent's words never
+appear in the file.
 **Files:** `strat2task/export_case.py`, `tests/test_export_case.py`, `tests/fixtures/case-objective.yaml` (the
 invented sample objective of CASE's `sample/context/objective.yaml`, copied).
 **Produces:** `export_case.objective(tasking) -> str` (YAML, written by a 30-line emitter for exactly this shape:
@@ -309,6 +580,9 @@ allow_repo=False) -> list[Path]`.
   the reason when no start or no goal is left.
 
 ### Task 14: Outcomes and `exercised`
+**After Slice 1b:** an outcome names `task_sha256` (the task's own hash) as well as the tasking's, and `exercised`
+counts an outcome whose `task_sha256` is current. Add a test: linking a new strategy above an exercised task leaves
+it `exercised`.
 **Files:** `strat2task/outcome.py`, `status.py`, `tests/test_outcome.py`.
 **Format** `records/outcomes/*.json`, `s2t-outcome/1`: `tasking, tasking_sha256, executor, run, date,
 measures[{id, value}]`.
@@ -326,6 +600,9 @@ hash; supply scope itself; report gaps instead of improvising; write an outcome)
 
 # Slice 3 — serving and adapters (Stage 5)
 ### Task 16: MCP server
+**After Slice 1b:** a fifth read-only tool `s2t_questions` (`kind`, `under`, `limit`) returning what `questions
+--json` does. Add tests: no tool records an answer, a suggestion or a link; `s2t_get` output carries every label of
+Task A10.
 **Files:** `strat2task/mcp.py` (HUNT's, with the four tools of design 9), `tests/test_mcp.py` (HUNT's, adapted).
 - [ ] Tests: HUNT's protocol tests pass unchanged in substance (the three protocol versions, caps, rate limit, bad
   input); each tool's answer starts `status:`; there is no tool whose name or description contains confirm, write,
@@ -351,6 +628,14 @@ then the task is only "copy and check the file".
 **Owner decides first:** remote models (design question 7).
 
 ### Task 22: Drafting a chain with a model
+**After Slice 1b and `decisions.md`:** remote endpoints are allowed as an explicit choice (`--base-url`; the command
+prints the endpoint it sends to before sending; `forbid_remote_models = true` in `roles.toml` refuses any
+non-loopback one), replacing the loopback rule below. Two more modes: `draft above ID` (an inferred parent with its
+link) and `draft targets [ID]` (a target and a `why` per measure that has none). Their output is one file in the
+form `s2t suggest` takes; `draft` never calls `suggest` itself and never writes under the strategy folder. "A
+proposed target is refused" below becomes: a target is accepted only with `by = "model:<name>"` and a `why`. Add
+tests: an inferred record with no link from below, a target with `person:`, an inferred task are each refused and
+named in the retry message.
 **Files:** `strat2task/llm.py` (copied from HUNT), `strat2task/draft.py`, `tests/test_draft.py` (a fake endpoint in
 the test process, as HUNT's tests do).
 `s2t draft strategy|below ID --base-url URL --model NAME --out DIR`. `strategy`: the model is given the sources as
@@ -375,9 +660,10 @@ it passes, every record `basis = "proposed"` and `author = "model:<name>"`.
 | Stage 1 | role list; who may confirm each level | NICE IDs plus `roles.toml`; leaders confirm strategy and objectives |
 | Stage 2 | catalogues: siblings emit them, or adapters | ask HUNT and CLEAR for `catalogue --json`; adapters meanwhile |
 | Stage 4 | CASE chain mapping; a CASE import and outcome writer | strategy/objective/effect/task; export files first |
-| Stage 6 | remote models for drafting | loopback only for a real strategy |
+| Slice 1b | export of untraced tasks; accept-all; precedence; a measure on every task | design questions 10 to 13 |
+| Stage 6 | remote models for drafting | decided: allowed by explicit choice, forbidden by setting |
 | Any time | the word "effect"; CSF tags | `action_effect` for the label; CSF tags later |
 
 ## Task count
-22 tasks: Slice 1 is Tasks 1 to 11 (the first shippable thing), Slice 2 Tasks 12 to 15, Slice 3 Tasks 16 to 21,
+32 tasks: Slice 1 is Tasks 1 to 11 (built), **Slice 1b Tasks A1 to A10 (next; A1 is the migration)**, Slice 2 Tasks 12 to 15, Slice 3 Tasks 16 to 21,
 Slice 4 Task 22. Tasks 17 to 20 are independent of each other; everything else is in order.

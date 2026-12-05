@@ -1,6 +1,9 @@
 # Strat2Task: from a strategy to taskings — design
 
-Date: 2026-12-05. Status: design only. Nothing is built, there is no repository. Every example is invented.
+Date: 2026-12-05. Status: slice 1 (plan Tasks 1 to 11) is built. Amended the same day for the owner's later decisions
+(`decisions.md`, which overrides this file): **section 11** (suggested targets and the prompt, many documents per
+level, a chain that starts at any level). Section 11 is not built, and where it differs from sections 2 to 7 it wins;
+the lines it replaces are marked *(amended: 11.x)*. Every example is invented.
 Suggested names: package `strat2task`, command `s2t`, MCP program `s2t-mcp`. The output is called a **tasking**, never
 a "plan" (HUNT, CLEAR, CASE and PATH each already have a plan).
 
@@ -32,9 +35,9 @@ no network contact and starts nothing. CASE, another agent framework or a person
 - Replacing the siblings' own planners: HUNT decides how to hunt, CLEAR the order of a response, PATH the route.
 
 ## Anti-goals: these would make it a failure
-- A strategy or objective statement no source or named person stands behind.
+- A strategy or objective statement no source or named person stands behind, **unless it is labelled inferred** *(amended: 11.5)*.
 - A task that points at a library item that does not exist, or a gap silently dropped.
-- A target number a model made up.
+- A target number a model made up **shown as if a person had set it** *(amended: 11.2)*.
 - A tasking that reads as approved when nobody confirmed the chain.
 - A real organisation's strategy, system names or people in the public folder.
 
@@ -68,7 +71,7 @@ source ──cited by──▶ strategy ◀─supports─ objective ◀─suppor
 ```
 
 Four record kinds, fixed. An objective may support another objective (at most three deep), which is RAND's cascade;
-there are no other levels. Every arrow points **up**: a record names what it serves, never what serves it, so adding a
+there are no other levels. *(Amended: 11.5 — every link is optional and may skip a level.)* Every arrow points **up**: a record names what it serves, never what serves it, so adding a
 task never edits an objective.
 
 | Kind | ID | Says | Must | Must not |
@@ -98,7 +101,7 @@ target_by = "person:a.rivera"     # required when target is set: a source locato
 ```
 
 - `mop` only on tasks, `moe` only on effects and objectives. Checked.
-- A **target is never a model's**. `target` needs `target_by`, which is a source locator whose span contains the
+- *(Amended: 11.2 — a model may suggest a target; it stays labelled until a person answers.)* A **target is never a model's**. `target` needs `target_by`, which is a source locator whose span contains the
   number literally, or `person:<name>`. A model-authored file with `person:` in `target_by` is refused. A measure
   without a target is allowed and is listed as the gap `no-target`.
 - `recorded_by` ties a measure to something an executor really records (CASE's measure IDs come from its snapshot,
@@ -225,6 +228,8 @@ added to the data folder (not in the first slice). `attack = ["T1053.005"]` on a
 ATT&CK ID list. Tags help `find` and matching proposals. They are never the trace.
 
 ### 3.7 Confirmation
+*(Amended: 11.1 — a record's hash no longer includes what it supports; links are confirmed separately; 11.3 — the usual way to confirm is `s2t ask`.)*
+
 `s2t confirm O-01 --by a.rivera` writes `records/confirm.toml`: record ID, the record's hash, name, date. A record's
 hash is the SHA-256 of its canonical JSON, **including the hashes of what it supports**, so changing an objective drops
 the confirmation of every effect and task beneath it (they are shown as `stale`, with the reason). Only a person
@@ -378,16 +383,17 @@ pointer and the hash, never a copy of the text, so a changed plan is noticed (th
 
 A model is reached only through one module (`llm.py`, an OpenAI-compatible endpoint, as in HUNT), only by
 `s2t draft`, and its answer goes through the same check-and-retry loop HUNT uses (checked, asked again with the errors,
-twice at most). **Candidates:** for a task draft, code gives the model, per library, the snapshot items whose title or
+twice at most). *(Amended: 11.2, 11.5, 11.6 — a draft may also suggest targets, parents and links, all labelled.)* **Candidates:** for a task draft, code gives the model, per library, the snapshot items whose title or
 tags score highest by keyword against the effect and objective (no model in the ranking); a match key not in that list
-is refused. The owner's rule from CLEAR applies unchanged: a real strategy document is never sent to a remote model;
-`draft` refuses an endpoint that is not loopback unless the strategy folder is marked `synthetic = true`.
+is refused. Remote models are allowed for strategy documents (`decisions.md`): the default endpoint is local, a remote one is an
+explicit choice, `draft` says which endpoint it sends to, and `forbid_remote_models = true` in `roles.toml` refuses it.
 
 With no model: `s2t new` writes commented templates; the person fills them; the same checks run.
 
 ---
 
 ## 7. Trust status
+*(Amended: 11.1, 11.5, 11.7 — status is per record; a tasking also says how far up it is traced.)*
 
 Computed from the files and records, never typed, shown first on every answer. Two things are reported and never
 merged into one word.
@@ -474,6 +480,291 @@ and the rests-on line. HUNT's caps and rate limit are kept.
 
 ---
 
+## 11. Amendment: busy people, many documents, a chain that starts anywhere
+
+Added 2026-12-05 for the owner's later decisions (`decisions.md`, "Added 2026-12-05, later"). **Where this section and
+sections 2 to 7 differ, this section wins.** Slice 1 was built to the earlier text; 11.9 says what in it changes.
+
+The three decisions share one cause: the first design assumed a person writes the top of the chain and works down,
+confirming as they go. In reality a person answers a prompt at best, the documents are many and uneven, and whole
+levels may be missing. So the design now holds three rules throughout:
+
+1. **Nothing blocks.** A missing parent, an unanswered suggestion or a conflict never stops checking, matching or a
+   tasking. It is recorded and shown.
+2. **Everything a model wrote is labelled until a person answers**, in every output, and the label is computed.
+3. **A person's answer covers only what they looked at.** Work that did not change is never sent back to them.
+
+### 11.1 What a confirmation covers (the change that makes the rest possible)
+
+Before: a record's hash covered the record, its parents' hashes and the bytes of every source it cited, so any change
+above made everything below `stale`. That would make "add a strategy document later" invalidate all existing work.
+
+Now there are two things a person confirms, each by hash:
+
+- **A record**, by its **own hash**: its identity, statement, basis, author, role, kinds, conditions, tags, match keys,
+  and its measures' `id`, `kind`, `question`, `indicator`, `recorded_by`. For a `derived` record also the folded text
+  of the cited spans. Not covered: its links upward, its locators, the source files' bytes, and measure targets.
+- **A link** (child → parent), by the pair of own hashes at the time: "this wording serves that wording".
+
+| A person changes | Needs confirming again | Keeps its confirmation |
+|---|---|---|
+| a record's statement | that record; its links up and down | every other record |
+| a target | nothing (targets have their own state, 11.2) | everything |
+| adds a parent above existing work | the new record and the new link | the child and all beneath it |
+| a document is replaced by a new version in which the quoted words still stand | nothing (11.4) | everything |
+
+A non-derived cited record does not need the span in its hash: the quote check proves, on every load, that its words
+stand in the cited lines.
+
+**Status of a record** is now its own: `invalid`, `proposed`, `stale` (it changed since it was confirmed), `confirmed`,
+`reviewed`, `exercised`. A record no longer becomes `proposed` because something above it is.
+**State of a link:** `confirmed`, `proposed` (declared by a person, not confirmed), `suggested` (declared by a model,
+not answered), `stale` (either end changed since), `declined`.
+
+### 11.2 Targets a model suggests
+
+A measure's target has a **state**, computed:
+
+| State | How it arises | Shown as |
+|---|---|---|
+| `set` | `target_by` is a source line holding the number, or `person:<name>`; or a person accepted or edited a suggestion | `target 0 (a.rivera)`; an accepted suggestion: `target 0 (a.rivera, suggested by model:local-example)` |
+| `suggested` | `target_by = "model:<name>"` in a chain file, or a `[[target]]` in `chain/suggested.toml`; no answer yet | `target 0 [model-suggested, not accepted]` |
+| `skipped` | a person answered skip | `no target set` |
+| `none` | no target anywhere | `no target set` |
+
+- The label is in the record listing, `get`, the tasking JSON (`target_state`, `suggested_by`), its Markdown and the
+  prompt block. It goes only when a person answers. A different suggestion later is a new question.
+- A suggestion carries `why` (one line). A model-authored record still cannot write `person:`; code checks a
+  locator target as before.
+- Gaps: `suggested` → gap `suggested-target`; `skipped` and `none` → `no-target`. Neither blocks anything.
+- The CASE export (5.1) writes only `set` targets, because CASE compares values with targets and has no field for a
+  label; the others are named in the export's report. Everything else shows the suggestion, labelled.
+- A person can also just edit the chain file: `target = "2"`, `target_by = "person:a.rivera"`. It does not disturb any
+  confirmation.
+
+### 11.3 The prompt: `s2t ask`
+
+One queue of **questions**, generated by code from the folder. A question has a stable key (a hash of its kind, its
+subjects and the content asked about), so an answer holds until that content changes and is never asked twice.
+
+| Kind | Asked when | accept | edit | skip |
+|---|---|---|---|---|
+| `target` | a target is `suggested` | the value becomes `set` | type another value; it becomes `set` | `no target set` |
+| `parent` | a record has basis `inferred` (11.5) | the person owns it as worded | retype the statement; it becomes the person's assertion, the model's wording kept in `was` | declined: stays labelled, never counts as a parent |
+| `link` | a link is `proposed`, `suggested` or `stale` | link confirmed | not offered | declined |
+| `confirm` | a record is `proposed` or `stale` | record confirmed | prints the file and line to edit | left as it is |
+| `conflict` | a conflict is undecided (11.4) | the computed precedence stands | name the record that prevails, or `both` | left undecided |
+
+Made cheap:
+- **One key each:** `a` accept, `e` edit (one line, typed in place), `s` skip, `n` not now (no record; asked again
+  next time), `u` undo the last answer, `?` show the trace and source lines, `q` quit.
+- **Batched:** questions are ordered top-down and grouped by the record they hang under. `A` accepts every question
+  of the shown group after listing them (at most 20 lines) and one Enter. `--kind`, `--under ID`, `--limit N` narrow
+  the queue.
+- **Resumable:** each answer is written to `records/answers.toml` at once. Quitting loses nothing; the next run
+  opens with `12 answered, 7 left`.
+- **No arguments at home:** the person is `--by`, else `S2T_BY`, else the only person in `roles.toml`. The date is
+  today (the one place the command line reads the clock; `--date` overrides; library code still takes it as an
+  argument).
+- **In an editor instead:** `s2t ask --sheet FILE` writes the open questions as a TOML sheet with an empty `answer`
+  on each; the person fills in `a`, `s` or a value; `s2t ask --apply FILE` shows the counts ("14 accept, 3 edit,
+  2 skip, as a.rivera") and takes one `y`.
+
+**For agents: read and suggest, never accept.**
+- `s2t questions --json` lists the open questions (key, kind, subjects, context, options). Read-only.
+- `s2t suggest FILE` adds suggestions to `chain/suggested.toml`: targets, inferred parents, links, conflicts. It
+  refuses any entry whose author is not `model:<name>`, any `asserted` basis, any `person:` value. Everything it adds
+  arrives labelled and becomes a question.
+- No flag, environment variable, file or MCP tool records an answer. `ask` (and `--apply`) refuse unless standard
+  input and output are a terminal, `--by` is a person in `roles.toml`, and never `model:`. `confirm` and `review`
+  keep their existing rules. This is a guard against accident and against an agent following its instructions, not
+  against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
+
+The MCP server (section 9) gains one read-only tool, `s2t_questions`; it has no tool that suggests or answers.
+
+`chain/suggested.toml` and `chain/links.toml` are the only chain files code writes. People's files are never rewritten, so comments survive.
+`s2t confirm` remains for scripts a person runs; `ask` is the normal way.
+
+### 11.4 Many documents per level
+
+**The manifest** (`s2t-sources/2`) describes each document; the description is not part of any record's hash.
+
+| Key | Meaning |
+|---|---|
+| `id`, `name`, `sha256`, `bytes`, `lines` | as before; code |
+| `level` | `strategic`, `operational`, `tactical`, `task` or `unstated`: the tier the document speaks at (CASE's words; they map to strategy, objective, effect, task) |
+| `title`, `version`, `issued` | free label, free label, a date; optional |
+| `replaces` | the source this is a newer version of; that one becomes `superseded` and stays in the folder unchanged |
+| `authority` | 1 to 9, default 5; which document's word carries when two disagree |
+| `link` | where the real document lives (a path or address). Never opened by Strat2Task |
+| `text` | `false` for a document that is only linked, not brought in |
+
+`s2t intake FILE --level operational --title … [--replaces S1]` and `s2t document S2 --authority 7` set them.
+`s2t documents` lists, per level, each document with its state and how many records cite it, and says plainly which
+levels have none: `operational: no document`.
+
+- **Linked only.** `s2t document add --link … --level tactical --title …` records a document with no text. Nothing
+  can cite a line of it. An asserted record may name it (`ref = ["S5"]`) and is shown as
+  `asserted by a.rivera, referring to S5 (not brought in, not checked)`. This is the honest form of "I'll link the
+  documents": the pointer is kept, and nobody is told it was checked.
+- **Level and record.** A strategy cited from a `tactical` document is a warning (`level-mismatch`), not an error:
+  real documents mix levels.
+- **Versions.** A new version is a new source with `replaces`. For every record citing the old one, `s2t recite`
+  looks for the same words in the new one. Found: the new locator is recorded in `records/recite.toml`, the record
+  is shown citing the current version, and its confirmation stands (its own hash did not change). Not found: the
+  record keeps citing the old version, is labelled `cites a superseded version`, and gets the gap `stale-source` —
+  the new version dropped or reworded it, which a person must look at. Nothing is invalidated.
+- **Conflicts are carried, not merged.** A conflict is a record of its own:
+  `[[conflict]] id = "C-01", between = ["O-01", "O-07"], about = "24 hours against one working day"`, written by a
+  person, or suggested by a model (labelled), or found by code in one case only: the same measure ID under two
+  records with different `set` targets. Code computes which side **prevails**: higher `authority` of the documents
+  cited, then later `issued`; otherwise `undecided`. A person's answer overrides (`prevails = "O-07"` or `"both"`,
+  with a reason). Both records stay, both keep their tasks, and every tasking beneath either one carries the conflict:
+  both statements, both documents, which prevails and on what ground. A task under the side that does not prevail is
+  labelled so. An undecided conflict is the gap `conflict`.
+
+### 11.5 Starting at any level
+
+Every link upward is now optional, and a link may reach any higher level.
+
+| Record | May stand with no parent? | Basis it may have | What is recorded |
+|---|---|---|---|
+| strategy | always the top | `cited`, `asserted`, `inferred` | |
+| objective | yes | `cited`, `asserted`, `proposed`, `inferred` | gap `no-parent` (wanted: a strategy) |
+| effect | yes | the same | gap `no-parent` (wanted: an objective) |
+| task | yes | `cited`, `asserted`, `proposed` | gap `no-parent` (wanted: an effect) |
+
+- **A skipped level.** A task's `creates` may name an objective or a strategy directly, and an effect's `supports`
+  a strategy. Each level stepped over is the gap `skipped-level`. This is the owner's case of having, say,
+  strategic and tactical documents and nothing operational.
+- **Links without editing the child.** A link is declared either in the child (`supports`, `creates`) or as a
+  `[[link]] child = "O-04", parent = "S-02"` table in any chain file. `s2t link O-04 S-02` appends one to
+  `chain/links.toml`. So a parent can be added above work without touching the work's files.
+- **Inferred parents.** A model may write the missing parent: `basis = "inferred"`, `author = "model:<name>"`, with a
+  `[[link]]` from at least one existing record beneath it (an inferred record nothing hangs from is refused). It
+  lives in `chain/suggested.toml`. Until a person answers it is shown as
+  `O-09 [inferred by model:local-example, not accepted]` everywhere, **the gap `no-parent` beneath it stays open**,
+  and it does not count as tracing. Accepted, it is the person's (`inferred by model:…, accepted by a.rivera`: the
+  origin is never erased). Rewritten, it is the person's assertion. A model may not infer a task; inference only goes
+  up. "A strategy is never written by a model" becomes: a strategy a model wrote is `inferred`, labelled, and roots
+  nothing until a person takes it.
+
+**How a partial chain reads.** A tasking reports three separate things, never one word:
+
+```
+status: confirmed (a.rivera) | traced to: objective O-04, NOT TO A STRATEGY | above, not accepted: S-03 [inferred]
+        | rests on: hunt T1053.005 windows drafted (snapshot 2026-12-05) | gaps: 2
+```
+- **`status`** is the task's own.
+- **`traced_to`** is the highest level reached from the task through `confirmed` links to `confirmed` (or better)
+  records: `strategy`, `objective`, `effect` or `task`. Anything below `strategy` is printed in capitals as above.
+- **`trace[]`** lists every declared record above, each with its own status and the state of the link that reaches
+  it; records beyond the last confirmed link are listed apart as "above, not accepted" and lend nothing.
+
+An unconfirmed or suggested parent never weakens a task that stood by itself; it simply does not count.
+`gate` is `confirm-chain` only when the task itself is not `confirmed`; an untraced task is not gated, it is labelled.
+`reviewed` and `exercised` are still the task's own; the weakest status along the confirmed trace is given beside
+them as `trace_status`.
+
+**Matching and taskings for an untraced task.** Matching does not depend on the trace: match keys resolve, gaps are
+written. Its gaps have an empty `serves` and are ranked after traced work within their kind, under the heading
+`not traced to a strategy`; `coverage` counts such tasks on a line of their own. The tasking is built as usual. Its
+prompt block's *Why* part says what is true: `Why: not traced to a strategy. Highest stated reason: O-04 …`, or for a
+bare task `Why: none recorded. This task stands alone, confirmed by a.rivera.` The CASE export writes `not stated` for
+a level that is absent, so CASE's four-part chain stays whole and honest.
+
+**Adding a higher document later.** Bring it in (`intake --level strategic`); write or draft the strategy records it
+states; link existing objectives to them (`s2t link`, or a model's suggestion); answer the `link` questions. Then:
+the new records and links are confirmed; no existing record changes hash; the `no-parent` gaps close; taskings are
+generated again and now read `traced to: strategy`. A tasking's hash changes because its content did, so an outcome
+(5.1) names the **task's own hash**, not the tasking's, and `exercised` survives the new parent.
+
+### 11.6 Grounding, restated
+
+| Thing | A model may | Until a person answers |
+|---|---|---|
+| strategy, objective, effect wording | point at lines (`cited`), or infer it from below (`inferred`) | labelled inferred; roots nothing |
+| objective, effect, task beneath something | propose | `proposed` |
+| target | suggest, with a reason | labelled model-suggested |
+| link | suggest | labelled; does not trace |
+| conflict | suggest | labelled; no precedence taken from it |
+| match key | pick from code's candidates | resolved by code either way |
+| `asserted`, `person:`, a confirmation, an answer | never | |
+
+### 11.7 Trust status, restated
+Per record: section 7's words, on the record's own hash. Per link: 11.1. Per target: 11.2. Per tasking: `status`,
+`traced_to`, `trace_status`, rests-on, gap count. `coverage` adds, per level, how many records are rooted in a
+confirmed strategy, how many are not, and how many levels have no document.
+
+### 11.8 Risks added by this amendment
+
+| What goes wrong | Guards |
+|---|---|
+| **A suggested number is read as agreed** | the label in every output until answered; never exported to CASE as a target; gap `suggested-target` |
+| **Accept-all becomes a reflex** | `A` lists what it accepts and needs a second key; each answer names the person; `u` undoes; `reviewed` still needs someone else |
+| **An agent answers for the person** | no non-interactive accept; terminal required; `model:` refused; stated plainly that a faked terminal is not defended against |
+| **An inferred strategy launders a task** ("it serves the strategy" because a model said so) | an unaccepted inferred record traces nothing and closes no gap; accepted, its origin stays printed |
+| **Untraced work looks sanctioned** | `NOT TO A STRATEGY` in the status line and the prompt; counted apart in `coverage` |
+| **Loosened hashing hides a change above** | a parent's change makes the link `stale`, which is asked and shown; only the child's own confirmation is kept |
+| **Two documents disagree and one is quietly used** | conflicts are records; precedence is computed and printed with its ground; both sides kept |
+| **A reworded new version passes unnoticed** | `recite` carries only identical words; anything else is `stale-source` |
+| **A linked document is taken as checked** | `not brought in, not checked` on every record that names it |
+
+### 11.9 What changes in the built code (slice 1, Tasks 1 to 11)
+
+| File | Change |
+|---|---|
+| `model.py` | `BASIS` gains `inferred` (not for tasks); new `LEVELS`, `TARGET_STATES`, `LINK_STATES`, `QUESTION_KINDS`; new gap types `no-parent`, `skipped-level`, `suggested-target`, `stale-source`, `conflict`; schemas `s2t-tasking/2`, `s2t-sources/2` |
+| `checks.py` | `supports` and `creates` optional; links to any higher kind; `[[link]]`, `[[conflict]]`, `[[target]]` tables; measure key `target_why`; `ref`; `target_by = "model:…"` allowed; `inferred` needs a model author and a link from below; "an effect supports only objectives" and "missing `supports`" tests are replaced |
+| `grounding.py` | a strategy may be `inferred` (never `proposed`); the target rule of 11.2; `ref` must name a source; nothing else |
+| `sources.py` | manifest 2 with the keys of 11.4; reads a version 1 manifest as `level = "unstated"`; text-less sources; `replaces` |
+| `chain.py` | `sha256` becomes the own hash of 11.1; the old one is kept as `sha256_v1` for migration only; links from three places; the suggested-file overlay; `top`, `traced` |
+| `confirm.py` | entries carry `scheme = 2`; link records; `review` unchanged |
+| `status.py` | per-record status without the walk upward; `link_state`; `traced_to`; `trace_status` |
+| `gaps.py` | the new gap types; target states; ranking of untraced work |
+| `tasking.py`, `render.py`, `prompt.py` | `s2t-tasking/2`: `traced_to`, `trace_status`, per-entry link state, records above not accepted, `target_state`, `conflicts`, `documents`; the gate rule; the status line; the labels; the linter's rules to match |
+| `cli.py` | `intake` flags, `document`, `documents`, `link`, `suggest`, `questions`, `ask`, `recite`, `migrate`; `confirm` writes scheme 2 and the links inside a subtree |
+| new | `links.py`, `targets.py`, `suggest.py`, `documents.py`, `conflicts.py`, `questions.py`, `ask.py`, `migrate.py` |
+| example | a second, operational document; a task that starts with no parent; a suggested target; an inferred strategy; one conflict |
+| untouched | `catalogue.py`, `match.py`, `tomlout.py` |
+
+**Migration.** `s2t migrate` reads `records/confirm.toml`. For each entry whose hash equals the record's current
+`sha256_v1`, it writes a scheme-2 confirmation of the record's own hash and a link confirmation for each of its
+parents, by the same person and date, marked `migrated`. That is exact: under scheme 1 the person confirmed the record
+together with everything above it. Entries naming any other hash were already stale and are left as they are. Running
+it twice changes nothing. A folder with no scheme-2 entry is read through the same conversion in memory, so an
+unmigrated folder shows the same statuses as before.
+
+### 11.10 Worked example, extended (invented)
+
+Added to the example folder: `S2` *operations plan 2027* (`operational`, authority 5), holding "Persistence on a
+workstation is found within one working day."; and a task written from a prompt with nothing above it.
+
+| ID | Statement | Basis | Link | Reads as |
+|---|---|---|---|---|
+| O-02 | Persistence on a workstation is found within one working day. | cited S2:L4 | none | `no-parent`; conflict C-01 with O-01 ("24 hours" against "one working day"); S1 has authority 7, so O-01 prevails by authority |
+| T-06 | Hunt for new services installed on servers. | proposed, person | none | confirmed by a.rivera; `traced to: task, NOT TO A STRATEGY`; gap `no-parent`; hunt `T1543.003` resolved |
+| E-03 | Every new service on a server is known and explained. | inferred, model | T-06 → E-03 suggested | `[inferred by model:local-example, not accepted]`; T-06's gap stays |
+| E-02's measure | `benign-explained-per-week` | | | `target 5 [model-suggested, not accepted]`, why: "one a working day" |
+
+`s2t ask` then shows four questions (`parent` E-03, `link` T-06 → E-03, `target`, `conflict` C-01). Answering `a`,
+`a`, `e 3`, `a` gives: E-03 `inferred by model:local-example, accepted by a.rivera`; T-06 `traced to: effect E-03,
+NOT TO A STRATEGY` with the gap now on E-03; the target `3 (a.rivera)`; C-01 decided for O-01. No other record's
+confirmation moved.
+
+### 11.11 Further questions for the owner (the default is used unless told otherwise)
+
+10. **Does an untraced or unaccepted-parent task still export to CASE?** Default: yes when the task itself is
+    confirmed, with `not stated` for missing levels.
+11. **Accept-all.** Default: allowed for `link` and `confirm` groups and for `target`; never for `parent` or
+    `conflict`, which are asked one at a time.
+12. **Precedence between documents.** Default: `authority` (1 to 9, set by a person), then the later `issued` date;
+    a person's assertion with no document has no authority of its own and never wins by default.
+13. **Must every task still have a measure of performance?** Default: yes (a measure with no target is enough, and a
+    model may propose it).
+
+---
+
 ## Worked example (invented)
 
 `sources/security-strategy-2027.txt`, source `S1`:
@@ -524,7 +815,8 @@ proposed`.
 5. **Who may confirm what.** Default: a strategy and objective by a `leader` or `policy-owner` role, effects and tasks
    by any role named in `roles.toml`; one person may hold every role at home.
 6. **CSF 2.0 outcome IDs as tags.** Default: later slice, optional.
-7. **Remote models.** Default: the same rule as CLEAR; a real strategy goes only to a loopback endpoint.
+7. **Remote models.** Decided (`decisions.md`): allowed as an explicit choice; the default endpoint is local; a
+   deployment may forbid remote endpoints by setting.
 8. **The word "effect".** Default: Strat2Task keeps it for the chain level and uses `action_effect` for CLEAR's
    label; the siblings are not renamed.
 9. **Licence and visibility.** Default: Apache-2.0, private repository to start, as CLEAR.
