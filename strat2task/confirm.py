@@ -16,6 +16,9 @@ from .model import Refused, sort_key
 
 MAX_RECORDS = 2_000_000                     # bytes of one records file
 CONFIRM_KEYS = ("id", "sha256", "by", "date")
+REVIEW_KEYS = ("id", "sha256", "by", "date", "verdict", "notes")
+VERDICTS = ("pass", "fail")
+_MODEL = re.compile(r"model:[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 
 def check_date(value):
@@ -98,3 +101,25 @@ def add(folder, ids, by, date):
 
 def read(folder):
     return read_records(folder, "confirm", CONFIRM_KEYS)
+
+
+def check_line(key, value, cap=500):
+    if not isinstance(value, str) or not value.strip() or len(value) > cap or not value.isprintable():
+        raise Refused(f"{key}: one line of 1 to {cap} characters")
+    return value
+
+
+def review(folder, rid, by, date, verdict, notes):
+    """Record a reviewer's verdict on the current version. Whether it counts is status's to decide."""
+    check_date(date)
+    check_line("notes", notes)
+    if verdict not in VERDICTS:
+        raise Refused(f"verdict: {show(verdict)} is not {' or '.join(VERDICTS)}")
+    chain, _ = loaded(folder, rid)
+    if not _MODEL.fullmatch(str(by)) and by not in chain.roles["people"]:
+        raise Refused(f"by: {show(by)} is neither a person of roles.toml nor model:<name>")
+    entries = read_records(folder, "review", REVIEW_KEYS)
+    entry = {"id": rid, "sha256": chain.sha256(rid), "by": by, "date": date, "verdict": verdict, "notes": notes}
+    mine = [e for e in entries if (e["id"], e["by"]) == (rid, by)]
+    if not mine or mine[-1] != entry:
+        write_records(folder, "review", entries + [entry])
