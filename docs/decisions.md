@@ -13,3 +13,8 @@ Dated 2026-12-05.
 - No renaming of CLEAR's or CASE's "effect"; Strat2Task calls CLEAR's label `action_effect`.
 - CSF outcome IDs as tags later.
 - Strat2Task takes no actions.
+
+## Added 2026-12-05, later
+- **People are busy.** Ideally a person writes targets and links; realistically they edit or answer a prompt. A model may *suggest* a target (this replaces "a model never sets a target number"). Confirming prompts for each one: accept, edit or skip. An unanswered suggestion stays labelled model-suggested everywhere, including in taskings; a skipped one shows "no target set". Nothing blocks.
+- **Many documents per level** (strategic, operational, tactical).
+- **A chain may start at any level.** Levels may be missing in reality. A missing parent is a recorded gap and the tasking says it is not traced to a strategy; a model may suggest a parent, labelled inferred until a person accepts or rewrites it. Adding a higher-level document later links existing work to it, and only what changed needs confirming again.
