@@ -2,8 +2,8 @@
 
 A conflict is declared ([[conflict]], by a person or, labelled, by a model) or found by code in one case: the same
 measure ID under two records with different set targets. Which side prevails is computed from the documents the sides
-cite: a strictly higher authority, else a strictly later issue date, else nobody. A side with no document never
-prevails by computation. A person's answer overrides, and a model's conflict takes no precedence until one answers.
+cite: a strictly higher authority, else a strictly later issue date, else nobody. A side with no document, or whose
+documents nobody has given an authority, never prevails by computation. A person's answer overrides, and a model's conflict takes no precedence until one answers.
 """
 
 from . import documents, links, sources, targets
@@ -26,8 +26,8 @@ def _side(chain, rid):
     # what the statement rests on: its lines and ref, not a target's line
     own = {documents._source_of(l) for l in strings(record.get("at"))} | set(strings(record.get("ref")))
     cited = [entry for entry in cited if entry["id"] in own]
-    authority = max((entry.get("authority", 5) for entry in cited), default=None)
-    dates = [e["issued"] for e in cited if e.get("authority", 5) == authority and "issued" in e]
+    authority = max((entry["authority"] for entry in cited if "authority" in entry), default=None)
+    dates = [e["issued"] for e in cited if authority is not None and e.get("authority") == authority and "issued" in e]
     return {"id": rid, "statement": record["statement"], "documents": [e["id"] for e in cited],
             "authority": authority, "issued": max(dates, default=None)}
 

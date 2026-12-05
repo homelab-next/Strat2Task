@@ -112,7 +112,15 @@ def _loaded(folder, rid=None):
     return chain
 
 
+def _ranks(args):
+    """--authority decides which side of a conflict prevails, so only a listed person at a terminal gives it."""
+    if args.authority is not None:
+        _persons("--authority")
+        confirm.person(Chain(args.data).roles, _who(args))
+
+
 def _intake(args):
+    _ranks(args)
     manifest = sources.intake(_writable(args.data), args.files, **_said(args))
     for entry in manifest["sources"]:
         print(f"{entry['id']}  {entry.get('sha256', 'not brought in')[:14]}  {entry['name']}")
@@ -125,6 +133,7 @@ def _said(args):
 
 
 def _document(args):
+    _ranks(args)
     folder = _writable(args.data)
     if args.id == "add":
         source_id = documents.add_link(folder, args.link, args.level, args.title)
@@ -144,7 +153,8 @@ def _documents(args):
         for one in row["documents"]:
             words = one["title"] or one["name"]
             version = f" version {one['version']}" if one["version"] else ""
-            print(f"  {one['id']}  {words}{version}  [{one['state']}; authority {one['authority']}; "
+            rank = "not set" if one["authority"] is None else one["authority"]
+            print(f"  {one['id']}  {words}{version}  [{one['state']}; authority {rank}; "
                   f"cited by {one['cited']}]")
     return 0
 
@@ -567,7 +577,8 @@ def _parser():
         one.add_argument("--version")
         one.add_argument("--issued", help="YYYY-MM-DD")
         one.add_argument("--replaces", help="the source this is a newer version of")
-        one.add_argument("--authority", type=int, help="1 to 9: whose word carries when two disagree")
+        one.add_argument("--authority", type=int, help="1 to 9: whose word carries when two disagree; a person's")
+        one.add_argument("--by", help="who you are, with --authority (also S2T_BY, or the only person of roles.toml)")
     command("documents", _documents, "the documents of each level, and the levels that have none")
     command("recite", _recite, "carry citations to a newer version where the same words stand")
     command("new", _new, "commented templates to fill in by hand")

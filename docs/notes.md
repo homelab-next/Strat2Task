@@ -84,8 +84,11 @@ decides who may call it.
   A `model:` review stays free of it. `migrate` stays free of it: it converts exactly, writing only what every read
   already computes. One difference once written: a later change above no longer lapses the record's own confirmation,
   only its link (the rule of 11.1), where an unmigrated folder would show the record stale.
-- Not gated, because they record no person's name: `intake` and `document`, although `--authority` sets which side of
-  an undecided conflict prevails. Editing a file of the folder by hand is likewise outside the check.
+- `--authority` on `intake` and `document` is gated too (and takes `--by` as `link` does), since it decides which side
+  of a conflict prevails; without it both commands stay free. There is no default authority any more: an unset one
+  out-ranks nothing. A manifest written before this carries a stamped `"authority": 5` that cannot be told from a
+  person's. `--issued` and `--replaces` stay free; a date only orders sides of equal, person-set authority. Editing a
+  file of the folder by hand is outside the check.
 - Tests reach the gated commands through the library, or through the command line with a stand-in terminal object put
   in place of standard input and output (`test_cli_chain.at_terminal`).
 - `no-parent`: a record not yet confirmed whose parent a person declared is a question, not yet a gap. The gap is

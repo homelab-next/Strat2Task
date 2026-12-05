@@ -582,7 +582,8 @@ Made cheap:
   refuses any entry whose author is not `model:<name>`, any `asserted` basis, any `person:` value. Everything it adds
   arrives labelled and becomes a question.
 - **Only a person passes gates.** No flag, environment variable, file or MCP tool records a person's decision.
-  `ask` (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept` and `gap note` refuse unless
+  `ask` (and `--sheet`, `--apply`), `confirm`, `review` by a person, `link`, `gap accept`, `gap note` and
+  `--authority` (on `intake` and `document`) refuse unless
   standard input and output are both a terminal and the person (`--by`) is in `roles.toml`, never `model:`. `link`
   takes `--by` as `ask` does (else `S2T_BY`, else the only person); its file still names nobody. A model's own review
   (`review --by model:<name>`) needs no terminal: it is nobody's decision, is shown as `reviewed (model)` and opens
@@ -607,11 +608,12 @@ the normal way.
 | `level` | `strategic`, `operational`, `tactical`, `task` or `unstated`: the tier the document speaks at (CASE's words; they map to strategy, objective, effect, task) |
 | `title`, `version`, `issued` | free label, free label, a date; optional |
 | `replaces` | the source this is a newer version of; that one becomes `superseded` and stays in the folder unchanged |
-| `authority` | 1 to 9, default 5; which document's word carries when two disagree |
+| `authority` | 1 to 9, no default, set by a person; which document's word carries when two disagree. A document without one out-ranks nothing: its side never prevails by computation, not even by a later date |
 | `link` | where the real document lives (a path or address). Never opened by Strat2Task |
 | `text` | `false` for a document that is only linked, not brought in |
 
-`s2t intake FILE --level operational --title … [--replaces S1]` and `s2t document S2 --authority 7` set them.
+`s2t intake FILE --level operational --title … [--replaces S1]` and `s2t document S2 --authority 7` set them. `--authority` is
+a person's: it needs the terminal and listed person of 11.3.
 `s2t documents` lists, per level, each document with its state and how many records cite it, and says plainly which
 levels have none: `operational: no document`.
 
@@ -771,7 +773,7 @@ confirmation moved.
 11. **Accept-all.** Default: allowed for `link` and `confirm` groups and for `target`; never for `parent` or
     `conflict`, which are asked one at a time.
 12. **Precedence between documents.** Default: `authority` (1 to 9, set by a person), then the later `issued` date;
-    a person's assertion with no document has no authority of its own and never wins by default.
+    neither a person's assertion with no document nor a document nobody ranked has authority, and neither wins by default.
 13. **Must every task still have a measure of performance?** Default: yes (a measure with no target is enough, and a
     model may propose it).
 

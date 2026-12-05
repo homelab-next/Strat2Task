@@ -18,8 +18,8 @@ from pathlib import Path
 from . import tomlout
 from .model import CAPS, LEVELS, SCHEMAS, Refused, dumps
 
-_OLD_SCHEMA = "s2t-sources/1"               # read as: level unstated, authority 5, text brought in
-DEFAULTS = {"level": "unstated", "authority": 5, "text": True}
+_OLD_SCHEMA = "s2t-sources/1"               # read as: level unstated, text brought in
+DEFAULTS = {"level": "unstated", "text": True}       # no authority: only a person ranks a document
 MAX_LINK = 500
 # what a person may say about a document; none of it is part of any record's hash
 DESCRIBED = ("level", "title", "version", "issued", "replaces", "authority", "link")

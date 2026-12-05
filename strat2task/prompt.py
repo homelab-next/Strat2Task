@@ -36,7 +36,8 @@ def conflict_lines(conflict):
         f"{winner['id']} prevails, by {winner['ground']}"
     out = [f"{conflict['id']}{label}: {conflict['about']} | {says}"]
     for side in conflict["sides"]:
-        where = f"{', '.join(side['documents'])}, authority {side['authority']}" if side["documents"] else "no document"
+        rank = "authority not set" if side["authority"] is None else f"authority {side['authority']}"
+        where = f"{', '.join(side['documents'])}, {rank}" if side["documents"] else "no document"
         marked = f" [{side['label']}]" if side["label"] else ""
         out.append(f"  {side['id']}{marked} ({where}): {side['statement']}")
     if conflict["task_side"]:

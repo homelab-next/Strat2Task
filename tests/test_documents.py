@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import support
-from test_cli_chain import run
+from test_cli_chain import at_terminal, run
 
 from strat2task import documents, sources, status
 from strat2task.chain import Chain
@@ -46,7 +46,7 @@ class Manifest(Base):
         path.write_text(json.dumps(data), encoding="utf-8")
         before = path.read_bytes()
         (entry,) = sources.load_manifest(self.folder)["sources"]
-        self.assertEqual((entry["level"], entry["authority"], entry["text"]), ("unstated", 5, True))
+        self.assertEqual((entry["level"], entry.get("authority"), entry["text"]), ("unstated", None, True))
         self.assertEqual(Chain(self.folder).problems, [])
         self.assertEqual(path.read_bytes(), before)
         documents.set(self.folder, "S1", authority=7)
@@ -99,9 +99,10 @@ class Manifest(Base):
         self.assertIn("S1", out)
         original = self.folder.parent / "originals" / "plan.txt"
         original.write_text("A plan.\n", encoding="utf-8")
-        self.assertEqual(run("--data", self.folder, "intake", original, "--level", "operational", "--title",
-                             "Plan", "--authority", "4")[0], 0)
-        self.assertEqual(run("--data", self.folder, "document", "S2", "--authority", "6")[0], 0)
+        self.assertEqual(at_terminal("--data", self.folder, "intake", original, "--level", "operational", "--title",
+                                     "Plan", "--authority", "4", "--by", "a.rivera")[0], 0)
+        self.assertEqual(at_terminal("--data", self.folder, "document", "S2", "--authority", "6", "--by",
+                                     "a.rivera")[0], 0)
         self.assertEqual(run("--data", self.folder, "document", "add", "--link", "the shared shelf", "--level",
                              "tactical", "--title", "Watch plan")[0], 0)
         found = {row["level"]: [d["id"] for d in row["documents"]] for row in documents.listing(Chain(self.folder))}
