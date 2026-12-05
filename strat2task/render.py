@@ -4,7 +4,7 @@ from . import documents, gaps, status, targets
 from .checks import label, show, strings, tables
 from .prompt import LEAD, SEEN, conflict_lines, held, target_text, to_heed
 
-SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case", "path")
+SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt")
 RECORD_SECTIONS = ("summary", "trace", "measures", "gaps")
 MAX_ANSWER = 60_000
 _CUT = f"\n[cut at {MAX_ANSWER} characters; the tasking JSON holds all of it]\n"
@@ -137,8 +137,6 @@ def text(tasking, section):
         body = tasking["prompt"].rstrip("\n").split("\n")
     elif section == "conflicts":
         body = [line for conflict in tasking["conflicts"] for line in conflict_lines(conflict)] or ["none"]
-    elif section in ("case", "path"):
-        body = [f"not available: {tasking['for'][section + '_reason']}"]
     else:
         raise ValueError(f"unknown section {section!r}")
     return capped("\n".join([header(tasking), *body]) + "\n")

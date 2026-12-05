@@ -8,7 +8,7 @@ from test_cli_chain import run
 
 from strat2task import cli, render, tasking
 
-SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "prompt", "case", "path")
+SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "prompt")
 
 
 class Render(unittest.TestCase):
@@ -45,8 +45,6 @@ class Render(unittest.TestCase):
         self.assertIn("unexplained-scheduled-tasks", get("TK-T-01", "measures"))
         self.assertIn("hunt get T1053.005", get("TK-T-01", "matches"))
         self.assertIn("harden", get("TK-T-04", "gaps"))
-        self.assertIn("not available:", get("TK-T-03", "case"))
-        self.assertIn("not available:", get("TK-T-03", "path"))
         self.assertIn("NOT CONFIRMED", get("TK-T-05", "summary"))
         self.assertTrue(get("E-02", "summary").startswith("status: confirmed (chain)"))
         self.assertIn("benign-explained-per-week", get("E-02", "gaps"))

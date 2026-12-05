@@ -66,6 +66,8 @@ class Chain:
         self._by_people = {node: [p for p in parents if not by_model(self.link_authors[node, p])]
                            for node, parents in self._parents.items()}
         self.warnings = checks.chain_warnings(self.data) + documents.mismatches(self)
+        if self.roles["forbid_remote_models"]:            # kept for model drafting; a reader must not take it as held
+            self.warnings.append("roles.toml: forbid_remote_models: nothing reads it yet, so it forbids nothing")
 
     def _recite(self):
         """Apply records/recite.toml to each record's `at`, only where the new lines hold the same words as the old

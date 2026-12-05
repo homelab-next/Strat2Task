@@ -32,7 +32,6 @@ KINDS = ("strategy", "objective", "effect", "task")
 PREFIX = {"strategy": "S", "objective": "O", "effect": "E", "task": "T"}     # id: <P>-<2 to 4 digits>
 BASIS = {"strategy": ("cited", "asserted", "inferred"), "objective": ("cited", "asserted", "proposed", "inferred"),
          "effect": ("cited", "asserted", "proposed", "inferred"), "task": ("cited", "asserted", "proposed")}
-LINK_STATES = ("declined", "suggested", "proposed", "stale", "confirmed")
 EFFECT_KINDS = ("desired", "undesired")
 TASK_KINDS = ("hunt", "respond", "investigate", "route", "harden", "assess", "other")
 LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
@@ -48,11 +47,9 @@ GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", 
              "stale-source", "conflict")
 WEAK = ("skeleton", "not-covered", "external", "rejected", "planned", "weak-fit")     # nothing usable is there
 CHAIN_STATUS = ("invalid", "proposed", "stale", "confirmed", "reviewed", "exercised")     # weakest first
-GATES = ("none", "confirm-chain")
-TARGET_STATES = ("none", "suggested", "skipped", "set")
 ANSWERS = ("accept", "edit", "skip")
 QUESTION_KINDS = ("parent", "link", "confirm", "target", "conflict")         # the order they are asked in
-SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/2", "outcome": "s2t-outcome/1",
+SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/2",
            "catalogue": "library-catalogue/1", "sources": "s2t-sources/2"}
 CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, "asked": 200,
         "records_per_kind": 400, "measures_per_record": 6, "matches_per_task": 8,

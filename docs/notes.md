@@ -13,7 +13,7 @@ Slices 1 (Tasks 1 to 11) and 1b (Tasks A1 to A10) are built. Owner decisions in 
 
 ## Readings of what the plan did not say
 - `roles.toml`: `[roles."ID"] title, skill?`; `[people."name"] roles`; optional `[may_confirm]`; `synthetic` and
-  `forbid_remote_models` (kept for Task 22; nothing reads them yet). Defaults as design question 5.
+  `forbid_remote_models` (kept for Task 22; nothing reads them yet, and `check` warns when the latter is true). Defaults as design question 5.
 - Records of every level may cite `at`; a `cited` effect or task is quote-checked like an objective. `derived` is
   allowed on a cited objective or effect only. A quote may not be cut inside a word or number.
 - A model-authored record may take a target from a source line that holds the number (design 2.1), never from a person.
@@ -74,6 +74,9 @@ not know is still not marked `weak-item` (only those of `model.WEAK` are); the p
 
 - An answer that `records/answers.toml` could not take is refused before it is carried out, and `undo` refuses, changing
   nothing, an entry that names a retyped record with no earlier wording.
+
+- Removed: the unused vocabularies and `targets.unused`, and the `case` and `path` sections of `get`, which only said
+  "not built" (the tasking's `for` keys stay, as `s2t-tasking/2` removes no key).
 
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.

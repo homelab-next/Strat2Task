@@ -455,7 +455,7 @@ repositories on 2026-12-05.
 
 | Tool | Arguments | Returns |
 |---|---|---|
-| `s2t_get` | `id` (a chain record or a tasking); `section`: `summary` (default), `trace`, `measures`, `matches`, `gaps`, `prompt`, `case`, `path` | one section, as `s2t get` prints it |
+| `s2t_get` | `id` (a chain record or a tasking); `section`: `summary` (default), `trace`, `measures`, `matches`, `gaps`, `prompt` | one section, as `s2t get` prints it |
 | `s2t_list` | `level`, `role`, `library`, `status`, `gap` (yes/no), `limit` (50, at most 200) | IDs, statements cut to one line, statuses |
 | `s2t_find` | `query`; `limit` (10, at most 50) | IDs ranked by keyword score over statements and tags; no model |
 | `s2t_gaps` | `type`, `limit` (20, at most 100) | gaps ranked by what sits above them; with `type`, that type's gaps |

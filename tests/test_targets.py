@@ -78,7 +78,6 @@ class States(unittest.TestCase):
     def test_a_suggestion_for_a_measure_with_a_target_is_not_used(self):
         suggested(self.folder, "9", *E1)
         self.assertEqual(self.of(where=E1)["value"], "0")
-        self.assertEqual([(e["record"], e["measure"]) for e in targets.unused(Chain(self.folder))], [E1])
 
     def test_refused_entries(self):
         for change in ({"by": "person:a.rivera"}, {"by": "a.rivera"}, {"record": "E-09"}, {"measure": "nothing"},

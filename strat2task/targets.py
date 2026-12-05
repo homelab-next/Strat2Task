@@ -7,7 +7,7 @@ hash.
 """
 
 from .checks import tables
-from .model import by_model, sha256, sort_key
+from .model import by_model, sha256
 
 
 def key(rid, measure_id, value, by):
@@ -57,10 +57,3 @@ def state(chain, answers, rid, measure_id):
     if last["answer"] == "skip":
         return _result("skipped", None, last["by"], model, why)
     return _result("set", last["value"] if last["answer"] == "edit" else value, last["by"], model, why)
-
-
-def unused(chain):
-    """The [[target]] suggestions for a measure that has a target in its own file."""
-    out = [e for e in chain.data.get("target", [])
-           if e.get("record") in chain.ids() and "target" in _measure(chain, e["record"], e.get("measure"))]
-    return sorted(out, key=lambda e: (sort_key(e["record"]), str(e["measure"])))
