@@ -24,6 +24,7 @@ MAX_TITLE = 300
 _TOP = ("schema", "library", "version", "content_sha256", "items", "vocab")
 _ITEM = ("id", "kind", "title", "sections", "status", "sha256")
 _VOCAB = ("types", "measures", "reach")
+_UNHASHED = ("content_sha256", "taken")      # what content_sha256 does not cover
 _KEPT = (*_ITEM, "action_effect")          # all that is held of an item; the rest is another library's business
 _SHA = re.compile(r"[0-9a-f]{64}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -95,6 +96,9 @@ def problems(data):
     if not isinstance(reach, dict) or len(reach) > MAX_LIST or not all(
             TOKEN.fullmatch(k) and _tokens(v) for k, v in reach.items()):
         out.append("vocab reach: not a map of type to a list of types")
+    # the file is whole: a word changed by hand shows. It says nothing of who made it
+    if not out and data["content_sha256"] != sha256({k: v for k, v in data.items() if k not in _UNHASHED}):
+        out.append("content_sha256: not allowed (it is not the hash of this snapshot)")
     return out
 
 

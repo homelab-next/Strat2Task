@@ -1,3 +1,4 @@
+import json
 import os
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from strat2task import catalogue, cli
 # the shipped snapshots' hashes before the reader began to ignore keys it does not know
 HASHES = {"case": "f5b1981718f37dc5d669e2b788d1ed21da916b5b3de5056e6e1a304de04de682",
           "clear": "8c16b0c0fe6610d01b73972d90573af9279e44832f63b1e19a72eda015c0f965",
-          "hunt": "e8ee3d929e6d5fd147642cca4b43eb7eaceb0ca3c6d2735a15fb31f6c8f41717",
+          "hunt": "211911bba730d3dbb5ca7b3c60943c06a35f1417b4683586b5e1dff3c567b666",
           "path": "0e82f7c749da18262ceaf6e2d4b20bc83a8f17aa4de46b5d458760403a6b4600"}
 
 
@@ -47,6 +48,25 @@ class Catalogues(unittest.TestCase):
         self.refused("path", lambda d: d["vocab"].update(types="host"), "types")
         self.refused("path", lambda d: d["vocab"].update(reach={"host": "account"}), "reach")
         self.assertTrue(catalogue.problems([]))
+
+    def test_a_snapshot_that_is_not_whole_is_not_loaded(self):
+        folder = support.folder_in(self)
+        path = folder / "catalogues" / "hunt.json"
+        text = path.read_text(encoding="utf-8")
+        self.assertIn('"drafted"', text)
+        path.write_text(text.replace('"drafted"', '"tested"', 1), encoding="utf-8")
+        found = catalogue.load(folder)
+        self.assertNotIn("hunt", found)
+        self.assertTrue(any("content_sha256: not allowed" in p for p in found.problems), found.problems)
+
+    def test_every_shipped_snapshot_is_whole(self):
+        root = Path(__file__).resolve().parent.parent
+        paths = [*root.glob("tests/fixtures/**/catalogues/*.json"), *root.glob("strat2task/data/**/catalogues/*.json")]
+        self.assertGreaterEqual(len(paths), 12)
+        for path in paths:
+            with self.subTest(path=path.relative_to(root).as_posix()):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(data, support.sealed(data))
 
     def test_a_date_is_not_required(self):
         data = support.example_catalogues()["hunt"]
@@ -88,7 +108,7 @@ def grown(data, value="$(id)"):
     data["vocab"].update(status=value, added=value)
     for item in data["items"]:
         item.update(plan_sha256=value, added={"nested": [value]})
-    return data
+    return support.sealed(data)
 
 
 class AddedKeys(unittest.TestCase):

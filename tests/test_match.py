@@ -29,6 +29,17 @@ class Resolve(unittest.TestCase):
         self.assertEqual((path["starts"], path["goals"], path["route"]), (["host"], ["account"], "reachable"))
         self.assertEqual((matches["T-04"], matches["T-05"]), ([], []))
 
+    def test_a_hunt_nobody_can_run_is_not_coverage(self):
+        for word in ("external", "rejected"):
+            with self.subTest(word=word):
+                data = support.example_catalogues()
+                item = next(i for i in data["hunt"]["items"] if i["id"] == "T1053.005")
+                item["status"] = {"windows": word}
+                folder = support.folder_in(self, catalogues=data)
+                _, _, matches, found = support.resolved(folder)
+                self.assertEqual((matches["T-01"][0]["status"], matches["T-01"][0]["weak"]), (word, True))
+                self.assertIn("weak-item", [g["type"] for g in found if g["task"] == "T-01"])
+
     def test_a_route_is_unknown_without_a_type_graph(self):
         data = support.example_catalogues()
         del data["path"]["vocab"]["reach"]

@@ -27,7 +27,7 @@ ACTION_EFFECTS = ("read-only", "changes", "destructive")       # CLEAR's label, 
 GAP_TYPES = ("no-match", "no-library", "no-catalogue", "no-item", "no-section", "no-platform", "no-type",
              "no-route", "weak-item", "no-target", "not-recorded", "no-parent", "skipped-level", "suggested-target",
              "stale-source", "conflict")
-WEAK = ("skeleton", "not-covered", "planned", "weak-fit")
+WEAK = ("skeleton", "not-covered", "external", "rejected", "planned", "weak-fit")     # nothing usable is there
 CHAIN_STATUS = ("invalid", "proposed", "stale", "confirmed", "reviewed", "exercised")     # weakest first
 GATES = ("none", "confirm-chain")
 TARGET_STATES = ("none", "suggested", "skipped", "set")

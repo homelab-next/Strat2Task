@@ -257,7 +257,9 @@ skills and the measure IDs it can record (`vocab.measures`). For PATH they are p
 Within `library-catalogue/1` a library may add keys. The reader ignores one it does not know, at the top, in an item
 and in `vocab`, and drops it: no match, tasking or prompt holds its value, though the snapshot's hash covers the whole
 file. Every key it uses is checked and bounded as before, a required key removed or retyped is refused, and so are
-another schema number, a key given twice and an `action_effect` outside the three words. Strictness about unknown keys
+another schema number, a key given twice and an `action_effect` outside the three words. A file whose
+`content_sha256` is not the hash of its canonical JSON without `content_sha256` and `taken` is not loaded: that shows a
+word changed by hand and says nothing of who made the file. Strictness about unknown keys
 stays for the files a person types (TOML). Statuses are copied as the library states them; Strat2Task never translates
 one library's status into another's.
 
@@ -280,7 +282,7 @@ For each `[[task.match]]`:
 5. Otherwise the match is **resolved**: library, item ID, sections, the item's status and hash, the snapshot's hash.
 
 Then per task: no match keys at all → gap `no-match`; `kind` includes a library that does not exist yet → gap
-`no-library` (`harden`, `assess`, `other`); the item's status is `skeleton`, `not-covered`, `planned` or `weak-fit` →
+`no-library` (`harden`, `assess`, `other`); the item's status is `skeleton`, `not-covered`, `external`, `rejected`, `planned` or `weak-fit` →
 the match is kept and a gap `weak-item` is added, because a pointer to an empty plan is not coverage.
 
 ### 4.3 A gap is a record

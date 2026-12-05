@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from strat2task import sources as intake_, tomlout
+from strat2task.model import sha256
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -127,6 +128,12 @@ def roles_toml(roles):
     return "\n".join(lines) + "\n"
 
 
+def sealed(data):
+    """A snapshot with the content_sha256 its publisher would give it."""
+    body = {k: v for k, v in data.items() if k not in ("content_sha256", "taken")}
+    return {**data, "content_sha256": sha256(body)}
+
+
 def make_folder(tmp, sources=None, chain=None, roles=None, catalogues=None, records=None):
     """A strategy folder under tmp. sources: {file name: text}; chain: {kind: [record]}; roles: a dict; catalogues:
     {library: dict}; records: {name: [entry]}. EXAMPLE where nothing is given."""
@@ -151,7 +158,7 @@ def make_folder(tmp, sources=None, chain=None, roles=None, catalogues=None, reco
     if catalogues:
         (folder / "catalogues").mkdir()
         for library, data in catalogues.items():
-            (folder / "catalogues" / f"{library}.json").write_text(json.dumps(data), encoding="utf-8")
+            (folder / "catalogues" / f"{library}.json").write_text(json.dumps(sealed(data)), encoding="utf-8")
     if records:
         (folder / "records").mkdir()
         for name, entries in records.items():
