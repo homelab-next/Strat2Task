@@ -77,7 +77,7 @@ class Conflicts(unittest.TestCase):
         found = self.one(folder)
         self.assertEqual((found["label"], found["prevails"]),
                          ("suggested by model:local-example", {"id": None, "ground": "undecided"}))
-        self.assertEqual(self.gaps(folder), [("O-01", "C-01")])
+        self.assertEqual(self.gaps(folder), [])                    # a question, not a gap
         key = conflicts.key(Chain(folder), found)
         accepted = self.one(folder, [answer(key, "accept")])
         self.assertEqual((accepted["label"], accepted["prevails"]), (None, {"id": "O-01", "ground": "authority"}))
@@ -87,6 +87,20 @@ class Conflicts(unittest.TestCase):
         self.assertEqual((skipped["label"], skipped["prevails"]["id"]), (found["label"], None))
         for by in ("m.okafor", "model:x"):
             self.assertEqual(self.one(folder, [answer(key, "accept", by=by)]), found)
+
+    def test_a_models_unanswered_conflict_changes_no_gap_and_no_prompt(self):
+        from strat2task import questions
+        folder = self.folder(chain=chain_with(entry=None), authority=(5, 5))
+        support.confirm_example(folder, [*support.CONFIRMED, "O-02"])
+
+        def seen():
+            return (support.resolved(folder)[3],
+                    {task: support.built(folder, task)[0]["prompt"] for task in ("T-01", "T-02", "T-06")})
+
+        before = seen()
+        suggest.add(folder, {"conflict": [dict(support.CONFLICT, id="C-09", between=["T-01", "T-02"])]})
+        self.assertEqual(seen(), before)
+        self.assertIn("conflict", [q["kind"] for q in questions.queue(folder)["questions"]])
 
     def test_both_sides_are_kept_after_any_outcome(self):
         folder = self.folder(authority=(5, 5))

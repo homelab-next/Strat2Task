@@ -62,6 +62,9 @@ not know is still not marked `weak-item` (only the four of `model.WEAK` are); th
   digits is refused by its number and never repeated. `questions.details` still returns source lines as they are: a
   host that draws them escapes them itself.
 
+- A conflict a model suggested raises no `conflict` gap until a person answers it (accept or edit); skipped, it never
+  does. It stays in the tasking's `conflicts`, labelled, and in the queue.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 

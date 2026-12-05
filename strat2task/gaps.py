@@ -100,7 +100,8 @@ def build(chain, catalogues, matches, accepts, records=None):
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
     for conflict in conflicts.found(chain, records.get("answers", [])):
-        if conflict["prevails"]["id"] is None:
+        # a model's, unanswered or skipped, is only a question: it must not put a line into a task's prompt
+        if conflict["prevails"]["id"] is None and not conflict["label"]:
             found.setdefault((conflict["between"][0], "conflict", "", conflict["id"]),
                              f"{', '.join(conflict['between'])} disagree and nobody has said which prevails")
     accepted = {key_of(e): {name: e[name] for name in ("by", "date", "why", "review_by")}

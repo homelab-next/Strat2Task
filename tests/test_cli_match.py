@@ -28,7 +28,7 @@ class Commands(unittest.TestCase):
 
     def test_gaps_in_order(self):
         for folder, wanted in ((self.folder, ["T-04 no-library", "T-05 no-match", "E-02 no-target"]),
-                               (cli.EXAMPLE, ["T-04 no-library", "T-05 no-match", "O-01 conflict", "O-02 no-parent",
+                               (cli.EXAMPLE, ["T-04 no-library", "T-05 no-match", "O-02 no-parent",
                                               "T-06 no-parent", "T-06 not-recorded", "E-02 suggested-target", "E-03 no-target",
                                               "E-03 not-recorded"])):
             code, out, _ = run("--data", folder, "gaps")

@@ -642,7 +642,8 @@ levels have none: `operational: no document`.
   cited, then later `issued`; otherwise `undecided`. A person's answer overrides (`prevails = "O-07"` or `"both"`,
   with a reason). Both records stay, both keep their tasks, and every tasking beneath either one carries the conflict:
   both statements, both documents, which prevails and on what ground. A task under the side that does not prevail is
-  labelled so. An undecided conflict is the gap `conflict`.
+  labelled so. A person's undecided conflict is the gap `conflict`. A model's, until a person answers it, is only a
+  question: it adds no gap and nothing to a prompt.
 
 ### 11.5 Starting at any level
 
