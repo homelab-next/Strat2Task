@@ -8,9 +8,9 @@ change at either end makes the link stale and leaves the records' own confirmati
 import tomllib
 from pathlib import Path
 
-from . import checks, confirm, sources, tomlout
+from . import checks, confirm, sources, targets, tomlout
 from .chain import Chain
-from .model import SCHEMAS, Refused, by_model, sort_key
+from .model import SCHEMAS, Refused, by_model, sha256, sort_key
 from .sources import read_records, write_records
 
 KEYS = ("child", "parent", "child_sha256", "parent_sha256", "by", "date")
@@ -23,6 +23,11 @@ def declared(chain):
     person whose file it is."""
     return [(child, parent, chain.link_authors[child, parent])
             for child in chain.ids() for parent in chain.parents(child)]
+
+
+def key(chain, child, parent):
+    """The stable key of the question about one link: it changes when either end's words do."""
+    return sha256(["link", [child, parent], [chain.sha256(child), chain.sha256(parent)]])[:16]
 
 
 def declare(folder, child, parent):
@@ -84,8 +89,9 @@ def add(folder, pairs, by, date):
 
 
 def state(chain, records, child, parent):
-    """confirmed (an entry by a person who may confirm the child's level names both current hashes), stale (entries
-    for other versions), suggested (a model's, not answered) or proposed (a person's, not confirmed)."""
+    """confirmed (an entry by a person who may confirm the child's level names both current hashes), declined (a
+    person answered skip), stale (entries for other versions), suggested (a model's, not answered) or proposed (a
+    person's, not confirmed)."""
     found = []
     for entry in records.get("link", []):
         if (entry["child"], entry["parent"]) == (child, parent):
@@ -96,6 +102,12 @@ def state(chain, records, child, parent):
             found.append(entry)
     if any((e["child_sha256"], e["parent_sha256"]) == (chain.sha256(child), chain.sha256(parent)) for e in found):
         return "confirmed"
+    answers = records.get("answers", [])
+    if answers:
+        wanted = key(chain, child, parent)
+        if any(a.get("key") == wanted and a.get("answer") == "skip"
+               and targets.allowed(chain, a.get("by"), chain.kind(child)) for a in answers):
+            return "declined"
     if found:
         return "stale"
     return "suggested" if by_model(chain.link_authors.get((child, parent), "")) else "proposed"
@@ -103,10 +115,11 @@ def state(chain, records, child, parent):
 
 def standing(chain, records):
     """{child: its parents that count as declared}: a person's declaration, or a model's that a person confirmed."""
-    return {child: [parent for parent in chain.parents(child)
-                    if not by_model(chain.link_authors[child, parent])
-                    or state(chain, records, child, parent) == "confirmed"]
-            for child in chain.ids()}
+    def counts(child, parent):
+        found = state(chain, records, child, parent)
+        return found == "confirmed" or (found != "declined" and not by_model(chain.link_authors[child, parent]))
+
+    return {child: [parent for parent in chain.parents(child) if counts(child, parent)] for child in chain.ids()}
 
 
 def reached(graph, rid):

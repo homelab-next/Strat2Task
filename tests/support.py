@@ -259,3 +259,12 @@ def with_documents(tmp_case, chain=None, authority=(7, 5), issued=(None, None), 
     if confirmed:
         confirm_example(folder, confirmed)
     return folder
+
+
+def design_1110(tmp_case, confirm=(*CONFIRMED, "T-05", "O-02", "T-06"), kinds=()):
+    """The folder of design 11.10, everything a person wrote confirmed (T-05 too unless told otherwise), with what the
+    model suggests added."""
+    from strat2task import suggest
+    folder = with_documents(tmp_case, confirmed=list(confirm))
+    suggest.add(folder, suggestions(*kinds))
+    return folder

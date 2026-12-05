@@ -86,9 +86,11 @@ def add(folder, ids, by, date, subtree=False):
     if added:
         write_records(folder, "confirm", old + added)
     if subtree and chain is not None:
-        from . import links                 # links asks this module who may confirm
+        from . import links, status         # both ask this module who may confirm
+        records = status.records(folder)
         pairs = [(child, parent) for child, parent, author in links.declared(chain)
-                 if child in confirmed and parent in confirmed and not author.startswith("model:")]
+                 if child in confirmed and parent in confirmed and not author.startswith("model:")
+                 and links.state(chain, records, child, parent) != "declined"]
         links.add(folder, pairs, by, date)
     return [e["id"] for e in added]
 

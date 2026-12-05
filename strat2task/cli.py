@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import catalogue, confirm, documents, gaps, links, match, migrate, render, sources, status, suggest, tasking
+from . import catalogue, confirm, documents, gaps, links, match, migrate, questions, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import show, strings
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
@@ -208,6 +208,23 @@ def _link(args):
 def _suggest(args):
     added = suggest.add(_writable(args.data), suggest.parse(args.file))
     print("\n".join(["added to chain/suggested.toml, not accepted:", *added]) if added else "nothing new to add")
+    return 0
+
+
+def _questions(args):
+    found = questions.queue(args.data, args.kind and [args.kind], args.under)
+    if args.json:
+        print(dumps(found), end="")
+        return 0
+    by_key = {q["key"]: q for q in found["questions"]}
+    print(f"status: {found['left']} questions open, {found['answered']} answered | a person answers them: s2t ask")
+    for group in found["groups"]:
+        more = f", {group['more']} more" if group["more"] else ""
+        print(f"{group['kind']} under {group['group']}: {len(group['shown'])} shown{more}")
+        for key in group["shown"]:
+            print(f"  {key}  {by_key[key]['text']}")
+            for line in by_key[key]["context"]:
+                print(f"      {line}")
     return 0
 
 
@@ -480,6 +497,10 @@ def _parser():
     linked.add_argument("child")
     linked.add_argument("parent")
     command("suggest", _suggest, "add what a model suggests, labelled, to chain/suggested.toml").add_argument("file")
+    asked = command("questions", _questions, "the open questions; reads only")
+    asked.add_argument("--json", action="store_true", help="as data, for a program to read")
+    asked.add_argument("--kind", choices=questions.QUESTION_KINDS)
+    asked.add_argument("--under", help="only what concerns this record or something beneath it")
     command("migrate", _migrate, "write older confirmations as own-hash and link confirmations, exactly")
     listed = command("list", _list, "the records that match")
     listed.add_argument("--level", choices=KINDS)
