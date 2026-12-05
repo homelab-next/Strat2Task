@@ -252,7 +252,13 @@ file in `catalogues/`:
 ```
 For CASE the items are loops (`kind: "loop"`, with status `built`, `planned` or `weak-fit` from its roles index), role
 skills and the measure IDs it can record (`vocab.measures`). For PATH they are pivots and inventories, and
-`vocab.types` lists its observable types. Statuses are copied as the library states them; Strat2Task never translates
+`vocab.types` lists its observable types.
+
+Within `library-catalogue/1` a library may add keys. The reader ignores one it does not know, at the top, in an item
+and in `vocab`, and drops it: no match, tasking or prompt holds its value, though the snapshot's hash covers the whole
+file. Every key it uses is checked and bounded as before, a required key removed or retyped is refused, and so are
+another schema number, a key given twice and an `action_effect` outside the three words. Strictness about unknown keys
+stays for the files a person types (TOML). Statuses are copied as the library states them; Strat2Task never translates
 one library's status into another's.
 
 Where a snapshot comes from, in order of preference: (1) the library writes it (`<cmd> catalogue --json`, proposed in

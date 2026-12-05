@@ -6,6 +6,12 @@ import support
 
 from strat2task import catalogue, cli
 
+# the shipped snapshots' hashes before the reader began to ignore keys it does not know
+HASHES = {"case": "f5b1981718f37dc5d669e2b788d1ed21da916b5b3de5056e6e1a304de04de682",
+          "clear": "8c16b0c0fe6610d01b73972d90573af9279e44832f63b1e19a72eda015c0f965",
+          "hunt": "e8ee3d929e6d5fd147642cca4b43eb7eaceb0ca3c6d2735a15fb31f6c8f41717",
+          "path": "0e82f7c749da18262ceaf6e2d4b20bc83a8f17aa4de46b5d458760403a6b4600"}
+
 
 class Catalogues(unittest.TestCase):
     def refused(self, library, change, *words):
@@ -27,8 +33,6 @@ class Catalogues(unittest.TestCase):
         self.assertEqual(len(shipped), 4)
 
     def test_refusals(self):
-        self.refused("hunt", lambda d: d.update(extra=1), "extra")
-        self.refused("hunt", lambda d: d["items"][0].update(extra=1), "extra")
         self.refused("hunt", lambda d: d["items"].append(dict(d["items"][0])), "T1053", "twice")
         self.refused("hunt", lambda d: d.update(library="other"), "library")
         self.refused("hunt", lambda d: d.update(schema="x/1"), "schema")
@@ -76,6 +80,91 @@ class Catalogues(unittest.TestCase):
         found = catalogue.load(folder)
         self.assertEqual(sorted(found), ["path"])
         self.assertEqual(len(found.problems), 3)
+
+
+def grown(data, value="$(id)"):
+    """A snapshot with a key this reader does not know at the top, in every item and in vocab."""
+    data["added"] = value
+    data["vocab"].update(status=value, added=value)
+    for item in data["items"]:
+        item.update(plan_sha256=value, added={"nested": [value]})
+    return data
+
+
+class AddedKeys(unittest.TestCase):
+    """library-catalogue/1 may gain keys; a reader ignores what it does not know and checks all it uses."""
+
+    def test_added_keys_are_ignored_and_dropped(self):
+        data = {name: grown(one) for name, one in support.example_catalogues().items()}
+        for name, one in data.items():
+            with self.subTest(name=name):
+                self.assertEqual(catalogue.problems(one), [])
+        found = catalogue.load(support.folder_in(self, catalogues=data))
+        self.assertEqual((sorted(found), found.problems), (sorted(data), []))
+        for name, one in found.items():
+            self.assertNotIn("$(id)", repr((one.vocab, [one.item(i["id"]) for i in data[name]["items"]])))
+            self.assertNotEqual(one.sha256, HASHES[name])                # the hash is of the whole file
+
+    def test_the_shipped_snapshots_hash_as_before(self):
+        self.assertEqual({k: v.sha256 for k, v in catalogue.load(cli.EXAMPLE).items()}, HASHES)
+
+    def test_an_added_value_reaches_no_tasking(self):
+        data = {name: grown(one) for name, one in support.example_catalogues().items()}
+        folder = support.confirm_example(support.folder_in(self, catalogues=data))
+        _, _, _, gaps = support.resolved(folder)
+        self.assertNotIn("$(id)", repr(gaps))
+        for task in ("T-01", "T-02", "T-03", "T-04", "T-05"):
+            with self.subTest(task=task):
+                found, _, _ = support.built(folder, task)
+                self.assertTrue(found["header"]["snapshots"])
+                self.assertNotIn("$(id)", repr(found))
+                self.assertNotIn("$(id)", found["prompt"])
+
+    def test_a_required_key_removed_is_refused(self):
+        for where, keys in (("top", ("schema", "library", "version", "content_sha256", "items", "vocab")),
+                            ("item", ("id", "kind", "title", "sections", "status", "sha256"))):
+            for key in keys:
+                with self.subTest(where=where, key=key):
+                    data = grown(support.example_catalogues()["hunt"])
+                    del (data if where == "top" else data["items"][0])[key]
+                    self.assertTrue(any(p.endswith(f"{key}: missing") for p in catalogue.problems(data)))
+
+    def test_a_required_key_retyped_is_refused(self):
+        for key in ("schema", "library", "version", "content_sha256", "items", "vocab"):
+            for value in (1, ["x"], {"a": 1}, None):
+                if (key, type(value)) in (("vocab", dict), ("items", list)):
+                    continue
+                with self.subTest(key=key, value=value):
+                    data = grown(support.example_catalogues()["hunt"])
+                    data[key] = value
+                    self.assertEqual(catalogue.problems(data), [f"{key}: not allowed"])
+        for key in ("id", "kind", "title", "sections", "status", "sha256", "action_effect"):
+            with self.subTest(key=key):
+                data = grown(support.example_catalogues()["hunt"])
+                data["items"][0][key] = 7
+                self.assertTrue(any(p.endswith(f"{key}: not allowed") for p in catalogue.problems(data)))
+
+    def test_a_newer_schema_is_refused_before_anything_else_is_read(self):
+        self.assertEqual(catalogue.problems({"schema": "library-catalogue/2", "added": 1}), ["schema: not allowed"])
+
+    def test_bounds_hold_beside_added_keys(self):
+        data = grown(support.example_catalogues()["hunt"])
+        data["items"][0]["sections"] = ["s"] * (catalogue.MAX_SECTIONS + 1)
+        self.assertTrue(any("sections" in p for p in catalogue.problems(data)))
+        data = grown(support.example_catalogues()["hunt"])
+        data["items"] = data["items"][:1] * (catalogue.MAX_ITEMS + 1)
+        self.assertEqual(catalogue.problems(data), ["items: not allowed"])
+
+    def test_an_added_value_that_cannot_be_hashed_or_is_given_twice_is_reported(self):
+        folder = support.folder_in(self)
+        where = folder / "catalogues"
+        for name, extra in (("hunt", '"added": "\\ud800"'), ("clear", '"added": 1, "added": 2'),
+                            ("case", '"added": ' + "[" * 100_000 + "]" * 100_000)):
+            path = where / f"{name}.json"
+            path.write_text("{" + extra + ", " + path.read_text(encoding="utf-8").lstrip()[1:], encoding="utf-8")
+        found = catalogue.load(folder)
+        self.assertEqual(sorted(found), ["path"])
+        self.assertEqual(len(found.problems), 3, found.problems)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,9 @@
 
 Nothing of a sibling is imported or called. An ID, section, platform, status or type goes into a command an executor
 may run, so each is a plain token; a snapshot that fails a check is not loaded at all.
+
+Within one schema number a library may add keys. A key this reader does not know, at the top, in an item or in vocab,
+is ignored and dropped; every key it knows is checked, and another schema number is refused.
 """
 
 import json
@@ -21,6 +24,7 @@ MAX_TITLE = 300
 _TOP = ("schema", "library", "version", "content_sha256", "items", "vocab")
 _ITEM = ("id", "kind", "title", "sections", "status", "sha256")
 _VOCAB = ("types", "measures", "reach")
+_KEPT = (*_ITEM, "action_effect")          # all that is held of an item; the rest is another library's business
 _SHA = re.compile(r"[0-9a-f]{64}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -33,9 +37,8 @@ def _tokens(value, cap=MAX_LIST):
     return isinstance(value, list) and len(value) <= cap and all(_is(TOKEN, item) for item in value)
 
 
-def _keys(table, required, optional):
-    return [f"{show(k)}: unknown key" for k in sorted(set(table) - {*required, *optional})] + \
-           [f"{k}: missing" for k in required if k not in table]
+def _missing(table, required):
+    return [f"{k}: missing" for k in required if k not in table]
 
 
 def _status_ok(status):
@@ -48,7 +51,7 @@ def _status_ok(status):
 def _item_problems(item):
     if not isinstance(item, dict):
         return ["not a table"]
-    out = _keys(item, _ITEM, ("action_effect",))
+    out = _missing(item, _ITEM)
     if out:
         return out
     title = item["title"]
@@ -64,10 +67,12 @@ def problems(data):
     """Why a snapshot is not one."""
     if not isinstance(data, dict):
         return ["not a table"]
-    out = _keys(data, _TOP, ("taken",))
+    if "schema" in data and data["schema"] != SCHEMAS["catalogue"]:      # first: nothing else of another is read
+        return ["schema: not allowed"]
+    out = _missing(data, _TOP)
     if out:
         return out
-    for key, ok in (("schema", data["schema"] == SCHEMAS["catalogue"]), ("library", data["library"] in LIBRARIES),
+    for key, ok in (("library", data["library"] in LIBRARIES),
                     ("version", _is(TOKEN, data["version"])), ("content_sha256", _is(_SHA, data["content_sha256"])),
                     ("taken", "taken" not in data or _is(_DATE, data["taken"])),
                     ("items", isinstance(data["items"], list) and len(data["items"]) <= MAX_ITEMS),
@@ -85,7 +90,6 @@ def problems(data):
                 out.append(f"item {name}: id used twice")
             seen.add(item["id"])
     vocab = data["vocab"]
-    out += [f"vocab {show(k)}: unknown key" for k in sorted(set(vocab) - set(_VOCAB))]
     out += [f"vocab {k}: not a list of names" for k in ("types", "measures") if k in vocab and not _tokens(vocab[k])]
     reach = vocab.get("reach", {})
     if not isinstance(reach, dict) or len(reach) > MAX_LIST or not all(
@@ -95,12 +99,14 @@ def problems(data):
 
 
 class Catalogue:
+    """What is used of a snapshot that passed problems(). sha256 is of the whole file, what it ignores included."""
+
     def __init__(self, data):
-        self.data = data
-        self.library, self.version, self.vocab = data["library"], data["version"], data["vocab"]
+        self.library, self.version = data["library"], data["version"]
+        self.vocab = {k: v for k, v in data["vocab"].items() if k in _VOCAB}
         self.taken = data.get("taken", "undated")
         self.sha256 = sha256(data)
-        self._items = {item["id"]: item for item in data["items"]}
+        self._items = {item["id"]: {k: v for k, v in item.items() if k in _KEPT} for item in data["items"]}
 
     def item(self, item_id):
         """The item of exactly this ID, or None."""
@@ -144,20 +150,23 @@ def load(folder):
             text = sources.read_regular(path, MAX_FILE).decode("utf-8")
             data = json.loads(text, object_pairs_hook=_no_twice)
             wrong = problems(data)
+            read = None if wrong else Catalogue(data)      # an ignored value is still hashed, so it can still fail
         except Refused as error:
             wrong = [str(error)]
         except RecursionError:
             wrong = ["nested too deeply"]
+        except UnicodeEncodeError:
+            wrong = ["holds a text that is not Unicode"]
         except ValueError as error:
             wrong = [f"not JSON ({str(error)[:100]})"]
         if wrong:
             found.problems.append(f"{name}: {'; '.join(wrong[:5])}")
         else:
-            files.setdefault(data["library"], []).append((path.name, data))
+            files.setdefault(read.library, []).append((path.name, read))
     for library, given in sorted(files.items()):
         if len(given) > 1:
             found.problems.append(f"catalogues: two files for {library}, so neither is loaded: "
                                   + ", ".join(repr(n) for n, _ in given))
         else:
-            found[library] = Catalogue(given[0][1])
+            found[library] = given[0][1]
     return found

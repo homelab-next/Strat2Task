@@ -42,6 +42,11 @@ test's planted cases pass by themselves; a few tests errored instead of failing 
 10, 11); two tests of the packaged example passed once the example existed (Task 6). Some test mistakes were corrected
 after the code was written (Tasks 2, 3, 5). The random-values test in `tests/test_hostile.py` passed at once.
 
+## Keys a catalogue may gain
+The reader no longer refuses an unknown key (design 4.1), so a library can add one within `library-catalogue/1`.
+Unchanged and still strict: an unknown `library` or `action_effect` refuses the file. A status word this reader does
+not know is still not marked `weak-item` (only the four of `model.WEAK` are); the prompt reads it as a lead.
+
 ## Left for later
 Tasks 12 to 22. `tasking.for` says the exports are not built.
 
