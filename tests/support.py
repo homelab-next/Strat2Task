@@ -245,3 +245,17 @@ def with_t6():
     data = example()
     data["chain"]["task"].append(copy.deepcopy(T6))
     return data["chain"]
+
+
+def with_documents(tmp_case, chain=None, authority=(7, 5), issued=(None, None), records=None, confirmed=()):
+    """A folder with both documents of design 11.10 and O-02, and nothing a model suggested yet."""
+    from strat2task import documents
+    chain = with_t6() if chain is None else chain
+    if not any(r["id"] == "O-02" for r in chain["objective"]):
+        chain["objective"].append(copy.deepcopy(O2))
+    folder = folder_in(tmp_case, sources={SOURCE_NAME: SOURCE, SOURCE2_NAME: SOURCE2}, chain=chain, records=records)
+    for source_id, level, rank, date in zip(("S1", "S2"), (None, "operational"), authority, issued):
+        documents.set(folder, source_id, authority=rank, level=level, issued=date)
+    if confirmed:
+        confirm_example(folder, confirmed)
+    return folder

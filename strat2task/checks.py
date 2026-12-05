@@ -67,11 +67,13 @@ _LINK = ("child parent", "author")
 # the key each kind declares its upward links in
 LINKS = {"objective": "supports", "effect": "supports", "task": "creates"}
 # the other tables a chain file may hold, beside the records
-EXTRA = ("link", "target")
+EXTRA = ("link", "target", "conflict")
 # the one chain file only code writes, which alone holds what a model suggests as tables of its own
 SUGGESTED = "suggested.toml"
 _SUGGESTED_ONLY = ("target",)
 _TARGET = ("record measure target by why", "")
+_CONFLICT = ("id between about author", "")
+_PERSON_OR_MODEL = re.compile(r"(person|model):[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 MODEL = re.compile(r"model:[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 
@@ -326,7 +328,7 @@ def _link_problems(chain, kind_of, effects):
         name = label({"id": child}, f"link number {number}")
         found = [(f"link: {key}", what) for key, what in _table_problems(link, *map(str.split, _LINK), {})]
         author = link.get("author")
-        if isinstance(author, str) and not re.fullmatch(r"(person|model):[A-Za-z0-9][A-Za-z0-9._/-]{0,99}", author):
+        if isinstance(author, str) and not _PERSON_OR_MODEL.fullmatch(author):
             found.append(("link: author", "not person:<name> or model:<name>"))
         if isinstance(child, str) and isinstance(parent, str):
             if child not in kind_of or parent not in kind_of:
@@ -369,6 +371,27 @@ def _target_table_problems(chain):
     return out
 
 
+def _conflict_problems(chain, kind_of):
+    out, seen = [], set()
+    for number, entry in enumerate(chain.get("conflict", []), 1):
+        name = label(entry, f"conflict number {number}")
+        found = _table_problems(entry, _CONFLICT[0].split(), [], {"between": list})
+        cid, between, author = entry.get("id"), strings(entry.get("between")), entry.get("author")
+        if isinstance(cid, str):
+            if not re.fullmatch(r"C-[0-9]{2,4}", cid):
+                found.append(("id", "a conflict is C-<2 to 4 digits>"))
+            if cid in seen:
+                found.append(("id", "used more than once"))
+            seen.add(cid)
+        if "between" in entry and (len(between) < 2 or len(set(between)) != len(between)):
+            found.append(("between", "two or more different records"))
+        found += [("between", f"{show(rid)} is not a record of this chain") for rid in between if rid not in kind_of]
+        if isinstance(author, str) and not _PERSON_OR_MODEL.fullmatch(author):
+            found.append(("author", "not person:<name> or model:<name>"))
+        out += [f"{name}: {key}: {what}" for key, what in found]
+    return out
+
+
 def chain_problems(chain, roles):
     """The structural problems of a loaded chain, in a fixed order."""
     out = []
@@ -390,7 +413,8 @@ def chain_problems(chain, roles):
                     elif not may_link(kind, kind_of[target]):
                         found.append((key, f"{target} is a {kind_of[target]}; a {kind} {key} only a higher level"))
             out += [f"{name}: {key}: {what}" for key, what in found]
-    return out + _inferred_problems(chain, kind_of) + _link_problems(chain, kind_of, effects) + _target_table_problems(chain) + _nesting_problems(chain)
+    return out + _inferred_problems(chain, kind_of) + _link_problems(chain, kind_of, effects) + _target_table_problems(chain) \
+        + _conflict_problems(chain, kind_of) + _nesting_problems(chain)
 
 
 def chain_warnings(chain):
@@ -424,11 +448,12 @@ def _origin_problems(name, suggested, data):
                            "one")
             if not suggested and (record.get("basis") == "inferred" or "was" in record or "was_author" in record):
                 out.append(f"{who}: basis: an inferred record stands only in chain/{SUGGESTED}, not in {name}")
-    links = data.get("link")
-    for link in links if suggested and isinstance(links, list) else []:
-        if isinstance(link, dict) and not MODEL.fullmatch(str(link.get("author", ""))):
-            out.append(f"{label({'id': link.get('child')}, 'link')}: link: author: a link of chain/{SUGGESTED} is a "
-                       "model's, model:<name>")
+    for table, who in (("link", "child"), ("conflict", "id")):
+        values = data.get(table)
+        for entry in values if suggested and isinstance(values, list) else []:
+            if isinstance(entry, dict) and not MODEL.fullmatch(str(entry.get("author", ""))):
+                out.append(f"{label({'id': entry.get(who)}, table)}: {table}: author: a {table} of chain/{SUGGESTED} "
+                           "is a model's, model:<name>")
     return out
 
 

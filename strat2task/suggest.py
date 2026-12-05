@@ -1,4 +1,5 @@
-"""What a model may add to a chain, all of it labelled until a person answers: inferred parents, links, targets.
+"""What a model may add to a chain, all of it labelled until a person answers: inferred parents, links, targets,
+conflicts.
 
 Only chain/suggested.toml is written. Every entry names its model; nothing here says "asserted", names a person,
 confirms or answers, and nothing here can: this module imports none of what does.
@@ -14,7 +15,7 @@ from .checks import MODEL, label, show
 from .model import SCHEMAS, Refused, canonical, sort_key
 
 RECORDS = ("strategy", "objective", "effect")           # inference only goes up, so never a task
-TABLES = (*RECORDS, "link", "target")
+TABLES = (*RECORDS, "link", "target", "conflict")
 _NEVER = ("at", "by", "was", "was_author")
 
 
@@ -133,6 +134,15 @@ def _merge(chain, old, data):
             held["target"] = [e for e in held.get("target", []) if (e.get("record"), e.get("measure")) != same]
             held["target"].append(entry)
         added.append(f"target of {label({'id': same[0]}, '?')}")
+    for entry in data.get("conflict", []):
+        cid = entry.get("id")
+        if any(canonical(entry) == canonical(e) for e in old.get("conflict", [])):
+            continue
+        if any(cid == e.get("id") for e in candidate["conflict"]):
+            raise Refused(f"{label(entry, 'conflict')}: id: already in the chain")
+        new.setdefault("conflict", []).append(entry)
+        candidate["conflict"].append(entry)
+        added.append(f"conflict {label(entry, '?')}")
     return new, candidate, added
 
 

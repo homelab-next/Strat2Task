@@ -6,7 +6,7 @@ by its number, and neither takes it off the list.
 
 from pathlib import Path
 
-from . import catalogue, confirm, documents, links, match, status, targets
+from . import catalogue, confirm, conflicts, documents, links, match, status, targets
 from .chain import Chain
 from .checks import tables
 from .model import KIND_LIBRARY, RANK, Refused, sort_key
@@ -99,6 +99,10 @@ def build(chain, catalogues, matches, accepts, records=None):
                   "in words the current version does not hold") for source in documents.stale_sources(chain, rid)]
         for kind, library, wanted, why in rows:
             found.setdefault((rid, kind, library, wanted), why)
+    for conflict in conflicts.found(chain, records.get("answers", [])):
+        if conflict["prevails"]["id"] is None:
+            found.setdefault((conflict["between"][0], "conflict", "", conflict["id"]),
+                             f"{', '.join(conflict['between'])} disagree and nobody has said which prevails")
     accepted = {key_of(e): {name: e[name] for name in ("by", "date", "why", "review_by")}
                 for e in accepts if e["by"] in chain.roles["people"]}
     ordered = sorted(found, key=lambda k: (sort_key(k[0]), k[1:]))
