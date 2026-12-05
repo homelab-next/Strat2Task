@@ -350,6 +350,10 @@ def load_chain(folder):
         if len(seen[rid]) > 1:
             problems.append(f"{rid[:40]}: id: used more than once, in {', '.join(sorted(seen[rid]))[:200]}")
     for kind in KINDS:
+        for record in chain[kind]:
+            for key in ("measure", "match"):            # the order of tables in a file means nothing
+                if isinstance(record.get(key), list):
+                    record[key].sort(key=canonical)
         chain[kind].sort(key=lambda r: (sort_key(record_id(r)), canonical(r)))
     return chain, problems
 

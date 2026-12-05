@@ -63,4 +63,5 @@ def _distance(a, b):
 def nearest(wanted, known, n=3):
     """The n known names closest to wanted by edit distance, ties by name. A hint for a message, never a substitute."""
     wanted = wanted[:100]
-    return sorted(known, key=lambda name: (_distance(wanted, name[:100]), name))[:n]
+    return sorted(known, key=lambda name: (_distance(wanted, name[:100]),
+                                          _distance(wanted.lower(), name[:100].lower()), name))[:n]

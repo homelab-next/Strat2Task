@@ -2,6 +2,7 @@
 
 import copy
 import json
+import tempfile
 from pathlib import Path
 
 from strat2task import sources as intake_, tomlout
@@ -156,3 +157,29 @@ def make_folder(tmp, sources=None, chain=None, roles=None, catalogues=None, reco
         for name, entries in records.items():
             (folder / "records" / f"{name}.toml").write_text(tomlout.dumps({name: entries}), encoding="utf-8")
     return folder
+
+
+def folder_in(case, **parts):
+    """make_folder in a temporary directory that the test case removes."""
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    return make_folder(tmp.name, **parts)
+
+
+def record(chain, rid):
+    return next(r for entries in chain.values() for r in entries if r["id"] == rid)
+
+
+CONFIRMED = ["S-01", "O-01", "E-01", "E-02", "T-01", "T-02", "T-03", "T-04"]      # all but T-05
+DATE = "2026-12-05"
+
+
+def confirm_example(folder, ids=CONFIRMED):
+    from strat2task import confirm
+    confirm.add(folder, list(ids), "a.rivera", DATE)
+    return folder
+
+
+def rewrite(folder, chain):
+    for kind, entries in chain.items():
+        (folder / "chain" / f"{kind}.toml").write_text(chain_toml(kind, entries), encoding="utf-8")
