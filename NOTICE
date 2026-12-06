@@ -3,3 +3,9 @@ Licensed under the Apache License, Version 2.0
 
 This project uses MITRE ATT&CK (Enterprise 20.1) technique IDs and names. The copyright statement MITRE requires, and
 the source file and its hash, are recorded in strat2task/data/attack_ids.json.
+
+MITRE ATT&CK(R) is a registered trademark of The MITRE Corporation, https://attack.mitre.org. Copyright 2015-2026, The MITRE
+Corporation. The MITRE Corporation grants a non-exclusive, royalty-free license to use ATT&CK for research, development
+and commercial purposes, provided any copy reproduces MITRE's copyright designation and this license.
+
+"© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
