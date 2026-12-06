@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import ask, catalogue, confirm, documents, export_case, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
+from . import ask, catalogue, confirm, documents, export_case, export_path, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import label as checks_label, show, strings, tables
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
@@ -595,6 +595,12 @@ def _export(args):
     task = _task_id(chain, args.id)
     _loaded(args.data, task)
     one = _built(args.data, chain, catalogues, [task])[0]
+    if args.executor == "path":
+        print(dumps(export_path.body(one)), end="")
+        print(export_path.command(one))
+        for line in export_path.report(one):
+            print(line, file=sys.stderr)
+        return 0
     for path in export_case.write(one, _elsewhere(args), args.allow_repo):
         print(f"written  {path.name}")
     for line in export_case.report(one):
@@ -696,6 +702,8 @@ def _parser():
     for_case.add_argument("id", help="a task, or TK-<task id>")
     for_case.add_argument("--out", required=True, help="a folder outside every repository")
     for_case.add_argument("--allow-repo", action="store_true", help="write into a repository: an invented example only")
+    targets_.add_parser("path", help="print the body of PATH's explore request and its command line").add_argument(
+        "id", help="a task, or TK-<task id>")
     one = command("get", _get, "one section of a record or a tasking")
     one.add_argument("id", help="a chain record, or TK-<task id>")
     one.add_argument("--section", choices=render.SECTIONS, default="summary")

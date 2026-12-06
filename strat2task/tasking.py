@@ -8,7 +8,7 @@ import json
 import re
 import shlex
 
-from . import __version__, checks, conflicts, documents, export_case, gaps, links, match, prompt, sources, status, targets
+from . import __version__, checks, conflicts, documents, export_case, export_path, gaps, links, match, prompt, sources, status, targets
 from .checks import strings, tables
 from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash_of, sort_key
 
@@ -156,7 +156,13 @@ def _gate(state):
 
 def _for(tasking):
     """What the tasking gives each executor that takes more than the tasking itself, or why it gives nothing."""
-    out = {"path": None, "path_reason": "the export for PATH is not built yet"}
+    out = {}
+    try:
+        out["path"] = {"body": export_path.body(tasking), "command": export_path.command(tasking),
+                       "not_written": export_path.report(tasking)}
+        out["path_reason"] = None
+    except Refused as error:
+        out["path"], out["path_reason"] = None, str(error)
     try:
         out["case"] = {"objective": export_case.objective(tasking), "start": export_case.start(tasking),
                        "not_written": export_case.report(tasking)}

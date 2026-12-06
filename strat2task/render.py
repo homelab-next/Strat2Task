@@ -5,7 +5,7 @@ from .checks import label, show, strings, tables
 from .model import dumps
 from .prompt import LEAD, SEEN, conflict_lines, held, target_text, to_heed
 
-SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case")
+SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case", "path")
 RECORD_SECTIONS = ("summary", "trace", "measures", "gaps")
 MAX_ANSWER = 60_000
 _CUT = f"\n[cut at {MAX_ANSWER} characters; the tasking JSON holds all of it]\n"
@@ -132,6 +132,13 @@ def _case(tasking):
             *dumps(found["start"]).rstrip("\n").split("\n"), *found["not_written"]]
 
 
+def _path(tasking):
+    found = tasking["for"]["path"]
+    if found is None:
+        return [f"no export for PATH: {tasking['for']['path_reason']}"]
+    return [*dumps(found["body"]).rstrip("\n").split("\n"), found["command"], *found["not_written"]]
+
+
 def text(tasking, section):
     """One section of a tasking, after its status line."""
     if section == "summary":
@@ -148,6 +155,8 @@ def text(tasking, section):
         body = tasking["prompt"].rstrip("\n").split("\n")
     elif section == "case":
         body = _case(tasking)
+    elif section == "path":
+        body = _path(tasking)
     elif section == "conflicts":
         body = [line for conflict in tasking["conflicts"] for line in conflict_lines(conflict)] or ["none"]
     else:
