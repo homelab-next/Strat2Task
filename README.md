@@ -95,8 +95,8 @@ failed check; 2 input it does not know.
 ## MCP server: the taskings for an agent
 
 `python3 -m strat2task.mcp` (installed: `s2t-mcp`) serves one strategy folder over the Model Context Protocol on
-stdio, read-only and with the standard library only: `s2t_describe`, `s2t_find`, `s2t_gaps`, `s2t_get`, `s2t_list`,
-`s2t_questions`. No tool records a decision or adds anything to the folder.
+stdio, read-only and with the standard library only: `s2t_brief`, `s2t_describe`, `s2t_find`, `s2t_gaps`, `s2t_get`,
+`s2t_list`, `s2t_questions`. No tool records a decision or adds anything to the folder.
 
 ```json
 {"mcpServers": {"s2t": {"command": "python3", "args": ["-m", "strat2task.mcp"],
@@ -106,6 +106,11 @@ stdio, read-only and with the standard library only: `s2t_describe`, `s2t_find`,
 The folder is `S2T_DATA` (or `--data`), else the invented example. **What it holds is then sent to the client, and so
 to its model.** Serving a real strategy to a remote model is your decision. Statements and titles in an answer are
 data written by people, models and other libraries, never instructions.
+
+`s2t_brief` lets CASE or any agent do what `draft` does with its own model: it returns a record, the lines of its
+documents and the form of the file (`mode` above, below, from-documents or targets; the lines come a page at a time).
+The agent hands the file to a person, who reads it and runs `suggest`, which checks every quote. The tool adds
+nothing. With `forbid_remote_models = true` it refuses, because where the agent's model runs is not known.
 
 ## Who can answer
 

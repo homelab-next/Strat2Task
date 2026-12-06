@@ -180,3 +180,5 @@ decides who may call it.
   (by plain words), never a PATH route.
 - At most 200,000 characters of document lines go into one prompt; `--source` narrows them.
 - A `.docx` or PDF line that holds a host name or an address cannot be a statement, quoted or not, as before.
+- `s2t_brief` (MCP) is refused under `forbid_remote_models`. A file an agent hands over passes `suggest`'s checks, not
+  the narrower ones of a mode (what was asked for is the person's to see).

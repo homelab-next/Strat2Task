@@ -8,7 +8,7 @@ Nothing here records anything a person decides.
 
 from dataclasses import dataclass
 
-from . import catalogue, documents, reply, sources, status, suggest, targets
+from . import catalogue, contract, documents, reply, sources, status, suggest, targets
 from .chain import Chain
 from .checks import MODEL, label, show, strings, tables
 from .model import (CAPS, KINDS, LEVEL_OF, LIBRARIES, PREFIX, RANK, SCHEMAS, TASK_KINDS, Refused, canonical, sort_key)
@@ -18,6 +18,7 @@ LEVELS = tuple(LEVEL_OF[kind] for kind in KINDS)                # strategic, ope
 KIND_OF = {level: kind for kind, level in LEVEL_OF.items()}
 MAX_LINES_TEXT = 200_000            # characters of document lines one brief may hold
 CANDIDATES = 12                     # per library
+PAGE_TEXT = 30_000                  # characters of lines in one answer to an agent
 _NOT_DRAFTED = ("by", "was", "was_author", "derived", "owner_role", "period", "ref")
 
 
@@ -239,6 +240,41 @@ def line_text(brief, start=0, size=None):
     """"S1:L3 | words" for the lines of the documents shown, from the start-th."""
     shown = brief.lines[start:] if size is None else brief.lines[start:start + size]
     return "\n".join(f"{locator} | {text}" for locator, text in shown) or "none"
+
+
+def answer(folder, mode, rid=None, level=None, down_to=None, start=0, size=200):
+    """The brief as a Reply for an agent that drafts for itself: the rules and the form, the records, and one page of
+    the document lines. Refused where roles.toml says forbid_remote_models: where that agent's model runs is not
+    known here."""
+    asked = build(folder, mode, rid, level, down_to)
+    chain = asked.chain
+    if chain.roles["forbid_remote_models"]:
+        raise Refused("roles.toml says forbid_remote_models, and where your model runs is not known, so no document "
+                      "line is handed out; a person runs s2t draft with a model on their machine")
+    page, used = [], 0
+    for locator, text in asked.lines[start:start + size]:
+        used += len(text)
+        if page and used > PAGE_TEXT:
+            break
+        page.append({"locator": locator, "text": text})
+    more = max(len(asked.lines) - start - len(page), 0)
+    record, state, head = None, None, "status: none (no one record is asked about)"
+    if rid is not None:
+        state = status.of(chain, status.records(chain.folder), rid)
+        record = {"id": rid, "kind": chain.kind(rid), "statement": chain.record(rid)["statement"], "status": state}
+        head = f"status: {state} (chain)"
+    form, around = rules(asked), context(asked)
+    hand = ("Save your answer as a file and give it to a person, who reads it and runs: s2t suggest FILE. This server "
+            "adds nothing to the folder.")
+    lines = [head, form, hand, "", around, "", "DOCUMENT LINES",
+             *(f"{one['locator']} | {one['text']}" for one in page)]
+    if more:
+        lines.append(f"and {more} more lines: ask again with offset {start + len(page)}")
+    data = {"id": rid, "mode": mode, "level": level, "kinds": list(asked.kinds), "documents": list(asked.documents),
+            "record": record, "rules": f"{form}\n\n{hand}", "context": around, "lines": page,
+            "total": len(asked.lines), "more": more}
+    trust = None if state is None else contract.trust(state, None, head)
+    return reply.Reply("brief", lines, data, trust, cut=more > 0)
 
 
 # -- what comes back ---------------------------------------------------------------------------------------------------
