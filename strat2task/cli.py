@@ -11,7 +11,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import (ask, confirm, contract, describe, documents, export_case, export_path, gaps, links, migrate, outcome,
+from . import (adapters, ask, confirm, contract, describe, documents, export_case, export_path, gaps, links, migrate, outcome,
                questions, render, reply, sources, status, suggest)
 from .chain import Chain
 from .checks import show
@@ -495,6 +495,16 @@ def _hunt_outcome(args, chain, catalogues):
     return 0 if found else 1
 
 
+def _snapshot(args):
+    if args.library == "diff":
+        lines, vanished = adapters.diff(args.data, Path(args.old), Path(args.new))
+        print("\n".join(lines))
+        return 1 if vanished else 0
+    path = adapters.copy(_writable(args.data), args.library, Path(args.source), args.date)
+    print(f"written  catalogues/{path.name}")
+    return 0
+
+
 def _get(args):
     return _say(args, reply.get(args.data, args.id, args.section))
 
@@ -581,6 +591,15 @@ def _parser(kind=argparse.ArgumentParser):
     for_case.add_argument("--allow-repo", action="store_true", help="write into a repository: an invented example only")
     targets_.add_parser("path", help="print the body of PATH's explore request and its command line").add_argument(
         "id", help="a task, or TK-<task id>")
+    taken_from = command("snapshot", _snapshot, "take a library's snapshot into catalogues/, or compare two")
+    which = taken_from.add_subparsers(dest="library", required=True)
+    for name in ("hunt",):
+        own = which.add_parser(name, help=f"check and copy what `{name} catalogue --json` wrote")
+        own.add_argument("--from", dest="source", required=True, help="the file it wrote")
+        own.add_argument("--date", required=True, help="the day it was taken, YYYY-MM-DD")
+    compared = which.add_parser("diff", help="what of this chain changes from one snapshot file to another")
+    compared.add_argument("old")
+    compared.add_argument("new")
     runs = command("outcome", _outcome, "what a run of a tasking recorded; reads only").add_subparsers(
         dest="action", required=True)
     runs.add_parser("new", help="print an s2t-outcome/1 of a task to fill in").add_argument("id")
