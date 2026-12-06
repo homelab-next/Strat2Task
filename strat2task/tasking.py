@@ -180,7 +180,8 @@ def build(chain, records_, catalogues, task_id):
         "id": f"TK-{task_id}",
         "header": {"task_sha256": chain.sha256(task_id), "s2t_version": __version__,
                    "attack_version": json.loads(checks.ATTACK_IDS.read_text(encoding="utf-8"))["attack_version"],
-                   "snapshots": {name: {"sha256": c.sha256, "taken": c.taken, "version": c.version}
+                   "snapshots": {name: {"sha256": c.sha256, "content_sha256": c.content_sha256, "taken": c.taken,
+                                        "version": c.version}
                                  for name, c in sorted(catalogues.items())}},
         "status": state,
         "confirmed_by": status.confirmed_by(chain, records_, task_id),

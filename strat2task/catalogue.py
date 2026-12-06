@@ -111,6 +111,7 @@ class Catalogue:
         self.vocab = {k: v for k, v in data["vocab"].items() if k in _VOCAB}
         self.taken = data.get("taken", "undated")
         self.sha256 = sha256(data)
+        self.content_sha256 = data["content_sha256"]          # the library's own, which a later date does not change
         self._items = {item["id"]: {k: v for k, v in item.items() if k in _KEPT} for item in data["items"]}
 
     def item(self, item_id):
