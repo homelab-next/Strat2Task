@@ -97,7 +97,11 @@ class Rules(unittest.TestCase):
         self.refused(["E-03", "suggested.toml"], record=dict(support.E3, basis="proposed"))
         task = dict(support.T6, id="T-07", basis="inferred", author=support.MODEL)
         del task["match"]
-        self.refused(["T-07", "basis"], record=task, kind="task", link=False)
+        task["measure"] = [{k: v for k, v in task["measure"][0].items() if not k.startswith("target")}]
+        self.refused(["T-07", "link"], record=task, kind="task", link=False)
+        # downward: an inferred record may hang from what is above it, a task too
+        self.assertEqual(self.problems(record=dict(task, creates=["E-01"]), kind="task", link=False), [])
+        self.assertEqual(self.problems(record=dict(support.E3, supports=["O-01"]), link=False), [])
 
     def test_an_inferred_strategy_and_never_a_proposed_one(self):
         strategy = {"id": "S-02", "statement": "Servers are kept in a known state.", "basis": "inferred",

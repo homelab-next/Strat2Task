@@ -57,7 +57,7 @@ _KEYS = {
     "strategy": ("id statement basis", "at by author owner_role period was was_author ref"),
     "objective": ("id statement basis", "supports at by derived author owner_role csf measure was was_author ref"),
     "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack was was_author ref"),
-    "task": ("id statement role kind basis measure", "creates conditions asked at by author match ref"),
+    "task": ("id statement role kind basis measure", "creates conditions asked at by author match ref was was_author"),
 }
 _MEASURE = ("id kind question indicator", "target target_by target_why recorded_by")
 _MATCH = ("library", "id platform section starts goals")
@@ -314,11 +314,12 @@ def _nesting_problems(chain):
 
 
 def _inferred_problems(chain, kind_of):
-    """An inferred record hangs over something: at least one link from an existing record beneath it."""
-    below = {parent for child, parent, _ in declarations(chain)
-             if child in kind_of and parent in kind_of and RANK[kind_of[child]] < RANK[kind_of[parent]]}
-    return [f"{label(r, kind)}: link: an inferred record needs a [[link]] from a record beneath it"
-            for kind in KINDS for r in chain[kind] if r.get("basis") == "inferred" and record_id(r) not in below]
+    """An inferred record hangs somewhere: a link from an existing record beneath it, or to one above it."""
+    joined = {one for child, parent, _ in declarations(chain)
+              if child in kind_of and parent in kind_of and may_link(kind_of[child], kind_of[parent])
+              for one in (child, parent)}
+    return [f"{label(r, kind)}: link: an inferred record needs a link from a record beneath it or to one above it"
+            for kind in KINDS for r in chain[kind] if r.get("basis") == "inferred" and record_id(r) not in joined]
 
 
 def _link_problems(chain, kind_of, effects):
@@ -443,9 +444,10 @@ def _origin_problems(name, suggested, data):
                 continue
             who = label(record, kind)
             retyped = "was" in record and "was_author" in record and record.get("basis") == "asserted"
-            if suggested and not (record.get("basis") == "inferred" or retyped):
-                out.append(f"{who}: basis: chain/{SUGGESTED} holds only inferred records and what a person retyped of "
-                           "one")
+            quoted = record.get("basis") == "cited" and bool(MODEL.fullmatch(str(record.get("author", ""))))
+            if suggested and not (record.get("basis") == "inferred" or quoted or retyped):
+                out.append(f"{who}: basis: chain/{SUGGESTED} holds only a model's inferred or cited records and what a "
+                           "person retyped of one")
             if not suggested and (record.get("basis") == "inferred" or "was" in record or "was_author" in record):
                 out.append(f"{who}: basis: an inferred record stands only in chain/{SUGGESTED}, not in {name}")
     for table, who in (("link", "child"), ("conflict", "id")):

@@ -64,12 +64,26 @@ class Suggest(unittest.TestCase):
         self.refused({**good, "effect": [dict(support.E3, measure=[measure])]}, "E-03")
         self.refused({"link": [{"child": "T-06", "parent": "E-01"}]}, "T-06")
         self.refused({"link": [{"child": "T-06", "parent": "E-01", "author": "person:a.rivera"}]}, "T-06")
-        self.refused({"task": [support.T6]}, "task")
+        self.refused({"task": [support.T6]}, "T-06")            # a task of a person's basis
         self.refused({"confirm": [{"id": "T-06"}]}, "confirm")
         self.refused({"link": [{"child": "T-06", "parent": "E-09", "author": support.MODEL}]}, "E-09")
         self.refused(support.suggestions("effect"), "E-03")
         self.refused({}, "nothing")
         self.refused({"effect": "x"}, "effect")
+
+    def test_a_quoted_record_and_a_task_beneath(self):
+        quoted = {"id": "O-03", "supports": ["S-01"], "basis": "cited", "at": ["S1:L4"], "author": support.MODEL,
+                  "statement": "We must know within one working day when a workstation runs code we did not approve."}
+        below = {"id": "T-07", "creates": ["E-01"], "statement": "Hunt for new services.", "role": "PD-WRL-006",
+                 "kind": ["hunt"], "basis": "inferred", "author": support.MODEL,
+                 "measure": [{"id": "runs", "kind": "mop", "question": "Run?", "indicator": "runs per week"}]}
+        self.refused({"objective": [dict(quoted, statement="Words nobody wrote.")]}, "O-03", "literal quote")
+        self.refused({"objective": [dict(quoted, at=["S1:L99"])]}, "O-03", "S1:L99")
+        self.refused({"objective": [dict(quoted, derived=True)]}, "O-03", "derived")
+        self.refused({"task": [dict(below, at=["S1:L3"])]}, "T-07", "cites nothing")
+        self.assertEqual(len(suggest.add(self.folder, {"objective": [quoted], "task": [below]})), 2)
+        self.assertEqual(Chain(self.folder).problems, [])
+        self.assertEqual(confirm.read(self.folder) + links.read(self.folder), [])
 
     def test_the_command(self):
         path = self.folder.parent / "ideas.toml"

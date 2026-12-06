@@ -11,8 +11,8 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import (adapters, ask, confirm, contract, describe, documents, export_case, export_path, gaps, links, migrate, outcome,
-               questions, render, reply, sources, status, suggest)
+from . import (adapters, ask, brief, confirm, contract, describe, documents, draft, export_case, export_path, gaps, links,
+               llm, migrate, outcome, questions, render, reply, sources, status, suggest)
 from .chain import Chain
 from .checks import show
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, UnknownId, UnknownSection, dumps, sort_key
@@ -263,6 +263,15 @@ def _link(args):
 def _suggest(args):
     added = suggest.add(_writable(args.data), suggest.parse(args.file))
     print("\n".join(["added to chain/suggested.toml, not accepted:", *added]) if added else "nothing new to add")
+    return 0
+
+
+def _draft(args):
+    asked = brief.build(args.data, args.mode, getattr(args, "id", None), getattr(args, "level", None),
+                        getattr(args, "down_to", None), args.source or ())
+    url = llm.DEFAULT_BASE_URL if args.base_url is None else args.base_url
+    path = draft.run(asked, url, args.model, _writable(Path(args.out)), args.token_env, args.timeout)
+    print(f"written  {path}\nnothing is in the chain: read it, then s2t suggest {path}; a person accepts with s2t ask")
     return 0
 
 
@@ -560,6 +569,27 @@ def _parser(kind=argparse.ArgumentParser):
     linked.add_argument("parent")
     linked.add_argument("--by", help="who you are (also S2T_BY, or the only person of roles.toml)")
     command("suggest", _suggest, "add what a model suggests, labelled, to chain/suggested.toml").add_argument("file")
+    modes_ = command("draft", _draft, "ask a model for a suggestions file; adds nothing to the chain").add_subparsers(
+        dest="mode", required=True)
+    helps = {"above": "the parents of a record", "below": "what serves a record",
+             "from-documents": "the records the documents of a level state", "targets": "targets for measures with none"}
+    for name in brief.MODES:
+        one = modes_.add_parser(name, help=helps[name])
+        if name in ("above", "below"):
+            one.add_argument("id")
+        elif name == "targets":
+            one.add_argument("id", nargs="?")
+        else:
+            one.add_argument("--level", required=True, choices=brief.LEVELS)
+        if name == "below":
+            one.add_argument("--down-to", choices=brief.LEVELS[1:], help="the lowest level to draft (default task)")
+        one.add_argument("--model", required=True, help="the model's id; it becomes the author of what it writes")
+        one.add_argument("--out", required=True, help="a folder outside the strategy folder")
+        one.add_argument("--base-url", help=f"an OpenAI-compatible endpoint up to /v1 (default {llm.DEFAULT_BASE_URL}, "
+                                            "this machine); another machine only when named here")
+        one.add_argument("--token-env", help="the environment variable that holds a bearer token for the endpoint")
+        one.add_argument("--timeout", type=float, default=600, help="seconds for one answer (default 600)")
+        one.add_argument("--source", action="append", help="show only this document (repeat for more)")
     asked = command("questions", _questions, "the open questions; reads only")
     asked.add_argument("--kind", choices=questions.QUESTION_KINDS)
     asked.add_argument("--under", help="only what concerns this record or something beneath it")

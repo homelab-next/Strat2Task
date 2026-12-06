@@ -678,8 +678,8 @@ Every link upward is now optional, and a link may reach any higher level.
   lives in `chain/suggested.toml`. Until a person answers it is shown as
   `O-09 [inferred by model:local-example, not accepted]` everywhere, **the gap `no-parent` beneath it stays open**,
   and it does not count as tracing. Accepted, it is the person's (`inferred by model:…, accepted by a.rivera`: the
-  origin is never erased). Rewritten, it is the person's assertion. A model may not infer a task; inference only goes
-  up. "A strategy is never written by a model" becomes: a strategy a model wrote is `inferred`, labelled, and roots
+  origin is never erased). Rewritten, it is the person's assertion. *(Amended by `decisions.md`: a model may also infer
+  downward, a task included; such a record names what it serves, and needs nothing beneath it.)* "A strategy is never written by a model" becomes: a strategy a model wrote is `inferred`, labelled, and roots
   nothing until a person takes it.
 
 **How a partial chain reads.** A tasking reports three separate things, never one word:
@@ -713,6 +713,9 @@ generated again and now read `traced to: strategy`. A tasking's hash changes bec
 (5.1) names the **task's own hash**, not the tasking's, and `exercised` survives the new parent.
 
 ### 11.6 Grounding, restated
+
+*(Amended by `decisions.md`.)* A suggested record is `cited` (a literal quote of the lines it names, never `derived`)
+or `inferred` (cites nothing). `s2t draft` and an agent given the same brief write nothing else.
 
 | Thing | A model may | Until a person answers |
 |---|---|---|

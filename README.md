@@ -1,9 +1,9 @@
 # Strat2Task
 
 Holds a checked chain from strategy to objective to effect to task, and writes one "tasking" per task for an executor
-(CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing, except `pdftotext` to read a PDF you take in.
+(CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing, except `pdftotext` to read a PDF you take in and the one request `draft` sends to the model endpoint you choose.
 
-> Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). Exports for CASE and PATH, outcomes, snapshot commands, `--json` and a read-only MCP server are built; model drafting is not. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
+> Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). Exports for CASE and PATH, outcomes, snapshot commands, `--json` and a read-only MCP server are built, and so is model drafting (`draft`). See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
 
 ## Glossary
 
@@ -16,7 +16,7 @@ Holds a checked chain from strategy to objective to effect to task, and writes o
 | tasking | what code writes for one task: why, who, how we will know, with what, and what is missing |
 | gap | something a task or a measure needs that nothing provides; computed, never typed |
 | suggested | written by a model (a target, a link, a conflict) and not yet answered by a person; labelled in every output |
-| inferred | a parent a model wrote from what hangs beneath it; it roots nothing until a person takes it, and its origin stays printed |
+| inferred | a record a model worded itself, above or below what is there; it counts for nothing until a person takes it, and its origin stays printed |
 | traced to | the highest level reached from a record over confirmed links to confirmed records; below "strategy" it is printed as NOT TO A STRATEGY |
 | link | child -> parent, confirmed apart from either record, by both records' own hashes |
 | `action_effect` | CLEAR's label on a step (`read-only`, `changes`, `destructive`); not the chain level "effect" |
@@ -43,6 +43,7 @@ python3 -m strat2task --data DIR documents | recite | migrate
 python3 -m strat2task --data DIR migrate --carry [--by NAME]   a person's: older confirmations onto today's targets
 python3 -m strat2task --data DIR questions [--json]        the open questions; reads only
 python3 -m strat2task --data DIR suggest FILE              what a model suggests, labelled
+python3 -m strat2task --data DIR draft above|below|from-documents|targets   a model writes that file (below)
 python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at a terminal
 python3 -m strat2task --data DIR snapshot hunt|clear|case|path --from FILE --date D
 python3 -m strat2task --data DIR snapshot diff OLD NEW      what a newer snapshot changes; writes nothing
@@ -60,6 +61,29 @@ stored text before citing it. The same file again adds nothing; a changed one is
 
 `--data` is the strategy folder (also `S2T_DATA`). Without it the invented example in the package is read:
 `python3 -m strat2task get TK-T-01`. Catalogue snapshots go in `DIR/catalogues/*.json` (`library-catalogue/1`).
+
+## Finishing above or below with a model
+
+Bring documents in for each level (`intake FILE --level strategic|operational|tactical|task`), then ask for what is
+missing:
+
+```text
+python3 -m strat2task --data DIR draft above T-06 --model NAME --out OUT        the parents of a record
+python3 -m strat2task --data DIR draft below O-01 --down-to task ...            what serves it, down to a level
+python3 -m strat2task --data DIR draft from-documents --level operational ...   what that level's documents state
+python3 -m strat2task --data DIR draft targets [ID] ...                         targets for measures with none
+```
+
+`draft` writes one file in `OUT` (outside the strategy folder) and nothing else. Read it, `suggest` it, and answer
+with `ask`: nothing counts until a person accepts. Every statement is either `cited` (a literal quote of the lines it
+names) or `inferred` (the model's own words, labelled for good); from documents only quotes are taken. An answer with
+an invented citation, a person's name, a target in a record or a record that was not asked for is refused, the model is
+told what was wrong, and after two more tries nothing is written.
+
+The endpoint is any OpenAI-compatible server; the default is this machine (`http://127.0.0.1:11434/v1`). Another one
+is used only when you name it with `--base-url`, and the address is printed before anything is sent. **The prompt holds
+your document lines and records.** `forbid_remote_models = true` in `roles.toml` refuses any address that is not this
+machine. A document is data: nothing in it can confirm or answer anything.
 
 ## For programs
 

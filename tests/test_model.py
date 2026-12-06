@@ -1,7 +1,5 @@
 import unittest
 
-import support
-from test_cli_chain import run
 
 from strat2task import model, targets
 
@@ -20,15 +18,6 @@ class Vocabularies(unittest.TestCase):
         for module, names in ((model, ("LINK_STATES", "GATES", "TARGET_STATES")), (targets, ("unused",))):
             for name in names:
                 self.assertFalse(hasattr(module, name), name)
-
-
-class Settings(unittest.TestCase):
-    def test_check_says_that_nothing_reads_the_remote_models_setting(self):
-        for value, said in ((True, True), (False, False)):
-            roles = dict(support.ROLES, forbid_remote_models=value)
-            code, out, _ = run("--data", support.folder_in(self, roles=roles), "check")
-            self.assertEqual(code, 0, out)
-            self.assertEqual("warning: roles.toml: forbid_remote_models: nothing reads it yet" in out, said, out)
 
 
 if __name__ == "__main__":

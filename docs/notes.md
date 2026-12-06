@@ -79,7 +79,7 @@ not know is still not marked `weak-item` (only those of `model.WEAK` are); the p
   "not built" (the tasking's `for` keys stay, as `s2t-tasking/2` removes no key).
 
 ## Left for later
-Task 22 (model drafting). The CLEAR and CASE adapters of Tasks 18 and 19 (below).
+The CLEAR and CASE adapters of Tasks 18 and 19 (below).
 
 ## Slices 2 and 3 (Tasks 12 to 21): readings, and where the plan could not be built as written
 - HUNT's `plan_sha256` is carried from its snapshot into `matches[]`; `outcome hunt` joins a `hunt-outcome/1` to the
@@ -171,3 +171,12 @@ decides who may call it.
 - Not read: headers, footers, footnotes, comments, pictures, charts. Text hidden by formatting is read like any other,
   so read the stored text. Word's list numbers are not in the file's text and are not made up.
 - `pdftotext` is run on standard input with a 60 second limit and no `-layout`, so two columns are not merged.
+
+## Drafting (Task 22, extended)
+- The model answers with the TOML `s2t suggest` takes, not locators alone: it copies the words and code checks the
+  quote, so a part of a numbered line can be a statement. Strategy, objective, effect and task alike.
+- `suggest` now takes `cited` records and tasks too; `chain/suggested.toml` may hold a model's `cited` record.
+- A draft takes no target inside a record and no `recorded_by`; a match is a library and an ID from the candidates
+  (by plain words), never a PATH route.
+- At most 200,000 characters of document lines go into one prompt; `--source` narrows them.
+- A `.docx` or PDF line that holds a host name or an address cannot be a statement, quoted or not, as before.

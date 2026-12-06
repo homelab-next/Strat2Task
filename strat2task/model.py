@@ -43,7 +43,7 @@ def once(records, key, compute):
 KINDS = ("strategy", "objective", "effect", "task")
 PREFIX = {"strategy": "S", "objective": "O", "effect": "E", "task": "T"}     # id: <P>-<2 to 4 digits>
 BASIS = {"strategy": ("cited", "asserted", "inferred"), "objective": ("cited", "asserted", "proposed", "inferred"),
-         "effect": ("cited", "asserted", "proposed", "inferred"), "task": ("cited", "asserted", "proposed")}
+         "effect": ("cited", "asserted", "proposed", "inferred"), "task": ("cited", "asserted", "proposed", "inferred")}
 EFFECT_KINDS = ("desired", "undesired")
 TASK_KINDS = ("hunt", "respond", "investigate", "route", "harden", "assess", "other")
 LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")

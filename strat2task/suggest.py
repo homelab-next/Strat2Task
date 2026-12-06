@@ -1,5 +1,5 @@
-"""What a model may add to a chain, all of it labelled until a person answers: inferred parents, links, targets,
-conflicts.
+"""What a model may add to a chain, all of it labelled until a person answers: records it quotes from a document (cited)
+or words itself (inferred), links, targets, conflicts.
 
 Only chain/suggested.toml is written. Every entry names its model; nothing here says "asserted", names a person,
 confirms or answers, and nothing here can: this module imports none of what does.
@@ -14,15 +14,15 @@ from .chain import Chain
 from .checks import MODEL, label, show
 from .model import SCHEMAS, Refused, canonical, sort_key
 
-RECORDS = ("strategy", "objective", "effect")           # inference only goes up, so never a task
+RECORDS = ("strategy", "objective", "effect", "task")
 TABLES = (*RECORDS, "link", "target", "conflict")
-_NEVER = ("at", "by", "was", "was_author")
+_NEVER = ("by", "was", "was_author", "derived")        # derived would loosen the quote check
 
 
 def render(data):
     """The TOML of a suggestions file or of chain/suggested.toml: a fixed order of tables."""
     out = [f"schema = {tomlout._string(SCHEMAS['chain'], 'schema')}"]
-    for name in ("strategy", "objective", "effect", "task", *checks.EXTRA):
+    for name in (*RECORDS, *checks.EXTRA):
         for table in data.get(name, []):
             subs = {k: v for k, v in table.items() if isinstance(v, list) and v and isinstance(v[0], dict)}
             plain = {k: v for k, v in table.items() if k not in subs}
@@ -47,7 +47,7 @@ def current(folder):
         return {}
     data = parse(path)
     if data.pop("schema", None) != SCHEMAS["chain"] or not all(
-            key in ("task", *RECORDS, *checks.EXTRA) and isinstance(value, list)
+            key in (*RECORDS, *checks.EXTRA) and isinstance(value, list)
             and all(isinstance(v, dict) for v in value) for key, value in data.items()):
         raise Refused(f"chain/{checks.SUGGESTED}: not what code writes; it is not rewritten")
     return data
@@ -81,8 +81,10 @@ def problems(data, chain):
             if _says_person(entry):
                 out.append(f"{name}: a suggestion names no person")
             if key in RECORDS:
-                if entry.get("basis") != "inferred":
-                    out.append(f"{name}: basis: a suggested record is inferred")
+                if entry.get("basis") not in ("cited", "inferred"):
+                    out.append(f"{name}: basis: a suggested record is cited (a literal quote) or inferred")
+                if entry.get("basis") == "inferred" and "at" in entry:
+                    out.append(f"{name}: at: an inferred record cites nothing")
                 if not (isinstance(entry.get("author"), str) and MODEL.fullmatch(entry["author"])):
                     out.append(f"{name}: author: not model:<name>")
                 out += [f"{name}: {k}: a suggested record has none" for k in _NEVER if k in entry]
@@ -160,8 +162,15 @@ def _checked(chain, data, folder):
     return set(checks.chain_problems(data, chain.roles)) | set(grounding.problems(data, chain.manifest, folder, chain.roles))
 
 
-def add(folder, data):
-    """Merge a suggestions file into chain/suggested.toml; a line per entry newly added. One bad entry adds nothing."""
+def _nothing(wrong):
+    error = Refused("nothing added: " + "; ".join(wrong[:5]))
+    error.lines = list(wrong)
+    raise error
+
+
+def prepare(folder, data):
+    """(what chain/suggested.toml would hold, a line per entry newly added), every check made; writes nothing. A
+    Refused has every problem as its lines. One bad entry refuses all."""
     folder = Path(folder)
     chain = Chain(folder)
     wrong = problems(data, chain)
@@ -171,18 +180,25 @@ def add(folder, data):
         except (TypeError, ValueError):
             wrong = ["suggestions: holds a value that is not text, a list or a table"]
     if wrong:
-        raise Refused("nothing added: " + "; ".join(wrong[:5]))
+        _nothing(wrong)
     new, candidate, added = _merge(chain, current(folder), data)
     if not added:
-        return []
+        return {}, []
     try:
         broken = _checked(chain, candidate, folder) - _checked(chain, chain.data, folder)
         text = render(_order(new))
     except (TypeError, AttributeError) as error:
         raise Refused(f"nothing added: a value of the wrong shape ({str(error)[:100]})") from None
     if broken:
-        raise Refused("nothing added: " + "; ".join(sorted(broken)[:5]))
+        _nothing(sorted(broken))
     if len(text.encode("utf-8")) > checks.MAX_FILE:
         raise Refused(f"nothing added: chain/{checks.SUGGESTED} would be over {checks.MAX_FILE} bytes")
-    write(folder, _order(new))
+    return _order(new), added
+
+
+def add(folder, data):
+    """Merge a suggestions file into chain/suggested.toml; a line per entry newly added. One bad entry adds nothing."""
+    new, added = prepare(folder, data)
+    if added:
+        write(Path(folder), new)
     return added

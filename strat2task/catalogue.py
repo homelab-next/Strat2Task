@@ -120,6 +120,10 @@ class Catalogue:
         """The item of exactly this ID, or None."""
         return self._items.get(item_id)
 
+    def titles(self):
+        """(ID, title) of every item."""
+        return [(item_id, item["title"]) for item_id, item in self._items.items()]
+
     def nearest(self, item_id, n=3):
         return nearest(item_id, self._items, n)
 

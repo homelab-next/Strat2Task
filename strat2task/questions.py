@@ -83,11 +83,11 @@ def _record_questions(chain, records, standing, rid):
     if record.get("basis") == "inferred":
         key = record_key(chain, "parent", rid)
         if not _skipped(chain, answers, key, level):
-            hung = ", ".join(chain.children(rid))
+            hung = f"from {', '.join(chain.children(rid))}" if chain.children(rid) else \
+                f"under {', '.join(chain.parents(rid))}"
+            origin = f"inferred by {record['author']} {hung}"
             yield _question("parent", key, [rid], rid, f"Is this yours? {_words(chain, records, rid)}",
-                            [f"inferred by {record['author']} from {hung}", *target_lines(chain, rid), *below, *above],
-                            EVERY,
-                            record["statement"], f"inferred by {record['author']} from {hung}")
+                            [origin, *target_lines(chain, rid), *below, *above], EVERY, record["statement"], origin)
         return
     key = record_key(chain, "confirm", rid)
     if not _skipped(chain, answers, key, level):

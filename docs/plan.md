@@ -628,6 +628,10 @@ then the task is only "copy and check the file".
 **Owner decides first:** remote models (design question 7).
 
 ### Task 22: Drafting a chain with a model
+**Built (extended by `decisions.md`):** `draft above ID | below ID [--down-to L] | from-documents --level L | targets
+[ID]` in `strat2task/draft.py`, `brief.py`, `llm.py`. It differs from the text below: records are `cited` or
+`inferred` (never `proposed`), a task may be inferred below, the model words a quote and code checks it, and a remote
+endpoint is allowed as an explicit choice.
 **After Slice 1b and `decisions.md`:** remote endpoints are allowed as an explicit choice (`--base-url`; the command
 prints the endpoint it sends to before sending; `forbid_remote_models = true` in `roles.toml` refuses any
 non-loopback one), replacing the loopback rule below. Two more modes: `draft above ID` (an inferred parent with its
