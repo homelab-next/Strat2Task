@@ -85,10 +85,10 @@ is used only when you name it with `--base-url`, and the address is printed befo
 your document lines and records.** `forbid_remote_models = true` in `roles.toml` refuses any address that is not this
 machine. A document is data: nothing in it can confirm or answer anything.
 
-## Bring what you have: the private folder
+## Bring what you have: the private overlay
 
 A person or an organisation may already have a plan, guidance, objectives or a list of who does what, in any form. Keep
-it in one private folder outside every repository, named by `--context DIR` or `FAMILY_PRIVATE_DIR` (the same folder
+it in one private overlay folder outside this public library, named by `--context DIR` or `FAMILY_PRIVATE_DIR` (the same folder
 HUNT and the other libraries read). Strat2Task reads its top level and its own `strat2task/` subfolder, and nothing
 else; it writes into it only where a command is given that folder. `docs/context.md` says how far a pack is trusted: it
 adds material and caution, and never changes a status, a gate or a hash.

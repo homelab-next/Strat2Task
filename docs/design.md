@@ -870,4 +870,4 @@ proposed`.
    deployment may forbid remote endpoints by setting.
 8. **The word "effect".** Default: Strat2Task keeps it for the chain level and uses `action_effect` for CLEAR's
    label; the siblings are not renamed.
-9. **Licence and visibility.** Default: Apache-2.0, private repository to start, as CLEAR.
+9. **Licence and visibility.** Apache-2.0, a public library, as HUNT and CLEAR; owner-specific data lives in a separate private overlay (`FAMILY_PRIVATE_DIR` or `--context`).

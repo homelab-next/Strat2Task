@@ -2,7 +2,7 @@
 
 Dated 2026-12-05.
 
-- Name `Strat2Task`, package `strat2task`, command `s2t`; its output is a "tasking". Apache-2.0, private repository.
+- Name `Strat2Task`, package `strat2task`, command `s2t`; its output is a "tasking". Apache-2.0, a public library; owner-specific data lives in a separate private overlay (`FAMILY_PRIVATE_DIR` or `--context`).
 - HUNT and CLEAR publish `catalogue --json`; adapters bridge libraries that do not yet.
 - Levels map to CASE as: strategic = strategy, operational = objective, tactical = effect, task = task.
 - Roles are NICE work-role IDs plus `roles.toml`. Leaders confirm strategy and objectives; at home one person may hold every role.
