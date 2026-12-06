@@ -98,6 +98,8 @@ def _context_commands():
         {"name": "context check", "emits": answer, "arguments": ["dir", "file"],
          "example": ["context", "check", good, "tests/fixtures/context/good-proposal.toml", "--json"]},
         {"name": "context show", "emits": answer, "arguments": ["dir"], "example": ["context", "show", good, "--json"]},
+        {"name": "context export", "emits": answer, "arguments": ["date", "out"],
+         "example": [*_EXAMPLE, "context", "export", "--date", "2026-12-06", "--json"]},
     ]
 
 

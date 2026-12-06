@@ -176,6 +176,68 @@
    "str"
   ]
  },
+ "library-answer/1 context export": {
+  "": [
+   "dict"
+  ],
+  "command": [
+   "str"
+  ],
+  "cut": [
+   "bool"
+  ],
+  "data": [
+   "dict"
+  ],
+  "data.exported": [
+   "int"
+  ],
+  "data.left": [
+   "list"
+  ],
+  "data.left[]": [
+   "dict"
+  ],
+  "data.left[].id": [
+   "str"
+  ],
+  "data.left[].why": [
+   "str"
+  ],
+  "data.left_out": [
+   "int"
+  ],
+  "data.text": [
+   "str"
+  ],
+  "data.written": [
+   "NoneType"
+  ],
+  "library": [
+   "str"
+  ],
+  "notes": [
+   "list"
+  ],
+  "notes[]": [
+   "str"
+  ],
+  "ok": [
+   "bool"
+  ],
+  "private": [
+   "bool"
+  ],
+  "schema": [
+   "str"
+  ],
+  "trust": [
+   "NoneType"
+  ],
+  "version": [
+   "str"
+  ]
+ },
  "library-answer/1 context new": {
   "": [
    "dict"

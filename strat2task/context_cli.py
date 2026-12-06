@@ -17,7 +17,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import __version__, catalogue, checks, context, contract, describe, office, sources
+from . import __version__, catalogue, checks, context, context_export, contract, describe, office, sources
 from .model import LEVELS, Refused
 
 COMMAND = "context"
@@ -296,7 +296,7 @@ def accept(args, vocab):
 
 
 ACTIONS = {"new": new, "intake": intake, "candidates": candidates, "brief": brief, "check": check, "show": show,
-           "accept": accept}
+           "accept": accept, "export": context_export.run}
 
 
 # ---- as text
@@ -324,6 +324,8 @@ def text_of(action, data):
         lines += [f"unmapped {u['value']}: nearest {', '.join(u['nearest']) or 'none'}" for u in data["unmapped"]]
         lines += [f"not accounted for: {c['kind']} {c['value']} at {c['at']}" for c in data["coverage"]]
         return "\n".join(lines or ["nothing to check"])
+    if action == "export":
+        return f"written  {data['written']}" if data["written"] else data["text"].rstrip("\n")
     if action == "accept":
         return "accepted: " + (", ".join(data["accepted"]) or "nothing")
     return ""
@@ -334,7 +336,7 @@ def run(args, emit):
     action = args.action
     command = f"{COMMAND} {action}"
     try:
-        vocab = vocab_of(args.data) if action not in ("new", "intake") else None
+        vocab = vocab_of(args.data) if action not in ("new", "intake", "export") else None
         data, notes, code = ACTIONS[action](args, vocab)
     except Refused as error:
         if args.json:

@@ -672,9 +672,14 @@ def _parser(kind=argparse.ArgumentParser):
                        ("brief", "a library-brief/1 for an interpreter, for one part"),
                        ("check", "check context.toml, or a proposal FILE, item by item"),
                        ("show", "the pack as Strat2Task reads it"),
-                       ("accept", "a person's act: record an acceptance of items, by hash")):
+                       ("accept", "a person's act: record an acceptance of items, by hash"),
+                       ("export", "the objectives of the chain's confirmed records, as a pack's objectives part")):
         step = steps.add_parser(name, help=text)
         step.add_argument("--json", action="store_true", help="as a library-answer/1")
+        if name == "export":
+            step.add_argument("--date", required=True, help="YYYY-MM-DD, written as as_of; no clock is read")
+            step.add_argument("--out", help="a file outside every repository (default: standard output)")
+            continue
         if name == "new":
             step.add_argument("--mode", help="a proposal for one part: " + ", ".join(describe.CONTEXT_MODES))
             continue
