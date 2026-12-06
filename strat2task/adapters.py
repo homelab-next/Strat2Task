@@ -1,6 +1,6 @@
 """Catalogue snapshots into the strategy folder, and what a newer one would change.
 
-A library that writes its own catalogue (`<command> catalogue --json`) is taken as it is: a person or a host runs that
+A library that writes its own catalogue (`<command> catalogue --json`) is taken as it is (PATH's is restated): a person or a host runs that
 command, since Strat2Task starts nothing, and gives the file here to be checked and copied. Files are only read; the
 only thing written is catalogues/<library>.json of the strategy folder.
 """
@@ -11,7 +11,31 @@ from pathlib import Path
 from . import catalogue, gaps, match, sources, status
 from .chain import Chain
 from .confirm import check_date
-from .model import Refused, dumps
+from .model import SCHEMAS, Refused, dumps, sha256
+
+
+def _from_path(data):
+    """PATH's own catalogue (0.17.0: no vocab; items with no sections or status; its types as items; an ID unique only
+    within its kind) as a snapshot this reader takes. Its own content_sha256 is checked first and kept as
+    source_content_sha256. Anything else is returned as it is, for the check to judge."""
+    if not isinstance(data, dict) or "vocab" in data or data.get("library") != "path" \
+            or data.get("schema") != SCHEMAS["catalogue"]:
+        return data
+    items = data.get("items")
+    if data.get("content_sha256") != sha256({k: v for k, v in data.items() if k not in catalogue._UNHASHED}):
+        raise Refused("content_sha256: not the hash of this file")
+    if not isinstance(items, list) or not all(
+            isinstance(i, dict) and all(isinstance(i.get(k), str) for k in ("id", "kind", "title", "sha256"))
+            for i in items):
+        raise Refused("an item has no id, kind, title or sha256: not PATH's catalogue as this adapter knows it")
+    types = sorted({i["id"] for i in items if i["kind"] == "type"})
+    if not types:
+        raise Refused("no item of the kind type, so no types: not PATH's catalogue as this adapter knows it")
+    # a match names an inventory, a pivot or a playbook; a source may share its inventory's ID and is not matched
+    kept = [{**i, "sections": [], "status": "listed"} for i in items if i["kind"] in ("inventory", "pivot", "playbook")]
+    out = {**data, "items": kept, "vocab": {"types": types}, "source_content_sha256": data["content_sha256"]}
+    out["content_sha256"] = sha256({k: v for k, v in out.items() if k not in catalogue._UNHASHED})
+    return out
 
 
 def read(path):
@@ -19,6 +43,7 @@ def read(path):
     try:
         data = json.loads(sources.read_regular(path, catalogue.MAX_FILE).decode("utf-8"),
                           object_pairs_hook=catalogue._no_twice)
+        data = _from_path(data)
         wrong = catalogue.problems(data)
         if not wrong:
             catalogue.Catalogue(data)               # what is ignored is still hashed, so it can still fail
