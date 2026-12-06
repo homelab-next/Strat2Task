@@ -56,7 +56,7 @@ def _commands():
 
 
 # the MCP server's tools, each with the command it answers as
-TOOLS = ()
+TOOLS = ("describe", "find", "gaps", "get", "list", "questions")
 
 
 def build():

@@ -7,12 +7,16 @@ Every statement, title and library word in an answer was written by a person, a 
 it is one printable line, and what a model wrote carries its label beside it.
 """
 
+import re
+
 from . import (catalogue, contract, documents, gaps, links, match, outcome, prompt, questions, render, status, tasking)
 from .chain import Chain
 from .checks import label as checks_label, show, strings, tables
-from .model import CHAIN_STATUS, Refused, UnknownId, UnknownSection
+from .model import CHAIN_STATUS, Refused, UnknownId, UnknownSection, sort_key
 
 NOT_SERVED = "(not served: it fails a check)"
+_STOPWORDS = frozenset("a an and are as at be by for from has have in into is it its of on or that the their them this "
+                       "to was were which who with".split())
 
 
 class NoSuchPart(Refused):
@@ -146,10 +150,12 @@ def suggested(chain, records, rid):
     return out
 
 
-def listing(folder, level=None, role=None, wanted=None, limit=None):
-    """The records that match; limit: at most this many are shown."""
+def listing(folder, level=None, role=None, wanted=None, limit=None, library=None, gap=None):
+    """The records that match; limit: at most this many are shown. library: tasks with a match key for it. gap: True
+    for those with a gap of their own, False for those with none."""
     chain = Chain(folder)
     records = status.records(folder)
+    lacking = None if gap is None else {g["task"] for g in Matched(folder).gaps}
     lines, items = [], []
     for rid in chain.ids(level):
         record = chain.record(rid)
@@ -157,6 +163,10 @@ def listing(folder, level=None, role=None, wanted=None, limit=None):
             continue
         found = status.of(chain, records, rid)
         if wanted and found != wanted:
+            continue
+        if library and library not in [m.get("library") for m in tables(record, "match")]:
+            continue
+        if gap is not None and (rid in lacking) is not gap:
             continue
         served = found != "invalid"
         title = record["statement"] if served else NOT_SERVED
@@ -171,6 +181,42 @@ def listing(folder, level=None, role=None, wanted=None, limit=None):
     shown = total if limit is None else min(limit, total)
     data = {"total": total, "items": items[:shown], "more": total - shown}
     return Reply("list", lines[:shown], data, cut=shown < total)
+
+
+def _words(text):
+    # a plural finds its singular
+    return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+            for w in re.findall(r"[a-z0-9.-]*[a-z0-9]", text.lower()) if w not in _STOPWORDS]
+
+
+def find(folder, query, limit=10):
+    """Records ranked by how many words of the query their statement and tags hold; no model."""
+    chain = Chain(folder)
+    records = status.records(folder)
+    terms = list(dict.fromkeys(_words(query)))[:32]
+    scored = []
+    for rid in chain.ids():
+        if chain.problems_of(rid):
+            continue
+        record = chain.record(rid)
+        held = set(_words(" ".join([record["statement"], *strings(record.get("attack")), *strings(record.get("csf"))])))
+        matched = [term for term in terms if term in held]
+        if matched:
+            scored.append((-len(matched), sort_key(rid), rid, matched))
+    items, lines, found = [], [], []
+    for _, _, rid, matched in sorted(scored)[:limit]:
+        state = status.of(chain, records, rid)
+        found.append(state)
+        label = status.label(chain, records, records["answers"], rid)
+        title = chain.record(rid)["statement"]
+        items.append({"id": rid, "kind": chain.kind(rid), "status": state, "title": title, "label": label,
+                      "matched": matched})
+        told = f" ({label})" if label else ""
+        lines.append(f"{rid}  {chain.kind(rid):9}  {state:9}  {title}{told} | matched: {', '.join(matched)}")
+    more = len(scored) - len(items)
+    head = (f"status: {weakest(found)} (chain, weakest shown) | records: {len(items)} of {len(scored)}, by keyword"
+            if items else "status: none (no record has a word of the query)")
+    return Reply("find", [head, *lines], {"total": len(scored), "items": items, "more": more}, cut=more > 0)
 
 
 def trace(folder, rid):
