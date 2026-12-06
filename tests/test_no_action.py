@@ -1,12 +1,14 @@
-"""Strat2Task takes no action: no module but llm.py may reach a network or start a process."""
+"""Strat2Task takes no action: only a named module may reach a network or start a process, and only in the way
+named for it."""
 import ast
 import tempfile
 import unittest
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent.parent / "strat2task"
-# this one, directly in the package, and nothing else
-ALLOWED = ("llm.py",)
+# each directly in the package, with the only libraries of the list it may import; nothing else is let through
+ALLOWED = {"llm.py": ("http", "urllib"),              # the draft's one request to the endpoint a person names
+           "pdf.py": ("subprocess",)}                 # pdftotext, if the machine has it, to read a PDF
 # the plan's list, and the other ways of the standard library to the same two things
 FORBIDDEN = frozenset({
     "urllib", "http", "socket", "subprocess", "ssl", "ftplib", "smtplib", "asyncio", "ctypes",
@@ -54,8 +56,12 @@ def faults(path):
 
 
 def package_faults(package):
-    return [f"{path.relative_to(package)}:{fault}" for path in sorted(package.rglob("*.py"))
-            if not (path.parent == package and path.name in ALLOWED) for fault in faults(path)]
+    out = []
+    for path in sorted(package.rglob("*.py")):
+        let = {f"imports {name}" for name in ALLOWED.get(path.name, ())} if path.parent == package else set()
+        out += [f"{path.relative_to(package)}:{fault}" for fault in faults(path)
+                if fault.partition(": ")[2] not in let]
+    return out
 
 
 class NoAction(unittest.TestCase):
@@ -93,15 +99,26 @@ class NoAction(unittest.TestCase):
         self.assertEqual(self.found("import os\nimport json, re\nfrom pathlib import Path\nos.environ.get('A')\n"
                                     "re.compile('x').search('y')\nfrom . import model\nfrom .model import same\n"), [])
 
-    def test_only_the_named_module_is_let_through(self):
+    def test_only_the_named_module_and_only_its_own_way(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = Path(tmp)
             (package / "sub").mkdir()
-            for name in ("llm.py", "other.py", "sub/llm.py"):
-                (package / name).write_text("import socket\n", encoding="utf-8")
+            (package / "llm.py").write_text("import urllib.request\nimport subprocess\n", encoding="utf-8")
+            (package / "pdf.py").write_text("import subprocess\nimport socket\nimport os\nos.system('x')\n",
+                                            encoding="utf-8")
+            (package / "other.py").write_text("import subprocess\n", encoding="utf-8")
+            (package / "sub" / "pdf.py").write_text("import subprocess\n", encoding="utf-8")
             self.assertEqual(package_faults(package),
-                             ["other.py:1: imports socket", "sub/llm.py:1: imports socket"])
+                             ["llm.py:2: imports subprocess", "other.py:1: imports subprocess",
+                              "pdf.py:2: imports socket", "pdf.py:4: uses os.system",
+                              "sub/pdf.py:1: imports subprocess"])
 
+    def test_the_one_program_is_started_without_a_shell(self):
+        tree = ast.parse((PACKAGE / "pdf.py").read_text(encoding="utf-8"))
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                 and isinstance(n.func.value, ast.Name) and n.func.value.id == "subprocess"]
+        self.assertEqual([c.func.attr for c in calls], ["Popen"])
+        self.assertEqual({k.arg: getattr(k.value, "value", None) for k in calls[0].keywords}.get("shell", 0), False)
 
 if __name__ == "__main__":
     unittest.main()

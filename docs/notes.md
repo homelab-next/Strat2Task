@@ -164,3 +164,10 @@ decides who may call it.
   example tests in `test_cli_chain.py` and `test_cli_match.py`; `test_render.py`'s status line.
 - Tests first: each task's tests were run against a stub. Some errored instead of failing on an assertion (A1, A3, A5,
   A6, A7, A8, A9, A10), and some test mistakes were corrected after the code (A9, A10).
+
+## Intake of .docx, .pptx and .pdf
+- Bounds: 25 MB the file, 2000 entries, 10 MB a part that is read, 100 MB declared in all, elements 200 deep, and the
+  extracted text within the 2 MB of any source. Only stored and deflated entries.
+- Not read: headers, footers, footnotes, comments, pictures, charts. Text hidden by formatting is read like any other,
+  so read the stored text. Word's list numbers are not in the file's text and are not made up.
+- `pdftotext` is run on standard input with a 60 second limit and no `-layout`, so two columns are not merged.

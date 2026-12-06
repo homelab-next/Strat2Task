@@ -118,9 +118,17 @@ def _ranks(args):
 
 def _intake(args):
     _ranks(args)
-    manifest = sources.intake(_writable(args.data), args.files, **_said(args))
+    folder = _writable(args.data)
+    before = {entry["id"] for entry in sources.load_manifest(folder)["sources"]}
+    manifest = sources.intake(folder, args.files, **_said(args))
     for entry in manifest["sources"]:
         print(f"{entry['id']}  {entry.get('sha256', 'not brought in')[:14]}  {entry['name']}")
+    older = {}
+    for entry in manifest["sources"]:
+        if entry["id"] not in before and entry["name"] in older and "replaces" not in entry:
+            print(f"note: {entry['id']} has the name of {older[entry['name']]} and other content; if it is a newer "
+                  f"version, say so: s2t document {entry['id']} --replaces {older[entry['name']]}, then s2t recite")
+        older[entry["name"]] = entry["id"]
     return 0
 
 

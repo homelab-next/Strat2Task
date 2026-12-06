@@ -148,8 +148,10 @@ The repository ships the engine, the checks, the formats and one invented exampl
 
 ### 3.2 Sources and locators (CLEAR's scheme, unchanged)
 `s2t intake FILE…` copies each text file in and writes the manifest. A span is `S1:L3` or `S1:L3-5`. Sources are never
-edited; a changed source is a new source, and everything that cited the old one loses its confirmation. Only plain
-text and Markdown are read. A PDF or slide deck is converted by the person first; Strat2Task does not parse them.
+edited; a changed source is a new source, and everything that cited the old one loses its confirmation. Plain text and
+Markdown are copied in unchanged. Of a `.docx` or `.pptx` (and of a `.pdf`, only when the machine has `pdftotext`) the
+text is stored, with headings as `#` lines and slides or pages as `## Slide N` / `## Page N` lines, beside the
+original's SHA-256; the original is not copied (`decisions.md`). The extracted text is as untrusted as the file.
 
 ### 3.3 A strategy record
 ```toml

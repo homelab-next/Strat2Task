@@ -1,7 +1,7 @@
 # Strat2Task
 
 Holds a checked chain from strategy to objective to effect to task, and writes one "tasking" per task for an executor
-(CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing.
+(CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing, except `pdftotext` to read a PDF you take in.
 
 > Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). Exports for CASE and PATH, outcomes, snapshot commands, `--json` and a read-only MCP server are built; model drafting is not. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
 
@@ -51,6 +51,12 @@ python3 -m strat2task --data DIR export path TASK             the body and comma
 python3 -m strat2task --data DIR outcome new TASK | outcome check FILE | outcome hunt FILE
 python3 -m strat2task describe --json                         what a program reads first
 ```
+
+`intake` reads text and Markdown, `.docx` and `.pptx`, and `.pdf` when the machine has `pdftotext` (nothing is
+installed for it). Of the last three the text is stored as `sources/S<n>.txt`, with `#` headings and `## Slide N` or
+`## Page N` lines so a citation can be found, beside the original's hash; **keep the original yourself**, and read the
+stored text before citing it. The same file again adds nothing; a changed one is a new source (`--replaces S1`, then
+`recite`). A package with a DTD, a path that leaves it or a reference to something outside it is refused.
 
 `--data` is the strategy folder (also `S2T_DATA`). Without it the invented example in the package is read:
 `python3 -m strat2task get TK-T-01`. Catalogue snapshots go in `DIR/catalogues/*.json` (`library-catalogue/1`).

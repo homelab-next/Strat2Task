@@ -1,4 +1,5 @@
-"""The sources of a strategy folder: UTF-8 text files copied in unchanged, hashed, addressed by line.
+"""The sources of a strategy folder: UTF-8 text files copied in unchanged, or the text taken out of a .docx, .pptx or
+.pdf, hashed, addressed by line.
 
 A source is data from outside. It is bounded here, never executed, and nothing but a plain file inside the folder is
 read: no link, no path taken from a file's content. A size over a cap refuses the file; nothing is cut. The other
@@ -15,7 +16,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from . import tomlout
+from . import office, tomlout
 from .model import CAPS, LEVELS, SCHEMAS, Refused, dumps
 
 _OLD_SCHEMA = "s2t-sources/1"               # read as: level unstated, text brought in
@@ -132,6 +133,8 @@ def _lines(data):
 
 def _stored(entry):
     """The file name of a source inside the folder: its id and a plain extension, nothing else of the name."""
+    if "format" in entry:                   # what is stored is the text taken out
+        return f"{entry['id']}.txt"
     _, dot, tail = entry["name"].rpartition(".")
     tail = tail.lower()
     return f"{entry['id']}.{tail if dot and re.fullmatch(r'[a-z0-9]{1,8}', tail) else 'txt'}"
@@ -176,6 +179,9 @@ def _entry_ok(entry):
         return False
     if entry.get("text", True) is False:
         return "sha256" not in entry
+    if "format" in entry and not (entry["format"] in office.FORMATS and isinstance(entry.get("original_sha256"), str)
+                                  and _SHA.fullmatch(entry["original_sha256"])):
+        return False
     return isinstance(entry.get("sha256"), str) and bool(_SHA.fullmatch(entry["sha256"]))
 
 
@@ -239,15 +245,30 @@ def described(fields):
     return out
 
 
+def _taken_out(path, name, kind):
+    """(the text of a .docx, .pptx or .pdf as bytes, what the manifest says of the original)."""
+    original = read_regular(path, office.MAX_ORIGINAL)
+    try:
+        data = office.text_of(kind, original, MAX_SOURCE).encode("utf-8")
+    except Refused as error:
+        raise Refused(f"{name!r}: {error}") from None
+    if len(data) > MAX_SOURCE:
+        raise Refused(f"{name!r}: its text is over {MAX_SOURCE} bytes")
+    return data, {"format": kind, "original_sha256": hashlib.sha256(original).hexdigest(),
+                  "original_bytes": len(original)}
+
+
 def intake(folder, files, **fields):
-    """Copy each file to folder/sources/S<n>.<ext> and add it to folder/manifest.json, which is returned. A file whose
-    bytes are already a source adds nothing, and a stored copy is never rewritten. Nothing is written unless every
+    """Copy each file to folder/sources/S<n>.<ext> and add it to folder/manifest.json, which is returned. Of a .docx,
+    .pptx or .pdf the text is stored, beside the original's hash; the original is not copied. A file whose bytes, or
+    whose text, are already a source adds nothing, and a stored copy is never rewritten. Nothing is written unless every
     file is accepted. fields: what the person says about the documents newly taken in."""
     folder = Path(folder)
     fields = described(fields)
     manifest = load_manifest(folder)
     entries = list(manifest["sources"])
     known = {entry.get("sha256") for entry in entries}
+    originals = {entry.get("original_sha256") for entry in entries} - {None}
     total = sum(entry.get("bytes", 0) for entry in entries if isinstance(entry.get("bytes"), int))
     number = max((int(entry["id"][1:]) for entry in entries), default=0)
     copies = []
@@ -255,7 +276,13 @@ def intake(folder, files, **fields):
         name = "".join(c if c.isprintable() else "_" for c in path.name)
         if len(name) > MAX_NAME:
             raise Refused(f"a file name is over {MAX_NAME} characters")
-        data = read_regular(path, MAX_SOURCE)
+        kind, original = path.suffix.lower().removeprefix("."), {}
+        if kind in office.FORMATS:
+            if hashlib.sha256(read_regular(path, office.MAX_ORIGINAL)).hexdigest() in originals:
+                continue                    # taken in before, whatever the program would make of it today
+            data, original = _taken_out(path, name, kind)
+        else:
+            data = read_regular(path, MAX_SOURCE)
         try:
             lines = _lines(data)
         except UnicodeDecodeError:
@@ -271,7 +298,8 @@ def intake(folder, files, **fields):
         if number > MAX_SOURCES or total > MAX_TOTAL:
             raise Refused(f"{name!r}: over {MAX_SOURCES} sources or {MAX_TOTAL} bytes together")
         entry = {"id": f"S{number}", "name": name, "sha256": digest, "bytes": len(data), "lines": len(lines),
-                 **fields}
+                 **original, **fields}
+        originals.add(original.get("original_sha256"))
         entries.append(entry)
         copies.append((_stored(entry), data))
     wrong = replaces_problem(entries)
