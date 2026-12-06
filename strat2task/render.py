@@ -106,6 +106,8 @@ def _matches(tasking):
         if m["action_effect"]:
             out.append(f"  action_effect: {m['action_effect']}")
         out.append(f"  item {m['item_sha256'] or 'none'} snapshot {m['snapshot_sha256']}")
+        if m["plan_sha256"]:
+            out.append(f"  plan_sha256 {m['plan_sha256']}")
         out += [f"  pull: {command}" for command in m["pull"]["commands"]]
         if m["pull"]["note"]:
             out.append(f"  {m['pull']['note']}")

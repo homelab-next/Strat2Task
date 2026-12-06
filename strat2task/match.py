@@ -20,7 +20,7 @@ def key_text(key):
 def _entry(key, catalogue, **found):
     out = {"library": catalogue.library, "id": "", "platform": None, "sections": [], "status": "none stated",
            "item_sha256": None, "snapshot_sha256": catalogue.sha256, "taken": catalogue.taken,
-           "action_effect": None, "route": None, "weak": False}
+           "action_effect": None, "plan_sha256": None, "route": None, "weak": False}
     out.update(found)
     return out
 
@@ -47,6 +47,7 @@ def _item(key, catalogue):
         shown, values = ", ".join(f"{p} {status[p]}" for p in sorted(status)), list(status.values())
     return _entry(key, catalogue, id=wanted, platform=platform, sections=list(key.get("section", [])), status=shown,
                   item_sha256=item["sha256"], action_effect=item.get("action_effect"),
+                  plan_sha256=item.get("plan_sha256"),
                   weak=any(value in WEAK for value in values)), []
 
 

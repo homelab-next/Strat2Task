@@ -25,7 +25,7 @@ _TOP = ("schema", "library", "version", "content_sha256", "items", "vocab")
 _ITEM = ("id", "kind", "title", "sections", "status", "sha256")
 _VOCAB = ("types", "measures", "reach")
 _UNHASHED = ("content_sha256", "taken")      # what content_sha256 does not cover
-_KEPT = (*_ITEM, "action_effect")          # all that is held of an item; the rest is another library's business
+_KEPT = (*_ITEM, "action_effect", "plan_sha256")          # all that is held of an item; the rest is another library's business
 _SHA = re.compile(r"[0-9a-f]{64}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -60,7 +60,8 @@ def _item_problems(item):
               ("title", isinstance(title, str) and 0 < len(title) <= MAX_TITLE and title.isprintable()),
               ("sections", _tokens(item["sections"], MAX_SECTIONS)), ("status", _status_ok(item["status"])),
               ("sha256", _is(_SHA, item["sha256"])),
-              ("action_effect", item.get("action_effect", ACTION_EFFECTS[0]) in ACTION_EFFECTS))
+              ("action_effect", item.get("action_effect", ACTION_EFFECTS[0]) in ACTION_EFFECTS),
+              ("plan_sha256", "plan_sha256" not in item or _is(_SHA, item["plan_sha256"])))
     return [f"{key}: not allowed" for key, ok in checks if not ok]
 
 

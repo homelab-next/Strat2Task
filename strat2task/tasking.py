@@ -221,7 +221,7 @@ def _match_problem(entry, catalogues):
     item = catalogue.item(entry["id"])
     if item is None:
         return f"{checks.show(entry['id'])} is not in the snapshot"
-    if item["sha256"] != entry["item_sha256"] or not set(entry["sections"]) <= set(item["sections"]):
+    if item["sha256"] != entry["item_sha256"] or item.get("plan_sha256") != entry.get("plan_sha256") or not set(entry["sections"]) <= set(item["sections"]):
         return f"{entry['id']} is not the item of the snapshot"
     return None
 

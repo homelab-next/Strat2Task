@@ -128,7 +128,7 @@ def grown(data, value="$(id)"):
     data["added"] = value
     data["vocab"].update(status=value, added=value)
     for item in data["items"]:
-        item.update(plan_sha256=value, added={"nested": [value]})
+        item.update(item_note=value, added={"nested": [value]})
     return support.sealed(data)
 
 

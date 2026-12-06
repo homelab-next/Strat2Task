@@ -254,6 +254,10 @@ For CASE the items are loops (`kind: "loop"`, with status `built`, `planned` or 
 skills and the measure IDs it can record (`vocab.measures`). For PATH they are pivots and inventories, and
 `vocab.types` lists its observable types.
 
+HUNT's item also states `plan_sha256`, the hash its `hunt-outcome/1` names. A match carries it as `plan_sha256`
+(`null` when the item states none), so a hunt's result can be joined to the tasking that asked for it. A value that is
+not 64 hex digits refuses the file.
+
 Within `library-catalogue/1` a library may add keys. The reader ignores one it does not know, at the top, in an item
 and in `vocab`, and drops it: no match, tasking or prompt holds its value, though the snapshot's hash covers the whole
 file. Every key it uses is checked and bounded as before, a required key removed or retyped is refused, and so are
