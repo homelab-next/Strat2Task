@@ -245,7 +245,7 @@ def described(fields):
     return out
 
 
-def _taken_out(path, name, kind):
+def taken_out(path, name, kind):
     """(the text of a .docx, .pptx or .pdf as bytes, what the manifest says of the original)."""
     original = read_regular(path, office.MAX_ORIGINAL)
     try:
@@ -280,7 +280,7 @@ def intake(folder, files, **fields):
         if kind in office.FORMATS:
             if hashlib.sha256(read_regular(path, office.MAX_ORIGINAL)).hexdigest() in originals:
                 continue                    # taken in before, whatever the program would make of it today
-            data, original = _taken_out(path, name, kind)
+            data, original = taken_out(path, name, kind)
         else:
             data = read_regular(path, MAX_SOURCE)
         try:

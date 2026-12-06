@@ -17,7 +17,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import __version__, catalogue, checks, context, contract, describe
+from . import __version__, catalogue, checks, context, contract, describe, office, sources
 from .model import LEVELS, Refused
 
 COMMAND = "context"
@@ -163,17 +163,27 @@ def intake(args, vocab):
     number = max([int(n[1:]) for n in known] + [0])
     for name in args.files:
         label = context.line_of(os.path.basename(name), 120)[0]
-        if not str(name).lower().endswith(TEXT_SUFFIXES):
+        lower = str(name).lower()
+        if lower.endswith(tuple("." + kind for kind in office.FORMATS)):
+            # the library's own readers, so a file is refused here in the words intake refuses it
+            try:
+                plain = "".join(c if c.isprintable() else "_" for c in os.path.basename(name))
+                text = sources.taken_out(Path(name), plain, lower.rpartition(".")[2])[0].decode("utf-8", "replace")
+            except Refused as error:
+                skipped.append({"file": label, "why": context.line_of(str(error), 300)[0]})
+                continue
+        elif not lower.endswith(TEXT_SUFFIXES):
             skipped.append({"file": label, "why": "not text: save it as text, and go on"})
             continue
-        try:
-            if os.path.getsize(name) > context.FILE_CAP:
-                skipped.append({"file": label, "why": "is larger than 2 MB"})
+        else:
+            try:
+                if os.path.getsize(name) > context.FILE_CAP:
+                    skipped.append({"file": label, "why": "is larger than 2 MB"})
+                    continue
+                text = Path(name).read_bytes().decode("utf-8", "replace")
+            except OSError:
+                skipped.append({"file": label, "why": "cannot be read"})
                 continue
-            text = Path(name).read_bytes().decode("utf-8", "replace")
-        except OSError:
-            skipped.append({"file": label, "why": "cannot be read"})
-            continue
         lines = [context.line_of(line, 2000)[0] for line in text.splitlines()[:5000]]
         body = "\n".join(lines) + "\n"
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
