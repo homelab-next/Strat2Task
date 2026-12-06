@@ -58,12 +58,15 @@ def _ask(endpoint, asked, who):
     raise error
 
 
-def run(asked, base_url, model, out, token_env=None, timeout=600, say=None):
+def run(asked, base_url, model, out, token_env=None, timeout=600, pack_forbids_remote=False, say=None):
     """Draft what a brief asks for into out/; the path written. out: a folder outside the strategy folder."""
     endpoint = llm.endpoint(base_url, model, token_env, timeout)
     local = llm.loopback(endpoint.base_url)
     if not local and asked.chain.roles["forbid_remote_models"]:
         raise Refused("roles.toml says forbid_remote_models, and --base-url is not this machine: nothing is sent")
+    if not local and pack_forbids_remote:
+        raise Refused("a private folder is named and its pack does not say forbid_remote_models = false, and the "
+                      "endpoint is not this machine: nothing is sent")
     out = Path(out)
     where, folder = out.resolve(), Path(asked.folder).resolve()
     if out.is_symlink() or where == folder or folder in where.parents:

@@ -1,0 +1,159 @@
+{
+ "check": {
+  "argv": [
+   "check"
+  ],
+  "code": 0,
+  "n": 6,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "2e22da2ab13713309ac75219e525b8e06ed02f3f1963b8feef203fa25827f93d"
+ },
+ "check-json": {
+  "argv": [
+   "check",
+   "--json"
+  ],
+  "code": 0,
+  "n": 221,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "a687efa14bc68ef8a7561f8b6df8624c4737fe658c5db2f81976db318b9523fc"
+ },
+ "coverage": {
+  "argv": [
+   "coverage"
+  ],
+  "code": 0,
+  "n": 424,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "57888d2c7e1c46d0e3fd3f66198b7fa87b3adbca1e0641933228ae5634ed45b0"
+ },
+ "documents": {
+  "argv": [
+   "documents"
+  ],
+  "code": 0,
+  "n": 214,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "8e80da3ccf015bfadcaa3f066dcb5bb88f8e9602a884404c6061deb5d1634f0c"
+ },
+ "export-path": {
+  "argv": [
+   "export",
+   "path",
+   "T-01"
+  ],
+  "code": 1,
+  "n": 0,
+  "stderr_sha256": "f9cc36fb36994b65d45a71db8aaab028348834b62bceda371ca8da2b1b2d4b07",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ "gaps": {
+  "argv": [
+   "gaps"
+  ],
+  "code": 0,
+  "n": 956,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "bc49776181e5a8132e79ae31a2b1dae7c12c2f83d2ba2cdd476c42a3dc58fe1c"
+ },
+ "gaps-json": {
+  "argv": [
+   "gaps",
+   "--json"
+  ],
+  "code": 0,
+  "n": 2727,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "0e98cd3a37cadd25b2842e80197ab9b42295ed8aa05373ae2d5840b3c538bf9a"
+ },
+ "get": {
+  "argv": [
+   "get",
+   "TK-T-01"
+  ],
+  "code": 0,
+  "n": 537,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "973a35e70fd9adfb267f12b74fe7bdf2b4ccabc63b49d18e97070286c0aac580"
+ },
+ "list": {
+  "argv": [
+   "list"
+  ],
+  "code": 0,
+  "n": 1166,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "dfbee32724b3b7c1a5ac0caaf5bdf663a6b33c83620e54cefaa2d9fdf8a85b67"
+ },
+ "list-json": {
+  "argv": [
+   "list",
+   "--json"
+  ],
+  "code": 0,
+  "n": 2834,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "83d5547d5a708e0138cf0f1dba3df4abbe197a5eabc4224746eb7909785a7549"
+ },
+ "match": {
+  "argv": [
+   "match"
+  ],
+  "code": 0,
+  "n": 457,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "7ca27821445767f337eef95a1e7ee282b716b5595f57dc2299f21e0f7a597f80"
+ },
+ "outcome-new": {
+  "argv": [
+   "outcome",
+   "new",
+   "T-01"
+  ],
+  "code": 0,
+  "n": 373,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "6f0ffcb9083127f21463502af0a0720591f76075de170c982001f2101f9f392e"
+ },
+ "questions-json": {
+  "argv": [
+   "questions",
+   "--json"
+  ],
+  "code": 0,
+  "n": 4066,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "7f66cb80b35fa53efeaa367f32ff00009994b8b0a8cb2a79b7ecffbca3d25128"
+ },
+ "tasking": {
+  "argv": [
+   "tasking",
+   "T-01"
+  ],
+  "code": 0,
+  "n": 8531,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "16b4ac134a5df0d60f9cd0c9118d2d5b58b720959330c5eb65585349fc069852"
+ },
+ "trace": {
+  "argv": [
+   "trace",
+   "T-01"
+  ],
+  "code": 0,
+  "n": 436,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "3aedbb2d9a5f3d83f3c5373f4afda8cf9a39aa4fabe81f0b3a4b1ae67d10828e"
+ },
+ "unknown-json": {
+  "argv": [
+   "trace",
+   "T-99",
+   "--json"
+  ],
+  "code": 2,
+  "n": 342,
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "d671c82298033242f3db3fecdd11f036b9f2b7472dcc5bc139364d735dd0ef89"
+ }
+}

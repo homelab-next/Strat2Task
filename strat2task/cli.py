@@ -11,7 +11,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import (adapters, ask, brief, confirm, contract, describe, documents, draft, export_case, export_path, gaps, links,
+from . import (adapters, ask, brief, confirm, context, context_cli, contract, describe, documents, draft, export_case, export_path, gaps, links,
                llm, migrate, outcome, questions, render, reply, sources, status, suggest)
 from .chain import Chain
 from .checks import show
@@ -269,14 +269,24 @@ def _suggest(args):
 def _draft(args):
     asked = brief.build(args.data, args.mode, getattr(args, "id", None), getattr(args, "level", None),
                         getattr(args, "down_to", None), args.source or ())
-    url = llm.DEFAULT_BASE_URL if args.base_url is None else args.base_url
-    path = draft.run(asked, url, args.model, _writable(Path(args.out)), args.token_env, args.timeout)
+    family = context_cli.family_dir(args.context)
+    wanted = context_cli.draft_defaults(family)        # a flag wins; a private folder's file comes next
+    url = args.base_url or wanted.get("base_url") or llm.DEFAULT_BASE_URL
+    token_env = args.token_env if args.token_env is not None else wanted.get("token_env")
+    # naming a private folder only adds caution: a model on another machine needs its pack to say it may be
+    forbids = family is not None and context.load(family).forbid_remote_models
+    path = draft.run(asked, url, args.model, _writable(Path(args.out)), token_env, args.timeout, forbids)
     print(f"written  {path}\nnothing is in the chain: read it, then s2t suggest {path}; a person accepts with s2t ask")
     return 0
 
 
 def _questions(args):
     return _say(args, reply.asked(args.data, args.kind, args.under))
+
+
+def _context(args):
+    """The context commands answer for themselves (their own exit codes, their own JSON failures)."""
+    return context_cli.run(args, emit)
 
 
 def _terminal():
@@ -529,6 +539,8 @@ def _get(args):
 def _parser(kind=argparse.ArgumentParser):
     top = kind(prog="s2t", description="From a strategy to taskings. It takes no action.")
     top.add_argument("--data", help="the strategy folder (also S2T_DATA)")
+    top.add_argument("--context", help="your one private folder (also FAMILY_PRIVATE_DIR): its pack and its "
+                                       "strat2task/ subfolder only; it adds caution and never changes a result")
     commands = top.add_subparsers(dest="command", required=True)
 
     def command(name, run, help):
@@ -652,6 +664,32 @@ def _parser(kind=argparse.ArgumentParser):
                                                                  "says (tasking is JSON either way)")
     command("describe", _describe, "what this library emits, for a program that has never seen it").add_argument(
         "--json", action="store_true", help="as library-describe/1")
+    gathered = command("context", _context, "bring what you have: a private folder of plans, lists and guidance")
+    steps = gathered.add_subparsers(dest="action", required=True)
+    for name, text in (("new", "print the commented template of a context file, or of a proposal for one part"),
+                       ("intake", "copy text and Markdown into DIR/sources/ with a manifest and locators"),
+                       ("candidates", "what code finds in the sources: technique IDs"),
+                       ("brief", "a library-brief/1 for an interpreter, for one part"),
+                       ("check", "check context.toml, or a proposal FILE, item by item"),
+                       ("show", "the pack as Strat2Task reads it"),
+                       ("accept", "a person's act: record an acceptance of items, by hash")):
+        step = steps.add_parser(name, help=text)
+        step.add_argument("--json", action="store_true", help="as a library-answer/1")
+        if name == "new":
+            step.add_argument("--mode", help="a proposal for one part: " + ", ".join(describe.CONTEXT_MODES))
+            continue
+        step.add_argument("dir", help="the context folder")
+        if name == "intake":
+            step.add_argument("files", nargs="+")
+        elif name == "brief":
+            step.add_argument("--mode", required=True, help=", ".join(describe.CONTEXT_MODES))
+            step.add_argument("--page", type=int, default=1)
+        elif name == "check":
+            step.add_argument("file", nargs="?", help="a proposal, or a context file; default: the folder's own")
+        elif name == "accept":
+            step.add_argument("items", nargs="+")
+            step.add_argument("--by", required=True, help="person:name")
+            step.add_argument("--date", required=True, help="YYYY-MM-DD")
     actions = command("gap", _gap, "a person's record on one gap").add_subparsers(dest="action", required=True)
     accepted = actions.add_parser("accept", help="accept it until a date; it stays listed")
     accepted.add_argument("--why", required=True)
@@ -688,7 +726,10 @@ def _without_values(message):
 def _refuse_arguments(argv, message):
     """Print the unknown-argument answer; the exit code."""
     words = [word for word, before in zip(argv, ["", *argv]) if before != "--data" and not word.startswith("-")]
-    command = words[0] if words and words[0] in {c["name"] for c in describe.build()["commands"]} else "unknown"
+    names = {c["name"] for c in describe.build()["commands"]}
+    command = words[0] if words and words[0] in names else "unknown"
+    if words[:1] == ["context"] and f"context {words[1:2] and words[1]}" in names:
+        command = f"context {words[1]}"
     emit(contract.failure(command, "unknown-argument", _without_values(message)[:600], private=True))
     return contract.ERRORS["unknown-argument"]
 
@@ -703,6 +744,7 @@ def main(argv=None):
     except SystemExit as stop:
         return stop.code if isinstance(stop.code, int) else 2
     args.data = Path(args.data or os.environ.get("S2T_DATA") or EXAMPLE)
+    args.context = None if args.context is None else str(args.context)
     # tasking prints its own document; everything else asked for with --json answers a refusal as an answer too
     answering = wants_json and args.command != "describe"
     try:
