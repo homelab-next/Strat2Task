@@ -1,5 +1,7 @@
 # Strat2Task Implementation Plan
 
+> Internal working notes for the project's builders, not user documentation. See README.md for what the library does.
+
 > **For agentic workers (Sonnet):** one task per agent, in order within a stage. Steps use checkbox (`- [ ]`) syntax.
 > Read `design.md` (beside this file) first; it is the specification. Where this plan and the design disagree, stop
 > and report: do not pick one.

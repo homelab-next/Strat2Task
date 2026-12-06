@@ -1,5 +1,7 @@
 # Build notes: where the plan was wrong or silent, and the reading taken
 
+> Internal working notes for the project's builders, not user documentation. See README.md for what the library does.
+
 Slices 1 (Tasks 1 to 11) and 1b (Tasks A1 to A10) are built. Owner decisions in `decisions.md` still override everything.
 
 ## Where the design or plan could not be built as written
