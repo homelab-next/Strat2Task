@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 import tempfile
 from pathlib import Path
 
@@ -275,3 +276,51 @@ def design_1110(tmp_case, confirm=(*CONFIRMED, "T-05", "O-02", "T-06"), kinds=()
     folder = with_documents(tmp_case, confirmed=list(confirm))
     suggest.add(folder, suggestions(*kinds))
     return folder
+
+
+def _yaml_scalar(text):
+    """One scalar of the shape the CASE export writes: double-quoted, a number, true or false, or plain words."""
+    if text.startswith('"'):
+        return json.loads(text)
+    if text in ("true", "false"):
+        return text == "true"
+    if text[:1].isdigit() or (text[:1] == "-" and text[1:2].isdigit()):
+        return float(text) if "." in text else int(text)
+    assert text[:1].isalpha() and not any(c in text for c in ':#"{}[]&*!|>%@`\t'), f"not a plain scalar: {text!r}"
+    return text
+
+
+def read_objective(text):
+    """A strict reader of a CASE objective manifest as the export writes it: anything else fails."""
+    out, under = {}, None
+    for line in text.split("\n")[:-1]:
+        flow = re.fullmatch(r"  - \{ (.*) \}", line)
+        if flow and under == "measures":
+            pairs = re.findall(r'(\w+): ("(?:[^"\\]|\\.)*"|[^,]*)(?:, |$)', flow[1])
+            assert ", ".join(f"{k}: {v}" for k, v in pairs) == flow[1], f"not a flow map: {line!r}"
+            out["measures"].append({k: _yaml_scalar(v) for k, v in pairs})
+            continue
+        found = re.fullmatch(r"( {2})?(\w+):(?: (.*))?", line)
+        assert found, f"not a line of this shape: {line!r}"
+        indent, key, value = found.groups()
+        if indent:
+            assert under == "chain" and value
+            out[under][key] = _yaml_scalar(value)
+        elif value is None:
+            under = key
+            out[key] = [] if key == "measures" else {}
+        else:
+            out[key], under = ([], None) if value == "[]" else (_yaml_scalar(value), None)
+    assert text.endswith("\n")
+    return out
+
+
+def outside_a_repository(case):
+    """A temporary folder with no .git above it, which an export may be written into. The usual temporary folder may
+    have one, so the one in memory is used where there is one."""
+    tmp = tempfile.TemporaryDirectory(dir="/dev/shm" if Path("/dev/shm").is_dir() else None)
+    case.addCleanup(tmp.cleanup)
+    found = Path(tmp.name).resolve()
+    if any((one / ".git").exists() for one in (found, *found.parents)):
+        case.skipTest("every temporary folder here is inside a repository")
+    return found

@@ -2,9 +2,10 @@
 
 from . import documents, gaps, status, targets
 from .checks import label, show, strings, tables
+from .model import dumps
 from .prompt import LEAD, SEEN, conflict_lines, held, target_text, to_heed
 
-SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt")
+SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case")
 RECORD_SECTIONS = ("summary", "trace", "measures", "gaps")
 MAX_ANSWER = 60_000
 _CUT = f"\n[cut at {MAX_ANSWER} characters; the tasking JSON holds all of it]\n"
@@ -123,6 +124,14 @@ def gap_lines(found):
     return out or ["none"]
 
 
+def _case(tasking):
+    found = tasking["for"]["case"]
+    if found is None:
+        return [f"no export for CASE: {tasking['for']['case_reason']}"]
+    return [*found["objective"].rstrip("\n").split("\n"), "start:",
+            *dumps(found["start"]).rstrip("\n").split("\n"), *found["not_written"]]
+
+
 def text(tasking, section):
     """One section of a tasking, after its status line."""
     if section == "summary":
@@ -137,6 +146,8 @@ def text(tasking, section):
         body = gap_lines(tasking["gaps"])
     elif section == "prompt":
         body = tasking["prompt"].rstrip("\n").split("\n")
+    elif section == "case":
+        body = _case(tasking)
     elif section == "conflicts":
         body = [line for conflict in tasking["conflicts"] for line in conflict_lines(conflict)] or ["none"]
     else:

@@ -8,7 +8,7 @@ import json
 import re
 import shlex
 
-from . import __version__, checks, conflicts, documents, gaps, links, match, prompt, sources, status, targets
+from . import __version__, checks, conflicts, documents, export_case, gaps, links, match, prompt, sources, status, targets
 from .checks import strings, tables
 from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash_of, sort_key
 
@@ -154,6 +154,18 @@ def _gate(state):
     return "none" if CHAIN_STATUS.index(state) >= CHAIN_STATUS.index("confirmed") else "confirm-chain"
 
 
+def _for(tasking):
+    """What the tasking gives each executor that takes more than the tasking itself, or why it gives nothing."""
+    out = {"path": None, "path_reason": "the export for PATH is not built yet"}
+    try:
+        out["case"] = {"objective": export_case.objective(tasking), "start": export_case.start(tasking),
+                       "not_written": export_case.report(tasking)}
+        out["case_reason"] = None
+    except Refused as error:
+        out["case"], out["case_reason"] = None, str(error)
+    return out
+
+
 def build(chain, records_, catalogues, task_id):
     """The s2t-tasking/2 of one task. A chain that fails its checks gives none."""
     if chain.kind(task_id) != "task":
@@ -192,7 +204,8 @@ def build(chain, records_, catalogues, task_id):
                       "status": f"route {m['route']}" if m["library"] == "path" else m["status"]} for m in mine],
         "gate": _gate(state),
         "task": {"id": task_id, "statement": record["statement"], "kind": sorted(record["kind"]),
-                 "conditions": record.get("conditions"), "label": _label(chain, records_, task_id)},
+                 "conditions": record.get("conditions"), "asked": record.get("asked"),
+                 "label": _label(chain, records_, task_id)},
         "role": _role(chain, record["role"]),
         "trace": trace,
         "above_not_accepted": beyond,
@@ -204,9 +217,8 @@ def build(chain, records_, catalogues, task_id):
         "gaps": [dict(g) for g in found if g["task"] == task_id],
         "conflicts": _conflicts(chain, records_, task_id),
         "documents": _documents(chain, [task_id, *(e["id"] for e in trace)]),
-        "for": {"case": None, "case_reason": "the export for CASE is not built yet",
-                "path": None, "path_reason": "the export for PATH is not built yet"},
     }
+    out["for"] = _for(out)
     out["prompt"] = prompt.build(out)
     out["header"]["tasking_sha256"] = sha256(out)
     return out

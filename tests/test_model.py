@@ -3,7 +3,7 @@ import unittest
 import support
 from test_cli_chain import run
 
-from strat2task import model, render, targets
+from strat2task import model, targets
 
 
 class Vocabularies(unittest.TestCase):
@@ -21,7 +21,6 @@ class Vocabularies(unittest.TestCase):
             for name in names:
                 self.assertFalse(hasattr(module, name), name)
         self.assertNotIn("outcome", model.SCHEMAS)
-        self.assertEqual(set(render.SECTIONS) & {"case", "path"}, set())
 
 
 class Settings(unittest.TestCase):

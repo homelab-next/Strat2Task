@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import ask, catalogue, confirm, documents, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
+from . import ask, catalogue, confirm, documents, export_case, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import label as checks_label, show, strings, tables
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
@@ -546,9 +546,8 @@ def _built(folder, chain, catalogues, tasks):
     return out
 
 
-def _out_folder(args):
-    if args.out is None:
-        return sources.subfolder(_writable(args.data), "taskings", make=True)
+def _elsewhere(args):
+    """--out as a path that nothing is read from: not the packaged example, not the chain's own folders."""
     out = Path(args.out)
     if out.is_symlink():
         raise Refused("--out is a link")
@@ -556,6 +555,13 @@ def _out_folder(args):
     if any(where == data / name or data / name in where.parents
            for name in ("sources", "chain", "records", "catalogues")):
         raise Refused("--out is a folder the chain is read from")
+    return out
+
+
+def _out_folder(args):
+    if args.out is None:
+        return sources.subfolder(_writable(args.data), "taskings", make=True)
+    out = _elsewhere(args)
     out.mkdir(parents=True, exist_ok=True)
     return out
 
@@ -581,6 +587,18 @@ def _tasking(args):
         sources.write_text(out / f"{one['id']}.json", dumps(one))
         sources.write_text(out / f"{one['id']}.md", render.markdown(one))
         print(render.header(one) + f" | written {one['id']}")
+    return 0
+
+
+def _export(args):
+    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    task = _task_id(chain, args.id)
+    _loaded(args.data, task)
+    one = _built(args.data, chain, catalogues, [task])[0]
+    for path in export_case.write(one, _elsewhere(args), args.allow_repo):
+        print(f"written  {path.name}")
+    for line in export_case.report(one):
+        print(line)
     return 0
 
 
@@ -672,6 +690,12 @@ def _parser():
     written.add_argument("id", nargs="?")
     written.add_argument("--all", action="store_true")
     written.add_argument("--out", help="a folder for JSON and Markdown (--all: default <data>/taskings)")
+    targets_ = command("export", _export, "files for an executor, in a folder you name").add_subparsers(
+        dest="executor", required=True)
+    for_case = targets_.add_parser("case", help="a CASE objective manifest and the arguments of a case")
+    for_case.add_argument("id", help="a task, or TK-<task id>")
+    for_case.add_argument("--out", required=True, help="a folder outside every repository")
+    for_case.add_argument("--allow-repo", action="store_true", help="write into a repository: an invented example only")
     one = command("get", _get, "one section of a record or a tasking")
     one.add_argument("id", help="a chain record, or TK-<task id>")
     one.add_argument("--section", choices=render.SECTIONS, default="summary")
