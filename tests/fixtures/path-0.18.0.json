@@ -1,0 +1,147 @@
+{
+  "schema": "library-catalogue/1",
+  "library": "path",
+  "version": "0.18.0",
+  "items": [
+    {
+      "id": "account_to_signin_addresses",
+      "kind": "pivot",
+      "title": "Addresses the account signed in from",
+      "sections": [],
+      "status": null,
+      "sha256": "b743c3cb577f8a5b18537800f5673594147ab27143d94edfca3d4d506f908cf2",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address-triage",
+      "kind": "playbook",
+      "title": "Triage an address",
+      "sections": [],
+      "status": null,
+      "sha256": "f5c6051ed039e05d8b027f6ca3a33b4c4633dcde610f5687aa312f0fb1a54caa",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address_to_asset",
+      "kind": "pivot",
+      "title": "Asset with the address, by asset list",
+      "sections": [],
+      "status": null,
+      "sha256": "d57988391e04c6a13a320e94eeb58decbc712f6edfd9f52bb6792b2cd7c00dcb",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address_to_asset_by_lease",
+      "kind": "pivot",
+      "title": "Asset holding the address, by lease record",
+      "sections": [],
+      "status": null,
+      "sha256": "8dffea34a4c9046fb5095a1320b0e207b6b0955e0128d1612d96a090b51abb72",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address_to_domains",
+      "kind": "pivot",
+      "title": "Names that resolved to the address",
+      "sections": [],
+      "status": null,
+      "sha256": "c96e41e9383736131613639eb639c1f23f84099a02bc7eca0a34e40639011a33",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address_to_internal_peers",
+      "kind": "pivot",
+      "title": "Hosts that connected to the address",
+      "sections": [],
+      "status": null,
+      "sha256": "63094ae75dac2f390352f2ebb27906a53139add8e810c10e0d968d35ce2cd1c5",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "address_to_verdict",
+      "kind": "pivot",
+      "title": "Reputation verdict for the address",
+      "sections": [],
+      "status": null,
+      "sha256": "53afbbfc817e419464cd6b00916d4d105a99ff981c48a146a7883dca33ad3e99",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "asset_to_accounts",
+      "kind": "pivot",
+      "title": "Accounts that signed in to the asset",
+      "sections": [],
+      "status": null,
+      "sha256": "e83c720f3e52dcb4197b300a2f5c6714596bb977d0f2233aa6780566a392dbd6",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "assets",
+      "kind": "inventory",
+      "title": "Asset list",
+      "sections": [],
+      "status": null,
+      "sha256": "28b6679c964bb6228118c2e6614d804fad52ac4fe4f250e4c71789bb5407ad5c",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "domain_to_clients",
+      "kind": "pivot",
+      "title": "Clients that looked the name up",
+      "sections": [],
+      "status": null,
+      "sha256": "bc0bc84a404710399ee0f5b9f555674a68f4ec627da10575b048397480526eca",
+      "action_effect": "read-only"
+    },
+    {
+      "id": "leases",
+      "kind": "inventory",
+      "title": "Lease records",
+      "sections": [],
+      "status": null,
+      "sha256": "fcd9c4296750e6f2361059fbf6f25ddd15533c717a25181ab766bd05394a29c6",
+      "action_effect": "read-only"
+    }
+  ],
+  "vocab": {
+    "types": [
+      "account",
+      "address",
+      "asset",
+      "domain",
+      "host",
+      "verdict"
+    ],
+    "reach": {
+      "account": [
+        "account",
+        "address",
+        "asset",
+        "domain",
+        "verdict"
+      ],
+      "address": [
+        "account",
+        "address",
+        "asset",
+        "domain",
+        "verdict"
+      ],
+      "asset": [
+        "account",
+        "address",
+        "asset",
+        "domain",
+        "verdict"
+      ],
+      "domain": [
+        "account",
+        "address",
+        "asset",
+        "domain",
+        "verdict"
+      ]
+    }
+  },
+  "content_sha256": "51428c868793cda0ad44d0cdec41098023d5ce5325601b7e63be32b76b1dd2a2"
+}

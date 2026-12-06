@@ -42,6 +42,23 @@ class Take(unittest.TestCase):
         self.assertEqual((self.folder / "catalogues" / "hunt.json").read_bytes(), written)
         self.assertEqual(sorted(p.name for p in (self.folder / "catalogues").iterdir()), ["hunt.json"])
 
+    def test_path_s_snapshot_is_taken_as_it_is(self):
+        source = support.FIXTURES / "path-0.18.0.json"
+        code, _, err = self.take(source, "path")
+        self.assertEqual(code, 0, err)
+        written = json.loads((self.folder / "catalogues" / "path.json").read_text(encoding="utf-8"))
+        self.assertEqual(written, {**json.loads(source.read_text(encoding="utf-8")), "taken": "2026-12-06"})
+        self.assertEqual(catalogue.load(self.folder).problems, [])
+
+    def test_a_path_file_with_no_vocab_is_refused(self):
+        items = [{"id": "assets", "kind": kind, "title": "Asset list", "sha256": support.sha256(kind),
+                  "action_effect": "read-only"} for kind in ("inventory", "source")]
+        old = support.sealed({"schema": "library-catalogue/1", "library": "path", "version": "0.17.0", "items": items})
+        code, _, err = self.take(save(self, self.folder, old), "path")
+        self.assertEqual(code, 1, err)
+        self.assertIn("vocab: missing", err)
+        self.assertFalse((self.folder / "catalogues" / "path.json").exists())
+
     def test_refused_and_nothing_written(self):
         broken = hunt()
         broken["items"][0]["status"] = "tested"
