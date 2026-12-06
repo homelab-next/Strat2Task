@@ -16,6 +16,7 @@ from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash
 COMMANDS = {"hunt": ("hunt", "hunt_get"), "clear": ("clearplan", None)}
 _NICE = re.compile(r"[A-Z]{2}-WRL-[0-9]{3}")
 _ORDER = ("effect", "objective", "strategy")
+TOKEN = "s2t"                  # this library's name in the contract the libraries share
 
 
 def records(folder):
@@ -174,6 +175,8 @@ def build(chain, records_, catalogues, task_id):
     mine = matches[task_id]
     out = {
         "schema": SCHEMAS["tasking"],
+        "library": TOKEN,
+        "version": __version__,
         "id": f"TK-{task_id}",
         "header": {"task_sha256": chain.sha256(task_id), "s2t_version": __version__,
                    "attack_version": json.loads(checks.ATTACK_IDS.read_text(encoding="utf-8"))["attack_version"],
