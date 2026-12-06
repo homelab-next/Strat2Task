@@ -51,7 +51,7 @@ class Render(unittest.TestCase):
         self.assertEqual(self.run_in("get", "TK-T-01", "--section", "nothing")[0], 2)
         self.assertEqual(self.run_in("get", "E-01", "--section", "prompt")[0], 1)
         self.assertEqual(self.run_in("get", "TK-E-01")[0], 1)
-        self.assertEqual(self.run_in("get", "../T-01")[0], 1)
+        self.assertEqual(self.run_in("get", "../T-01")[0], 2)           # an unknown ID
 
     def test_a_long_answer_is_cut_and_says_so(self):
         found = support.built(self.folder)[0]

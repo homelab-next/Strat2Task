@@ -9,6 +9,18 @@ class Refused(Exception):
     pass
 
 
+class UnknownId(Refused):
+    """An ID there is not, with the nearest valid ones: a hint, never a substitute."""
+
+    def __init__(self, message, nearest=()):
+        super().__init__(message)
+        self.nearest = list(nearest)
+
+
+class UnknownSection(Refused):
+    pass
+
+
 class Records(dict):
     """The records one command read, with what it has already computed from them. Nothing here outlives the command, and
     a Records is not changed once something has been computed from it."""

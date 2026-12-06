@@ -6,13 +6,16 @@ The strategy folder is --data, else S2T_DATA, else the invented example in the p
 import argparse
 import datetime
 import os
+import re
 import sys
+import traceback
 from pathlib import Path
 
-from . import ask, catalogue, confirm, documents, export_case, export_path, gaps, links, match, migrate, outcome, prompt, questions, render, sources, status, suggest, tasking
+from . import (ask, confirm, contract, describe, documents, export_case, export_path, gaps, links, migrate, outcome,
+               questions, render, reply, sources, status, suggest)
 from .chain import Chain
-from .checks import label as checks_label, show, strings, tables
-from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
+from .checks import show
+from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, UnknownId, UnknownSection, dumps, sort_key
 
 PACKAGE = Path(__file__).resolve().parent
 EXAMPLE = PACKAGE / "data" / "example"
@@ -102,16 +105,6 @@ def _persons(command):
                       'reads with "s2t questions --json" and proposes with "s2t suggest"')
 
 
-def _loaded(folder, rid=None):
-    """The chain; with rid, refused when it or something above it fails a check."""
-    chain = Chain(folder)
-    if rid is not None:
-        problems = chain.problems_of(rid)
-        if problems:
-            raise Refused(f"{rid} is not served, it or something above it fails a check: " + "; ".join(problems[:5]))
-    return chain
-
-
 DECIDING = ("authority", "issued", "replaces")         # what a conflict's winner is computed from
 
 
@@ -189,15 +182,36 @@ def _new(args):
     return 0
 
 
+def _say(args, found):
+    """The text form of a reading command, or with --json its library-answer/1."""
+    if getattr(args, "json", False):
+        emit(found.document())
+    else:
+        print(found.text, end="")
+    return found.code
+
+
+def emit(document):
+    """Written as UTF-8 whatever the locale says."""
+    text, binary = contract.dumps(document), getattr(sys.stdout, "buffer", None)
+    if binary is None:
+        sys.stdout.write(text)
+    else:
+        sys.stdout.flush()
+        binary.write(text.encode("utf-8"))
+        binary.flush()
+
+
+def _describe(args):
+    if not args.json:
+        print("usage: s2t describe --json", file=sys.stderr)
+        return 2
+    emit(describe.build())
+    return 0
+
+
 def _check(args):
-    chain = Chain(args.data)
-    for line in chain.problems:
-        print(line)
-    for line in [*chain.warnings, *outcome.read(args.data)[1]]:
-        print(f"warning: {line}")
-    if not chain.problems:
-        print("clean")
-    return 1 if chain.problems else 0
+    return _say(args, reply.check(args.data))
 
 
 def _confirm(args):
@@ -245,20 +259,7 @@ def _suggest(args):
 
 
 def _questions(args):
-    found = questions.queue(args.data, args.kind and [args.kind], args.under)
-    if args.json:
-        print(dumps(found), end="")
-        return 0
-    by_key = {q["key"]: q for q in found["questions"]}
-    print(f"status: {found['left']} questions open, {found['answered']} answered | a person answers them: s2t ask")
-    for group in found["groups"]:
-        more = f", {group['more']} more" if group["more"] else ""
-        print(f"{group['kind']} under {group['group']}: {len(group['shown'])} shown{more}")
-        for key in group["shown"]:
-            print(f"  {key}  {by_key[key]['text']}")
-            for line in by_key[key]["context"]:
-                print(f"      {line}")
-    return 0
+    return _say(args, reply.asked(args.data, args.kind, args.under))
 
 
 def _terminal():
@@ -333,152 +334,27 @@ def _carry(args, folder):
     return 0
 
 
-def _suggested(chain, records, rid):
-    """The targets of a record that a model had a hand in, each as every output words it."""
-    out = ""
-    for measure in tables(chain.record(rid), "measure"):
-        held = render.record_measure(chain, records, rid, measure)
-        if held["target_state"] in ("suggested", "skipped") or held["suggested_by"]:
-            out += f" | {measure['id']}: {prompt.target_text({**held, 'why': None})}"
-    return out
-
-
 def _list(args):
-    chain = Chain(args.data)
-    records = status.records(args.data)
-    for rid in chain.ids(args.level):
-        record = chain.record(rid)
-        if args.role and args.role not in (record.get("role"), record.get("owner_role")):
-            continue
-        found = status.of(chain, records, rid)
-        if args.status and found != args.status:
-            continue
-        words = "(not served: it fails a check)" if found == "invalid" else record["statement"]
-        if found != "invalid":
-            words += render.record_label(chain, records, rid) + _suggested(chain, records, rid)
-        print(f"{checks_label({'id': rid}, show(rid))}  {chain.kind(rid):9}  {found:9}  {words}")
-    return 0
-
-
-def basis_of(record):
-    """How a record's statement is held up: its source lines, a person, or nobody yet."""
-    basis = record.get("basis")
-    if basis == "cited":
-        return f"cited {', '.join(strings(record.get('at')))}"
-    if basis == "asserted":
-        return f"asserted by {str(record.get('by')).removeprefix('person:')}"
-    return str(basis)
+    return _say(args, reply.listing(args.data, args.level, args.role, args.status))
 
 
 def _trace(args):
-    chain = _loaded(args.data, args.id)
-    records = status.records(args.data)
-    above = [args.id, *chain.ancestors(args.id)]
-    for rid in above:
-        if chain.problems_of(rid):
-            print(f"{checks_label({'id': rid}, show(rid))}  {chain.kind(rid):9}  invalid    (not served: it fails a check)")
-            continue
-        record = chain.record(rid)
-        label = status.label(chain, records, records["answers"], rid)
-        basis = ", ".join(one for one in [basis_of(record), label, *documents.notes(chain, rid)] if one)
-        states = [links.state(chain, records, child, rid) for child in above if rid in chain.parents(child)]
-        link = "" if not states or "confirmed" in states else f"  [link {states[0]}]"
-        print(f"{rid}  {chain.kind(rid):9}  {status.of(chain, records, rid):9}  {record['statement']}  ({basis}){link}")
-    return 0
-
-
-def _weakest(found):
-    return min(found, key=CHAIN_STATUS.index, default="proposed")
-
-
-class _Matched:
-    """The chain, its snapshots, matches and gaps, read once; the first line of every answer about them."""
-
-    def __init__(self, args, tasks=None):
-        self.chain = Chain(args.data)
-        if self.chain.problems:
-            print("status: invalid (chain)")
-            for line in self.chain.problems:
-                print(line)
-            raise Refused("the chain fails its checks and is not matched")
-        self.catalogues = catalogue.load(args.data)
-        self.matches = match.resolve(self.chain, self.catalogues)
-        self.records = gaps.read(args.data)
-        self.states = status.records(args.data)
-        self.gaps = gaps.build(self.chain, self.catalogues, self.matches, self.records["accept"], self.states)
-        found = [status.of(self.chain, self.states, rid) for rid in tasks or self.chain.ids("task")]
-        print(f"status: {_weakest(found)} (chain, weakest task) | gaps: {len(self.gaps)}")
-        for line in self.catalogues.problems:
-            print(f"not loaded: {line}")
-        self.code = 1 if self.catalogues.problems else 0
-
-
-def match_line(entry):
-    """One resolved match, in its library's words."""
-    if entry["library"] == "path":
-        what, state = f"{','.join(entry['starts'])} -> {','.join(entry['goals'])}", f"route {entry['route']}"
-    else:
-        what, state = entry["id"] + (f" {entry['platform']}" if entry["platform"] else ""), entry["status"]
-    return f"{entry['library']} {what}: {state} (snapshot {entry['taken']})"
+    return _say(args, reply.trace(args.data, args.id))
 
 
 def _match(args):
-    if args.id and Chain(args.data).kind(args.id) != "task":
-        raise Refused(f"{args.id} is not a task; only tasks are matched")
-    found = _Matched(args, [args.id] if args.id else None)
-    for task in [args.id] if args.id else found.chain.ids("task"):
-        for entry in found.matches[task]:
-            sections = f" [{', '.join(entry['sections'])}]" if entry["sections"] else ""
-            print(f"{task}  {match_line(entry)}{sections}")
-        mine = [g["id"] for g in found.gaps if g["task"] == task]
-        if not found.matches[task]:
-            print(f"{task}  no match (gaps: {', '.join(mine) or 'none'})")
-        elif mine:
-            print(f"{task}  gaps: {', '.join(mine)}")
-    return found.code
-
-
-def gap_line(gap):
-    library = f" {gap['library']}" if gap["library"] else ""
-    wanted = f" ({gap['wanted']})" if gap["wanted"] else ""
-    above = f" \u2014 under {', '.join(gap['serves'])}" if gap["serves"] else ""
-    return f"{gap['task']} {gap['type']}{library}{wanted}{above}"
+    return _say(args, reply.matches(args.data, args.id))
 
 
 def _gaps(args):
-    found = _Matched(args)
-    states = found.states
-    for rid in gaps.unserved(found.chain, found.gaps, states):
-        label = render.record_label(found.chain, states, rid)
-        print(f"unserved: {rid} {found.chain.record(rid)['statement']}{label}")
-    loose = False
-    for gap in gaps.rank(found.gaps, found.chain, states):
-        if args.type and gap["type"] != args.type:
-            continue
-        untraced = gap["type"] not in gaps.MEASURE_GAPS + gaps.CHAIN_GAPS \
-            and gaps.untraced(found.chain, states, gap["task"])
-        if untraced and not loose:
-            print("not traced to a strategy:")
-        elif loose and not untraced:
-            print("the rest:")
-        loose = untraced
-        taken = gap["accepted"]
-        mark = f"  [accepted by {taken['by']}, review by {taken['review_by']}]" if taken else ""
-        print(f"{gap['id']} {gap_line(gap)}{mark}")
-        print(f"    {gap['why']}")
-        for entry in found.records["note"]:
-            if gaps.key_of(entry) == gaps.key_of(gap):
-                print(f"    note {entry['by']} {entry['date']}: {entry['text']}")
-    for name in ("accept", "note"):
-        for entry in gaps.unused(found.gaps, found.records[name]):
-            print(f"unused {name} record: {show(entry['task'])} {show(entry['type'])} {show(entry['wanted'])}")
-    return found.code
+    return _say(args, reply.gap_list(args.data, args.type))
 
 
 def _gap(args):
     _persons(f"gap {args.action}")
     folder = _writable(args.data)
-    found = _Matched(args)
+    found = reply.Matched(folder)
+    print("\n".join(found.head))
     gap = next((g for g in found.gaps if g["id"] == args.gap), None)
     if gap is None:
         raise Refused(f"no gap {show(args.gap)} now; see s2t gaps")
@@ -486,12 +362,13 @@ def _gap(args):
         gaps.accept(folder, gaps.key_of(gap), args.by, args.date, args.why, args.review_by)
     else:
         gaps.note(folder, gaps.key_of(gap), args.by, args.date, args.text)
-    print(f"{args.action} recorded: {gap_line(gap)}")
+    print(f"{args.action} recorded: {reply.gap_line(gap)}")
     return found.code
 
 
 def _coverage(args):
-    found = _Matched(args)
+    found = reply.Matched(args.data)
+    print("\n".join(found.head))
     chain = found.chain
     nothing = set(gaps.unserved(chain, found.gaps, found.states))
     for rid in chain.ids("strategy") + chain.ids("objective"):
@@ -518,34 +395,6 @@ def _rooted(chain, states):
     print(f"levels with no document: {', '.join(found['levels_without_a_document']) or 'none'}")
 
 
-def _task_id(chain, given):
-    rid = given.removeprefix("TK-")
-    if chain.kind(rid) != "task":
-        raise Refused(f"{rid} is not a task; only a task has a tasking")
-    return rid
-
-
-def _snapshots(folder):
-    """The snapshots, refused when any file is not loaded: a tasking says nothing about half of them."""
-    found = catalogue.load(folder)
-    if found.problems:
-        raise Refused("; ".join(found.problems[:5]))
-    return found
-
-
-def _built(folder, chain, catalogues, tasks):
-    """The taskings of these tasks, each passed by the independent linter. The records are read once to build and once
-    to look, however many tasks there are."""
-    states, looked, out = tasking.records(folder), tasking.records(folder), []
-    for task in tasks:
-        one = tasking.build(chain, states, catalogues, task)
-        wrong = tasking.problems(one, chain, catalogues, looked)
-        if wrong:
-            raise Refused(f"TK-{task} does not pass its linter: " + "; ".join(wrong[:5]))
-        out.append(one)
-    return out
-
-
 def _elsewhere(args):
     """--out as a path that nothing is read from: not the packaged example, not the chain's own folders."""
     out = Path(args.out)
@@ -570,11 +419,11 @@ def _tasking(args):
     if (args.id is None) != args.all:
         print("usage: s2t tasking ID | --all [--out DIR]", file=sys.stderr)
         return 2
-    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    chain, catalogues = Chain(args.data), reply.snapshots(args.data)
     if chain.problems:
         raise Refused("the chain fails its checks: " + "; ".join(chain.problems[:5]))
-    tasks = chain.ids("task") if args.all else [_task_id(chain, args.id)]
-    built = _built(args.data, chain, catalogues, tasks)
+    tasks = chain.ids("task") if args.all else [reply.task_id(chain, args.id)]
+    built = reply.built(args.data, chain, catalogues, tasks)
     if not args.all and args.out is None:
         print(dumps(built[0]), end="")
         return 0
@@ -590,11 +439,15 @@ def _tasking(args):
     return 0
 
 
+def _one(args, chain, catalogues, given):
+    """The tasking of a task named on the command line."""
+    task = reply.task_id(chain, given)
+    reply.loaded(args.data, task)
+    return reply.built(args.data, chain, catalogues, [task])[0]
+
+
 def _export(args):
-    chain, catalogues = Chain(args.data), _snapshots(args.data)
-    task = _task_id(chain, args.id)
-    _loaded(args.data, task)
-    one = _built(args.data, chain, catalogues, [task])[0]
+    one = _one(args, Chain(args.data), reply.snapshots(args.data), args.id)
     if args.executor == "path":
         print(dumps(export_path.body(one)), end="")
         print(export_path.command(one))
@@ -608,36 +461,19 @@ def _export(args):
     return 0
 
 
-def _recorded(chain, folder):
-    """The history of a measure: a task's from its own tasking, an effect's from every tasking beneath it."""
-    found = outcome.read(folder)[0]
-
-    def history(record, measure_id):
-        beneath = [record, *chain.descendants(record)] if found else []
-        return outcome.values(found, measure_id, {f"TK-{one}" for one in beneath if chain.kind(one) == "task"})
-
-    return history
-
-
 def _outcome(args):
-    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    chain, catalogues = Chain(args.data), reply.snapshots(args.data)
     if args.action == "new":
-        task = _task_id(chain, args.id)
-        _loaded(args.data, task)
-        print(dumps(outcome.blank(_built(args.data, chain, catalogues, [task])[0])), end="")
+        print(dumps(outcome.blank(_one(args, chain, catalogues, args.id))), end="")
         return 0
     if args.action == "hunt":
         return _hunt_outcome(args, chain, catalogues)
     data = outcome.parse(Path(args.file))
     wanted = data.get("tasking") if isinstance(data, dict) else None
-    one, wrong = None, []
+    one, wrong = None, ["tasking: missing, or not TK-<task id>"]
     if isinstance(wanted, str) and wanted.startswith("TK-"):
-        task = _task_id(chain, wanted)
-        _loaded(args.data, task)
-        one = _built(args.data, chain, catalogues, [task])[0]
+        one = _one(args, chain, catalogues, wanted)
         wrong = outcome.problems(data, one)
-    else:
-        wrong = ["tasking: missing, or not TK-<task id>"]
     for line in wrong:
         print(line)
     if not wrong:
@@ -650,7 +486,7 @@ def _hunt_outcome(args, chain, catalogues):
     record = outcome.hunt_record(Path(args.file))
     if chain.problems:
         raise Refused("the chain fails its checks: " + "; ".join(chain.problems[:5]))
-    found = outcome.hunt_join(record, _built(args.data, chain, catalogues, chain.ids("task")))
+    found = outcome.hunt_join(record, reply.built(args.data, chain, catalogues, chain.ids("task")))
     for one in found:
         which = "this plan" if one["same_plan"] else "another version of this plan"
         print(f"{one['tasking']}: asked for {which}; disposition {record['disposition']}")
@@ -660,25 +496,11 @@ def _hunt_outcome(args, chain, catalogues):
 
 
 def _get(args):
-    chain, catalogues = Chain(args.data), _snapshots(args.data)
-    if args.id.startswith("TK-"):
-        task = _task_id(chain, args.id)
-        _loaded(args.data, task)
-        one = _built(args.data, chain, catalogues, [task])[0]
-        print(render.text(one, args.section, _recorded(chain, args.data)), end="")
-        return 0
-    chain = _loaded(args.data, args.id)
-    if args.section not in render.RECORD_SECTIONS:
-        raise Refused(f"a chain record has no section {args.section}; ask for the tasking, TK-<task id>")
-    records = gaps.read(args.data)
-    found = gaps.build(chain, catalogues, match.resolve(chain, catalogues), records["accept"])
-    print(render.record_text(chain, status.records(args.data), found, args.id, args.section,
-                             _recorded(chain, args.data)), end="")
-    return 0
+    return _say(args, reply.get(args.data, args.id, args.section))
 
 
-def _parser():
-    top = argparse.ArgumentParser(prog="s2t", description="From a strategy to taskings. It takes no action.")
+def _parser(kind=argparse.ArgumentParser):
+    top = kind(prog="s2t", description="From a strategy to taskings. It takes no action.")
     top.add_argument("--data", help="the strategy folder (also S2T_DATA)")
     commands = top.add_subparsers(dest="command", required=True)
 
@@ -704,7 +526,7 @@ def _parser():
     command("documents", _documents, "the documents of each level, and the levels that have none")
     command("recite", _recite, "carry citations to a newer version where the same words stand")
     command("new", _new, "commented templates to fill in by hand")
-    command("check", _check, "check the chain")
+    checked = command("check", _check, "check the chain")
     confirmed = command("confirm", _confirm, "record who stands behind records, by hash")
     confirmed.add_argument("ids", nargs="+")
     confirmed.add_argument("--subtree", action="store_true", help="and everything beneath")
@@ -721,7 +543,6 @@ def _parser():
     linked.add_argument("--by", help="who you are (also S2T_BY, or the only person of roles.toml)")
     command("suggest", _suggest, "add what a model suggests, labelled, to chain/suggested.toml").add_argument("file")
     asked = command("questions", _questions, "the open questions; reads only")
-    asked.add_argument("--json", action="store_true", help="as data, for a program to read")
     asked.add_argument("--kind", choices=questions.QUESTION_KINDS)
     asked.add_argument("--under", help="only what concerns this record or something beneath it")
     prompted = command("ask", _ask, "the open questions one at a time, for a person at a terminal")
@@ -741,9 +562,12 @@ def _parser():
     listed.add_argument("--level", choices=KINDS)
     listed.add_argument("--role")
     listed.add_argument("--status", choices=CHAIN_STATUS)
-    command("trace", _trace, "a record and everything above it").add_argument("id")
-    command("match", _match, "what the snapshots hold for each task").add_argument("id", nargs="?")
-    command("gaps", _gaps, "what nothing does, worst first").add_argument("--type", choices=GAP_TYPES)
+    traced = command("trace", _trace, "a record and everything above it")
+    traced.add_argument("id")
+    matched = command("match", _match, "what the snapshots hold for each task")
+    matched.add_argument("id", nargs="?")
+    missing = command("gaps", _gaps, "what nothing does, worst first")
+    missing.add_argument("--type", choices=GAP_TYPES)
     command("coverage", _coverage, "per strategy and objective: matched, gaps, measures not recorded")
     written = command("tasking", _tasking, "write the tasking of a task, or of all")
     written.add_argument("id", nargs="?")
@@ -766,6 +590,11 @@ def _parser():
     one = command("get", _get, "one section of a record or a tasking")
     one.add_argument("id", help="a chain record, or TK-<task id>")
     one.add_argument("--section", choices=render.SECTIONS, default="summary")
+    for reading in (checked, asked, listed, traced, matched, missing, written, one):
+        reading.add_argument("--json", action="store_true", help="a document for a program, as the libraries' contract "
+                                                                 "says (tasking is JSON either way)")
+    command("describe", _describe, "what this library emits, for a program that has never seen it").add_argument(
+        "--json", action="store_true", help="as library-describe/1")
     actions = command("gap", _gap, "a person's record on one gap").add_subparsers(dest="action", required=True)
     accepted = actions.add_parser("accept", help="accept it until a date; it stays listed")
     accepted.add_argument("--why", required=True)
@@ -779,17 +608,69 @@ def _parser():
     return top
 
 
+class _BadArguments(Exception):
+    """A command line that cannot be read, where the answer is to be JSON."""
+
+
+class _AnsweringParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise _BadArguments(message)
+
+
+def _without_values(message):
+    """argparse's sentence without what the caller typed as a value, which may be a private path."""
+    head = "unrecognized arguments: "
+    if message.startswith(head):
+        flags = [word.split("=", 1)[0] for word in message[len(head):].split() if word.startswith("-")]
+        return head + (" ".join(flags) or "a value that nothing takes")
+    message = re.sub(r"(?s)invalid choice: .* \(choose", "invalid choice (choose", message)
+    message = re.sub(r"(?s)ignored explicit argument .*", "ignored explicit argument", message)
+    return re.sub(r"(?s)(ambiguous option: [^=\s]+)=.* (could match)", r"\1 \2", message)
+
+
+def _refuse_arguments(argv, message):
+    """Print the unknown-argument answer; the exit code."""
+    words = [word for word, before in zip(argv, ["", *argv]) if before != "--data" and not word.startswith("-")]
+    command = words[0] if words and words[0] in {c["name"] for c in describe.build()["commands"]} else "unknown"
+    emit(contract.failure(command, "unknown-argument", _without_values(message)[:600], private=True))
+    return contract.ERRORS["unknown-argument"]
+
+
 def main(argv=None):
+    argv = [str(word) for word in (sys.argv[1:] if argv is None else argv)]
+    wants_json = any(word.split("=", 1)[0] == "--json" for word in argv)
     try:
-        args = _parser().parse_args(argv)
+        args = _parser(_AnsweringParser if wants_json else argparse.ArgumentParser).parse_args(argv)
+    except _BadArguments as error:
+        return _refuse_arguments(argv, str(error))
     except SystemExit as stop:
         return stop.code if isinstance(stop.code, int) else 2
     args.data = Path(args.data or os.environ.get("S2T_DATA") or EXAMPLE)
+    # tasking prints its own document; everything else asked for with --json answers a refusal as an answer too
+    answering = wants_json and args.command != "describe"
     try:
         return args.run(args)
     except Refused as error:
+        if answering:
+            document, code = reply.refusal(args.command, error)
+            emit(document)
+            return code
+        for line in getattr(error, "lines", []):
+            print(line)
         print(f"refused: {error}", file=sys.stderr)
+        return 2 if isinstance(error, (UnknownId, UnknownSection)) else 1
     except OSError as error:
         name = show(Path(error.filename).name) if isinstance(error.filename, str) else "a file"
-        print(f"refused: {name}: {error.strerror}", file=sys.stderr)
-    return 1
+        said = f"{name}: {error.strerror}"
+        if answering:
+            emit(contract.failure(args.command, "internal", "a file could not be read or written: " + said,
+                                  private=True))
+        else:
+            print(f"refused: {said}", file=sys.stderr)
+        return 1
+    except Exception:       # a program still gets an answer; the detail is not for it
+        if not answering:
+            raise
+        traceback.print_exc()
+        emit(contract.failure(args.command, "internal", "a fault; standard error has the detail", private=True))
+        return 1

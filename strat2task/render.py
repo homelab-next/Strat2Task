@@ -10,11 +10,11 @@ from .prompt import LEAD, SEEN, conflict_lines, held, target_text, to_heed
 SECTIONS = ("summary", "trace", "measures", "matches", "gaps", "conflicts", "prompt", "case", "path")
 RECORD_SECTIONS = ("summary", "trace", "measures", "gaps")
 MAX_ANSWER = 60_000
-_CUT = f"\n[cut at {MAX_ANSWER} characters; the tasking JSON holds all of it]\n"
+CUT = f"\n[cut at {MAX_ANSWER} characters; the tasking JSON holds all of it]\n"
 
 
 def capped(text):
-    return text if len(text) <= MAX_ANSWER else text[:MAX_ANSWER - len(_CUT)] + _CUT
+    return text if len(text) <= MAX_ANSWER else text[:MAX_ANSWER - len(CUT)] + CUT
 
 
 def header(tasking):

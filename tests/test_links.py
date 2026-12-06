@@ -89,7 +89,8 @@ class Links(unittest.TestCase):
         for child, parent in (("T-09", "E-01"), ("T-01", "E-09"), ("O-01", "E-01"), ("E-01", "E-02"),
                               ("S-01", "S-01"), ("O-01", "O-01")):
             with self.subTest(child=child, parent=parent):
-                self.assertEqual(link(child, parent)[0], 1)
+                # an ID there is not is unknown input; the rest is refused
+                self.assertEqual(link(child, parent)[0], 2 if "09" in child + parent else 1)
         self.assertEqual((self.folder / "chain" / "links.toml").read_bytes(), written)
 
 

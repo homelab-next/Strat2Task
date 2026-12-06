@@ -76,7 +76,9 @@ class Queue(unittest.TestCase):
         first = run("--data", folder, "questions", "--json")
         self.assertEqual(first[0], 0, first[2])
         self.assertEqual(run("--data", folder, "questions", "--json"), first)
-        self.assertEqual(json.loads(first[1]), questions.queue(folder))
+        found = json.loads(first[1])
+        self.assertEqual((found["command"], found["private"], found["data"]), ("questions", True,
+                                                                              questions.queue(folder)))
         self.assertEqual(run("--data", folder, "questions")[0], 0)
         self.assertEqual(files(folder), before)
 

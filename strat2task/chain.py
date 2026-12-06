@@ -11,7 +11,7 @@ import hashlib
 from pathlib import Path
 
 from . import checks, documents, grounding, sources
-from .model import KINDS, Refused, by_model, canonical, nearest, sha256, sort_key
+from .model import KINDS, Refused, UnknownId, by_model, canonical, nearest, sha256, sort_key
 
 NOT_OWN = ("supports", "creates", "at", "ref")              # left out of a record's own hash
 TARGET_KEYS = ("target", "target_by", "target_why")         # of each measure: in the own hash unless a model's
@@ -113,8 +113,10 @@ class Chain:
 
     def record(self, rid):
         if rid not in self._records:
-            hint = ", ".join(nearest(str(rid), self._records)) or "the chain is empty"
-            raise Refused(f"unknown id {checks.show(rid)}; nearest: {hint}")
+            near = nearest(str(rid), self._records)
+            said = f"unknown id {checks.show(rid)}; nearest: {', '.join(near) or 'the chain is empty'}"
+            # where a file failed to load, the ID may be in it: that is a failed check, not input nobody knows
+            raise Refused(said) if self.problems or not near else UnknownId(said, near)
         return self._records[rid]
 
     def kind(self, rid):

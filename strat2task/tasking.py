@@ -8,7 +8,7 @@ import json
 import re
 import shlex
 
-from . import __version__, checks, conflicts, documents, export_case, export_path, gaps, links, match, prompt, sources, status, targets
+from . import __version__, checks, conflicts, contract, documents, export_case, export_path, gaps, links, match, prompt, sources, status, targets
 from .checks import strings, tables
 from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash_of, sort_key
 
@@ -16,7 +16,6 @@ from .model import CHAIN_STATUS, SCHEMAS, Records, Refused, once, sha256 as hash
 COMMANDS = {"hunt": ("hunt", "hunt_get"), "clear": ("clearplan", None)}
 _NICE = re.compile(r"[A-Z]{2}-WRL-[0-9]{3}")
 _ORDER = ("effect", "objective", "strategy")
-TOKEN = "s2t"                  # this library's name in the contract the libraries share
 
 
 def records(folder):
@@ -193,7 +192,7 @@ def build(chain, records_, catalogues, task_id):
     mine = matches[task_id]
     out = {
         "schema": SCHEMAS["tasking"],
-        "library": TOKEN,
+        "library": contract.TOKEN,
         "version": __version__,
         "id": f"TK-{task_id}",
         "header": {"task_sha256": chain.sha256(task_id), "s2t_version": __version__,

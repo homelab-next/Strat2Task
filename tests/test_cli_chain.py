@@ -100,7 +100,7 @@ class Commands(unittest.TestCase):
 
     def test_an_unknown_id_names_the_nearest(self):
         code, out, err = self.run_in("trace", "T-1")
-        self.assertEqual((code, out), (1, ""))
+        self.assertEqual((code, out), (2, ""))
         self.assertIn("T-01", err)
 
     def test_usage(self):
