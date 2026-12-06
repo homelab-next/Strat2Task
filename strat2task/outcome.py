@@ -8,13 +8,17 @@ good: a run shows that the work was done and measured, not that the strategy is 
 import json
 import math
 import re
+import tomllib
 
 from . import sources
+from .checks import TOKEN
 from .confirm import check_date
 from .model import SCHEMAS, Refused
 
 KEYS = ("schema", "library", "version", "tasking", "tasking_sha256", "task_sha256", "executor", "run", "date",
         "measures")
+HUNT_SCHEMA = "hunt-outcome/1"
+DISPOSITIONS = ("confirm", "refute", "open")          # HUNT's
 MAX_FILE = 100_000
 MAX_FILES = 2000
 MAX_TEXT = 200
@@ -153,3 +157,33 @@ def stale(data, tasking):
     if data["tasking_sha256"] != tasking["header"]["tasking_sha256"]:
         return "the tasking has changed since this run; the task has not, so the run counts"
     return None
+
+
+def hunt_record(path):
+    """The TOML of a hunt-outcome/1 file."""
+    try:
+        return tomllib.loads(sources.read_regular(path, MAX_FILE).decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise Refused("not TOML") from None
+
+
+def hunt_join(record, taskings):
+    """[{"tasking", "same_plan"}] of the taskings that asked for a hunt of this technique on this platform; same_plan:
+    whether the plan they pointed at is the one that was run. Only these keys of the record are read: a host and what
+    was carried from it are another's business. It is kept nowhere and changes no status."""
+    if record.get("schema") != HUNT_SCHEMA:
+        raise Refused("schema: not " + HUNT_SCHEMA)
+    technique, platform, plan = (record.get(k) for k in ("technique", "platform", "plan_sha256"))
+    for key, ok in (("technique", isinstance(technique, str) and TOKEN.fullmatch(technique)),
+                    ("platform", isinstance(platform, str) and _line(platform)),
+                    ("plan_sha256", isinstance(plan, str) and _SHA.fullmatch(plan)),
+                    ("disposition", record.get("disposition") in DISPOSITIONS)):
+        if not ok:
+            raise Refused(f"{key}: not allowed")
+    out = []
+    for tasking in taskings:
+        asked = [m for m in tasking["matches"] if m["library"] == "hunt" and m["id"] == technique
+                 and m["platform"] in (None, platform.lower())]
+        if asked:
+            out.append({"tasking": tasking["id"], "same_plan": any(m["plan_sha256"] == plan for m in asked)})
+    return out

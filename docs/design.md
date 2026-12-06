@@ -358,6 +358,9 @@ copies the objective into a CASE root they trust; CASE's own loading, hashing an
 reported to Strat2Task; a person writes it from CASE's output until CASE can (a later CASE slice, the owner's call).
 Strat2Task only stores it and computes status and measure history from it.
 
+A HUNT result (`hunt-outcome/1`) is not stored. `s2t outcome hunt FILE` reads its technique, platform, disposition and
+`plan_sha256` and names the taskings that asked for that plan, or for another version of it.
+
 ### 5.2 How PATH consumes it
 `for.path` is the body of PATH's `POST /v1/explore`, types only, which is also what `pivot routes --start T --goal G`
 takes:

@@ -626,6 +626,8 @@ def _outcome(args):
         _loaded(args.data, task)
         print(dumps(outcome.blank(_built(args.data, chain, catalogues, [task])[0])), end="")
         return 0
+    if args.action == "hunt":
+        return _hunt_outcome(args, chain, catalogues)
     data = outcome.parse(Path(args.file))
     wanted = data.get("tasking") if isinstance(data, dict) else None
     one, wrong = None, []
@@ -642,6 +644,19 @@ def _outcome(args):
         note = outcome.stale(data, one)
         print(f"note: {note}" if note else "clean")
     return 1 if wrong else 0
+
+
+def _hunt_outcome(args, chain, catalogues):
+    record = outcome.hunt_record(Path(args.file))
+    if chain.problems:
+        raise Refused("the chain fails its checks: " + "; ".join(chain.problems[:5]))
+    found = outcome.hunt_join(record, _built(args.data, chain, catalogues, chain.ids("task")))
+    for one in found:
+        which = "this plan" if one["same_plan"] else "another version of this plan"
+        print(f"{one['tasking']}: asked for {which}; disposition {record['disposition']}")
+    if not found:
+        print(f"no tasking of this chain asked for a hunt of {record['technique']} on {record['platform'].lower()}")
+    return 0 if found else 1
 
 
 def _get(args):
@@ -747,6 +762,7 @@ def _parser():
     runs.add_parser("new", help="print an s2t-outcome/1 of a task to fill in").add_argument("id")
     runs.add_parser("check", help="check a filled one; it is saved by putting it in records/outcomes/").add_argument(
         "file")
+    runs.add_parser("hunt", help="which taskings asked for the hunt a hunt-outcome/1 reports").add_argument("file")
     one = command("get", _get, "one section of a record or a tasking")
     one.add_argument("id", help="a chain record, or TK-<task id>")
     one.add_argument("--section", choices=render.SECTIONS, default="summary")
