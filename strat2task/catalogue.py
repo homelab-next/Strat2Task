@@ -43,6 +43,8 @@ def _missing(table, required):
 
 
 def _status_ok(status):
+    if status is None:                                      # the library states none
+        return True
     if isinstance(status, str):
         return bool(TOKEN.fullmatch(status))
     return isinstance(status, dict) and 0 < len(status) <= MAX_SECTIONS and all(

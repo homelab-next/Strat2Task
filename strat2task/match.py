@@ -39,7 +39,9 @@ def _item(key, catalogue):
         failures.append(("no-platform", f"{wanted} {platform}", f"{wanted} states {has}"))
     if failures:
         return None, failures
-    if isinstance(status, str):
+    if status is None:
+        shown, values = "none stated", []
+    elif isinstance(status, str):
         shown, values = status, [status]
     elif platform is not None:
         shown, values = status[platform], [status[platform]]

@@ -40,6 +40,20 @@ class Resolve(unittest.TestCase):
                 self.assertEqual((matches["T-01"][0]["status"], matches["T-01"][0]["weak"]), (word, True))
                 self.assertIn("weak-item", [g["type"] for g in found if g["task"] == "T-01"])
 
+    def test_an_item_that_states_no_status_is_not_weak(self):
+        data = support.example_catalogues()
+        next(i for i in data["hunt"]["items"] if i["id"] == "T1053.005")["status"] = None
+        chain = support.example()["chain"]
+        del support.record(chain, "T-01")["match"][0]["platform"]
+        folder = support.folder_in(self, chain=chain, catalogues=data)
+        self.assertEqual(catalogue.load(folder).problems, [])
+        _, _, matches, found = support.resolved(folder)
+        self.assertEqual((matches["T-01"][0]["status"], matches["T-01"][0]["weak"]), ("none stated", False))
+        self.assertNotIn("weak-item", [g["type"] for g in found if g["task"] == "T-01"])
+        asked = match.evaluate(support.record(support.example()["chain"], "T-01")["match"][0],
+                               catalogue.load(folder))
+        self.assertEqual(asked, (None, [("no-platform", "T1053.005 windows", "T1053.005 states no platforms")]))
+
     def test_a_route_is_unknown_without_a_type_graph(self):
         data = support.example_catalogues()
         del data["path"]["vocab"]["reach"]

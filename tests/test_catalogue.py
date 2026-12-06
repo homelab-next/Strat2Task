@@ -49,6 +49,19 @@ class Catalogues(unittest.TestCase):
         self.refused("path", lambda d: d["vocab"].update(reach={"host": "account"}), "reach")
         self.assertTrue(catalogue.problems([]))
 
+    def test_an_item_may_state_no_status(self):
+        data = support.example_catalogues()["hunt"]
+        data["items"][0]["status"] = None
+        data = support.sealed(data)
+        self.assertEqual(catalogue.problems(data), [])
+        found = catalogue.load(support.folder_in(self, catalogues={"hunt": data}))
+        self.assertEqual(found.problems, [])
+        self.assertIsNone(found["hunt"].item(data["items"][0]["id"])["status"])
+        for value in ([], 0, ""):
+            with self.subTest(value=value):
+                name = data["items"][0]["id"]
+                self.refused("hunt", lambda d: d["items"][0].update(status=value), f"item '{name}': status: not allowed")
+
     def test_a_snapshot_that_is_not_whole_is_not_loaded(self):
         folder = support.folder_in(self)
         path = folder / "catalogues" / "hunt.json"
