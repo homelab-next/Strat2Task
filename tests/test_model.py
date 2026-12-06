@@ -20,7 +20,6 @@ class Vocabularies(unittest.TestCase):
         for module, names in ((model, ("LINK_STATES", "GATES", "TARGET_STATES")), (targets, ("unused",))):
             for name in names:
                 self.assertFalse(hasattr(module, name), name)
-        self.assertNotIn("outcome", model.SCHEMAS)
 
 
 class Settings(unittest.TestCase):

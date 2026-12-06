@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import ask, catalogue, confirm, documents, export_case, export_path, gaps, links, match, migrate, prompt, questions, render, sources, status, suggest, tasking
+from . import ask, catalogue, confirm, documents, export_case, export_path, gaps, links, match, migrate, outcome, prompt, questions, render, sources, status, suggest, tasking
 from .chain import Chain
 from .checks import label as checks_label, show, strings, tables
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, dumps, sort_key
@@ -193,7 +193,7 @@ def _check(args):
     chain = Chain(args.data)
     for line in chain.problems:
         print(line)
-    for line in chain.warnings:
+    for line in [*chain.warnings, *outcome.read(args.data)[1]]:
         print(f"warning: {line}")
     if not chain.problems:
         print("clean")
@@ -608,19 +608,57 @@ def _export(args):
     return 0
 
 
+def _recorded(chain, folder):
+    """The history of a measure: a task's from its own tasking, an effect's from every tasking beneath it."""
+    found = outcome.read(folder)[0]
+
+    def history(record, measure_id):
+        beneath = [record, *chain.descendants(record)] if found else []
+        return outcome.values(found, measure_id, {f"TK-{one}" for one in beneath if chain.kind(one) == "task"})
+
+    return history
+
+
+def _outcome(args):
+    chain, catalogues = Chain(args.data), _snapshots(args.data)
+    if args.action == "new":
+        task = _task_id(chain, args.id)
+        _loaded(args.data, task)
+        print(dumps(outcome.blank(_built(args.data, chain, catalogues, [task])[0])), end="")
+        return 0
+    data = outcome.parse(Path(args.file))
+    wanted = data.get("tasking") if isinstance(data, dict) else None
+    one, wrong = None, []
+    if isinstance(wanted, str) and wanted.startswith("TK-"):
+        task = _task_id(chain, wanted)
+        _loaded(args.data, task)
+        one = _built(args.data, chain, catalogues, [task])[0]
+        wrong = outcome.problems(data, one)
+    else:
+        wrong = ["tasking: missing, or not TK-<task id>"]
+    for line in wrong:
+        print(line)
+    if not wrong:
+        note = outcome.stale(data, one)
+        print(f"note: {note}" if note else "clean")
+    return 1 if wrong else 0
+
+
 def _get(args):
     chain, catalogues = Chain(args.data), _snapshots(args.data)
     if args.id.startswith("TK-"):
         task = _task_id(chain, args.id)
         _loaded(args.data, task)
-        print(render.text(_built(args.data, chain, catalogues, [task])[0], args.section), end="")
+        one = _built(args.data, chain, catalogues, [task])[0]
+        print(render.text(one, args.section, _recorded(chain, args.data)), end="")
         return 0
     chain = _loaded(args.data, args.id)
     if args.section not in render.RECORD_SECTIONS:
         raise Refused(f"a chain record has no section {args.section}; ask for the tasking, TK-<task id>")
     records = gaps.read(args.data)
     found = gaps.build(chain, catalogues, match.resolve(chain, catalogues), records["accept"])
-    print(render.record_text(chain, status.records(args.data), found, args.id, args.section), end="")
+    print(render.record_text(chain, status.records(args.data), found, args.id, args.section,
+                             _recorded(chain, args.data)), end="")
     return 0
 
 
@@ -704,6 +742,11 @@ def _parser():
     for_case.add_argument("--allow-repo", action="store_true", help="write into a repository: an invented example only")
     targets_.add_parser("path", help="print the body of PATH's explore request and its command line").add_argument(
         "id", help="a task, or TK-<task id>")
+    runs = command("outcome", _outcome, "what a run of a tasking recorded; reads only").add_subparsers(
+        dest="action", required=True)
+    runs.add_parser("new", help="print an s2t-outcome/1 of a task to fill in").add_argument("id")
+    runs.add_parser("check", help="check a filled one; it is saved by putting it in records/outcomes/").add_argument(
+        "file")
     one = command("get", _get, "one section of a record or a tasking")
     one.add_argument("id", help="a chain record, or TK-<task id>")
     one.add_argument("--section", choices=render.SECTIONS, default="summary")

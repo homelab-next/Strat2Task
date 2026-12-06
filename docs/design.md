@@ -354,7 +354,7 @@ tree that holds a `.git` (the person may override the last with `--allow-repo` f
 copies the objective into a CASE root they trust; CASE's own loading, hashing and gates apply from there.
 
 **Coming back.** CASE records the measures an objective lists in `feedback.recorded`. A small result file,
-`s2t-outcome/1` (`tasking`, `tasking_sha256`, `executor`, `run`, `date`, `measures: [{id, value}]`), is how a run is
+`s2t-outcome/1` (`schema`, `library`, `version`, `tasking`, `tasking_sha256`, `task_sha256`, `executor`, `run`, `date`, `measures: [{id, value}]`), one file each in `records/outcomes/`, is how a run is
 reported to Strat2Task; a person writes it from CASE's output until CASE can (a later CASE slice, the owner's call).
 Strat2Task only stores it and computes status and measure history from it.
 
@@ -419,7 +419,7 @@ merged into one word.
 | `stale` | was confirmed; it or something above it has changed since |
 | `confirmed` | a person allowed to confirm that level confirmed this hash, and everything above it is confirmed |
 | `reviewed` | confirmed, and a reviewer other than the author and the confirmer passed the decomposition beneath it (do these tasks plausibly create this effect; is anything missing). Only a person's review gives the word; the status line says `reviewed (person)`. A model may leave a review, which is kept and told in the record's reason (`model review passed: model:x`) and never changes the status word |
-| `exercised` | reviewed, and an `s2t-outcome/1` naming this tasking's hash reports its measures of performance at least once |
+| `exercised` | reviewed, and an `s2t-outcome/1` naming the task's current own hash reports every one of its measures of performance |
 
 `exercised` says the tasking has been run and measured, not that the strategy is working. Whether the measures of
 effect moved is shown as numbers with dates, never folded into a status.

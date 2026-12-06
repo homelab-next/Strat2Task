@@ -50,7 +50,7 @@ CHAIN_STATUS = ("invalid", "proposed", "stale", "confirmed", "reviewed", "exerci
 ANSWERS = ("accept", "edit", "skip")
 QUESTION_KINDS = ("parent", "link", "confirm", "target", "conflict")         # the order they are asked in
 SCHEMAS = {"chain": "s2t-chain/1", "tasking": "s2t-tasking/2",
-           "catalogue": "library-catalogue/1", "sources": "s2t-sources/2"}
+           "catalogue": "library-catalogue/1", "sources": "s2t-sources/2", "outcome": "s2t-outcome/1"}
 CAPS = {"statement": 240, "conditions": 300, "question": 200, "indicator": 200, "asked": 200,
         "records_per_kind": 400, "measures_per_record": 6, "matches_per_task": 8,
         "why": 200, "about": 200, "title": 120, "questions_per_group": 20, "target": 200, "objective_depth": 3}

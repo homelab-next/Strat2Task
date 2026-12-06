@@ -5,10 +5,11 @@ confirmed to records that are confirmed.
 
 invalid < proposed < stale < confirmed < reviewed < exercised. A confirmation counts only when the person may confirm
 that level and only for the hash it names; a review only from someone who neither wrote nor confirmed that version, and only a
-person's review makes a record reviewed or takes that away. "exercised" waits for outcomes and is not returned yet.
+person's review makes a record reviewed or takes that away. A reviewed task is exercised when an outcome of its current
+version (task_sha256) reports every measure of performance; what is linked above it later changes nothing.
 """
 
-from . import confirm, links, migrate
+from . import confirm, links, migrate, outcome
 from .model import CHAIN_STATUS, RANK, Records, Refused, by_model, once, sort_key
 from .sources import read_records
 
@@ -26,7 +27,7 @@ def records(folder):
     exact conversion of it (migrate.plan), first, so that a later entry still has the last word."""
     older = migrate.plan(folder)
     return Records(confirm=older["confirm"] + confirm.entries(folder), review=older["review"] + confirm.reviews(folder),
-                   link=older["link"] + links.read(folder), answers=answers(folder))
+                   link=older["link"] + links.read(folder), answers=answers(folder), outcome=outcome.read(folder)[0])
 
 
 def _confirmations(chain, records, rid):
@@ -71,6 +72,21 @@ def _verdicts(chain, records, rid):
     return out
 
 
+def _run(chain, records, rid):
+    """The latest outcome that shows this version of a task was run and measured, or None."""
+    if chain.kind(rid) != "task" or not records.get("outcome"):
+        return None
+    mine = [m["id"] for m in chain.record(rid).get("measure", []) if m["kind"] == "mop"]
+    known = set(mine) | {m["id"] for one in chain.ancestors(rid) for m in chain.record(one).get("measure", [])}
+    current = chain.sha256(rid)
+    for entry in reversed(records["outcome"]):
+        reported = {m["id"] for m in entry["measures"]}
+        if entry["tasking"] == f"TK-{rid}" and entry["task_sha256"] == current and mine \
+                and set(mine) <= reported <= known:
+            return entry
+    return None
+
+
 def _state(chain, records, rid):
     return once(records, ("state", chain, rid), lambda: _computed(chain, records, rid))
 
@@ -100,7 +116,11 @@ def _computed(chain, records, rid):
     if failed:
         return "confirmed", f"confirmed: a review by {', '.join(failed)} failed{told}"
     if people:
-        return "reviewed", f"reviewed (person): {', '.join(sorted(people))}{told}"
+        word = f"reviewed (person): {', '.join(sorted(people))}{told}"
+        run = _run(chain, records, rid)
+        if run:
+            return "exercised", f"exercised: {word}; run {run['run']} by {run['executor']} on {run['date']}"
+        return "reviewed", word
     return "confirmed", f"confirmed: {', '.join(confirmed_by(chain, records, rid))}; no independent review{told}"
 
 

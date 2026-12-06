@@ -1,5 +1,7 @@
 """Text of a tasking or a chain record, one section at a time. The first line always says what it rests on."""
 
+import json
+
 from . import documents, gaps, status, targets
 from .checks import label, show, strings, tables
 from .model import dumps
@@ -87,10 +89,17 @@ def measure_line(kind, rid, found):
             f"{found.get('recorded_by') or 'declared'}")
 
 
-def _measures(tasking):
-    out = [measure_line(kind, m["record"], m) for kind in ("mop", "moe") for m in tasking["measures"][kind]]
-    return out + [measure_line("moe (undesired)", m["record"], m)
-                  for e in tasking["undesired"] for m in e["measures"]]
+def recorded_line(found):
+    """The last values a measure was given, with their dates; never a word on what they mean."""
+    if not found:
+        return ""
+    return " | recorded: " + ", ".join(f"{date} {json.dumps(value, ensure_ascii=False)}" for date, value in found[-3:])
+
+
+def _measures(tasking, recorded):
+    every = [(kind, m) for kind in ("mop", "moe") for m in tasking["measures"][kind]]
+    every += [("moe (undesired)", m) for e in tasking["undesired"] for m in e["measures"]]
+    return [measure_line(kind, m["record"], m) + recorded_line(recorded(m["record"], m["id"])) for kind, m in every]
 
 
 def _matches(tasking):
@@ -139,14 +148,15 @@ def _path(tasking):
     return [*dumps(found["body"]).rstrip("\n").split("\n"), found["command"], *found["not_written"]]
 
 
-def text(tasking, section):
-    """One section of a tasking, after its status line."""
+def text(tasking, section, recorded=lambda record, measure: []):
+    """One section of a tasking, after its status line. recorded: the (date, value) history of a record's measure,
+    which only an answer to a question shows; a tasking holds none."""
     if section == "summary":
         body = _summary(tasking)
     elif section == "trace":
         body = _trace(tasking)
     elif section == "measures":
-        body = _measures(tasking)
+        body = _measures(tasking, recorded)
     elif section == "matches":
         body = _matches(tasking)
     elif section == "gaps":
@@ -185,7 +195,7 @@ def record_label(chain, states, rid):
     return "".join(f" ({one})" for one in found if one)
 
 
-def record_text(chain, states, found, rid, section):
+def record_text(chain, states, found, rid, section, recorded=lambda record, measure: []):
     """One section of a chain record; found: every gap of the chain."""
     mine = [g for g in found if g["task"] == rid]
     first = (f"status: {status.of(chain, states, rid)} (chain) | rests on: nothing (a chain record) | "
@@ -212,7 +222,7 @@ def record_text(chain, states, found, rid, section):
         body = [line(one) for one in [rid, *chain.ancestors(rid)]]
     elif section == "measures":
         body = [measure_line(m["kind"], rid, record_measure(chain, states, rid, m))
-                for m in tables(chain.record(rid), "measure")] or ["none"]
+                + recorded_line(recorded(rid, m["id"])) for m in tables(chain.record(rid), "measure")] or ["none"]
     else:
         body = gap_lines(mine)
     return capped("\n".join([first, *body]) + "\n")
