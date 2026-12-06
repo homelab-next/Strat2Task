@@ -9,3 +9,12 @@ Corporation. The MITRE Corporation grants a non-exclusive, royalty-free license 
 and commercial purposes, provided any copy reproduces MITRE's copyright designation and this license.
 
 "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
+
+Quoted sources. docs/design.md quotes short phrases, with attribution, for commentary; no source is reproduced.
+- Thaler, Strategies to Tasks: A Framework for Linking Means and Ends, RAND MR-300-AF, 1993, and Lewis et al.,
+  RAND MR-1006-AF, 1999. Copyright RAND Corporation; the quoted phrases are short and used for commentary and
+  criticism, and RAND's permission terms (https://www.rand.org/pubs/permissions.html) govern any larger use.
+- Joint Publication 5-0, Joint Planning, 1 December 2020. A work of the US Department of Defense, public domain.
+- NIST Cybersecurity Framework 2.0 (CSWP 29), 2024. A work of the US Government, not subject to copyright in the
+  United States (17 U.S.C. 105).
+
