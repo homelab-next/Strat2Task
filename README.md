@@ -108,6 +108,13 @@ A named private folder refuses `draft` a model on another machine unless its `co
 `forbid_remote_models = false` (the `roles.toml` key still wins). `strat2task/draft.toml` there may name the endpoint
 (`base_url`, `token_env`); `--base-url` and `--token-env` override it. Without a folder nothing is different.
 
+## Sibling libraries
+
+Strat2Task is one of a family of public libraries: HUNT (a hunt plan per ATT&CK technique), CLEAR (checked steps for
+clearing an intrusion) and HARDEN (hardening). ASSESS (planned) does not exist yet. Executors named here are CASE and
+PATH. Owner-specific data lives in a separate private overlay, `FAMILY_PRIVATE_DIR` or `--context`, never in these
+repositories.
+
 ## For programs
 
 `get`, `list`, `trace`, `match`, `gaps`, `check` and `questions` take `--json` and answer with one `library-answer/1`;
@@ -146,6 +153,16 @@ nothing. With `forbid_remote_models = true` it refuses, because where the agent'
   against one that fakes a terminal; like CASE, Strat2Task has no sign-in and says so.
 
 **A real strategy never lives in this repository.** Keep its folder outside every repository.
+
+## What is not safe
+
+- Model drafting is suggestion only. A drafted item is not a decision and opens no gate.
+- Only a person at an authenticated terminal accepts. Strat2Task has no sign-in of its own, so its person gates (a
+  terminal plus a name in `roles.toml`) are a stopgap until a host supplies identity.
+- Do not put real strategy documents in this repository. Keep them in the private overlay (`FAMILY_PRIVATE_DIR` or
+  `--context`); the folder `strat2task/data/example/` is invented.
+- Sending text to a remote model is an explicit choice: `draft` makes the one request to the endpoint you name, and a
+  named private overlay refuses a remote endpoint unless it says otherwise.
 
 ## MITRE ATT&CK
 
