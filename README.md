@@ -85,6 +85,29 @@ is used only when you name it with `--base-url`, and the address is printed befo
 your document lines and records.** `forbid_remote_models = true` in `roles.toml` refuses any address that is not this
 machine. A document is data: nothing in it can confirm or answer anything.
 
+## Bring what you have: the private folder
+
+A person or an organisation may already have a plan, guidance, objectives or a list of who does what, in any form. Keep
+it in one private folder outside every repository, named by `--context DIR` or `FAMILY_PRIVATE_DIR` (the same folder
+HUNT and the other libraries read). Strat2Task reads its top level and its own `strat2task/` subfolder, and nothing
+else; it writes into it only where a command is given that folder. `docs/context.md` says how far a pack is trusted: it
+adds material and caution, and never changes a status, a gate or a hash.
+
+```text
+python3 -m strat2task context new                          the commented template of a pack
+python3 -m strat2task context intake DIR FILE...           text, Markdown, .docx, .pptx and .pdf into DIR/sources/
+python3 -m strat2task context candidates DIR               what code finds in the documents
+python3 -m strat2task context brief DIR --mode plan        for an agent or a person that proposes items
+python3 -m strat2task context check DIR [FILE]             a proposal, item by item, in code
+python3 -m strat2task context show DIR                     the pack as Strat2Task reads it
+python3 -m strat2task context accept DIR ITEM... --by person:NAME --date D     a person's, at a terminal
+python3 -m strat2task --data DIR context export --date D [--out FILE]          the confirmed objectives, as a pack part
+```
+
+A named private folder refuses `draft` a model on another machine unless its `context.toml` says
+`forbid_remote_models = false` (the `roles.toml` key still wins). `strat2task/draft.toml` there may name the endpoint
+(`base_url`, `token_env`); `--base-url` and `--token-env` override it. Without a folder nothing is different.
+
 ## For programs
 
 `get`, `list`, `trace`, `match`, `gaps`, `check` and `questions` take `--json` and answer with one `library-answer/1`;
@@ -95,8 +118,9 @@ failed check; 2 input it does not know.
 ## MCP server: the taskings for an agent
 
 `python3 -m strat2task.mcp` (installed: `s2t-mcp`) serves one strategy folder over the Model Context Protocol on
-stdio, read-only and with the standard library only: `s2t_brief`, `s2t_describe`, `s2t_find`, `s2t_gaps`, `s2t_get`,
-`s2t_list`, `s2t_questions`. No tool records a decision or adds anything to the folder.
+stdio, read-only and with the standard library only: `s2t_brief`, `s2t_context_brief`, `s2t_context_check`, `s2t_context_show`, `s2t_describe`, `s2t_find`, `s2t_gaps`,
+`s2t_get`, `s2t_list`, `s2t_questions`. The three context tools read the pack of `FAMILY_PRIVATE_DIR` (never an
+argument) and send its lines or items only when its `context.toml` says `forbid_remote_models = false`. No tool records a decision or adds anything to the folder.
 
 ```json
 {"mcpServers": {"s2t": {"command": "python3", "args": ["-m", "strat2task.mcp"],

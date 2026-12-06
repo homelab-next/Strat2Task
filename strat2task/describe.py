@@ -104,7 +104,8 @@ def _context_commands():
 
 
 # the MCP server's tools, each with the command it answers as
-TOOLS = ("brief", "describe", "find", "gaps", "get", "list", "questions")
+TOOLS = ("brief", "context_brief", "context_check", "context_show", "describe", "find", "gaps", "get", "list",
+         "questions")
 
 
 def build():
@@ -113,7 +114,7 @@ def build():
         "version": __version__, "title": "Strategy to tasks: a checked chain, and one tasking per task",
         "schemas": {name: dict(rule) for name, rule in SCHEMAS_SAID.items()},
         "commands": _commands(),
-        "tools": [{"name": f"{contract.TOKEN}_{command}", "command": command} for command in TOOLS],
+        "tools": [{"name": f"{contract.TOKEN}_{command}", "command": command.replace("_", " ")} for command in TOOLS],
         "vocab": {
             "status": [{"word": word, "tier": STATUS[word][0], "means": STATUS[word][1]} for word in CHAIN_STATUS],
             "status_scope": None,
