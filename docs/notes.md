@@ -79,7 +79,27 @@ not know is still not marked `weak-item` (only those of `model.WEAK` are); the p
   "not built" (the tasking's `for` keys stay, as `s2t-tasking/2` removes no key).
 
 ## Left for later
-Tasks 12 to 22. `tasking.for` says the exports are not built.
+Task 22 (model drafting). The CLEAR and CASE adapters of Tasks 18 and 19 (below).
+
+## Slices 2 and 3 (Tasks 12 to 21): readings, and where the plan could not be built as written
+- HUNT's `plan_sha256` is carried from its snapshot into `matches[]`; `outcome hunt` joins a `hunt-outcome/1` to the
+  taskings by it. A tasking written before differs and is written again.
+- `export case` takes the first effect, objective and strategy of the confirmed trace (nearest first), not the first by
+  ID. A measure of an undesired effect is never written. The manifest's ID is `s2t-t-01`, its file `objective-T-01.yaml`.
+- `export path` is refused under `confirm-chain` too, and asks one match only: joining two would ask for a route
+  nobody declared. The others are named.
+- An outcome counts by `task_sha256` alone; `tasking_sha256` is recorded and a difference is told. `s2t-outcome/1` has
+  `schema`, `library` and `version` beside the design's keys. A tasking holds no history; `get` shows it.
+- An unknown ID exits 2 only where the chain loads cleanly: where a file failed, the ID may be in it, and it is exit 1.
+  A section a chain record does not have is `not-built`, exit 1.
+- A match with no `action_effect` writes `null`. The contract allows three words; the conformance examples hold only
+  matches that state one.
+- MCP: the folder is `S2T_DATA` or `--data`. A chain with any problem is not served by any tool. The text has a second
+  line saying what follows is quoted data; `structuredContent` is the command's answer unchanged.
+- `snapshot hunt|clear|case` check and copy a file the library (or a person) wrote, since Strat2Task starts nothing.
+  PATH writes its own catalogue in a shape the reader refuses, so `snapshot path` restates it. `--from` is a file.
+- Not built: adapters that read CLEAR's and CASE's data folders. CLEAR is to write its own catalogue; CASE's loops are
+  YAML, which the standard library does not read.
 
 ## Slice 1b: how a screen (a web page, CASE's workbench) calls it
 The command line and the terminal prompt are front ends over plain functions. Everything returned goes through `json`

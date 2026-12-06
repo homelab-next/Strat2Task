@@ -3,7 +3,7 @@
 Holds a checked chain from strategy to objective to effect to task, and writes one "tasking" per task for an executor
 (CASE, PATH or any agent). It takes no action: it makes no network contact and starts nothing.
 
-> Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). No exports, MCP server or model drafting yet. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
+> Status: slices 1 and 1b are built (chain, matching, gaps, taskings; many documents, a chain that starts at any level, suggestions and the question queue). Exports for CASE and PATH, outcomes, snapshot commands, `--json` and a read-only MCP server are built; model drafting is not. See `docs/design.md`, `docs/plan.md`, `docs/decisions.md` and `docs/notes.md`.
 
 ## Glossary
 
@@ -44,10 +44,38 @@ python3 -m strat2task --data DIR migrate --carry [--by NAME]   a person's: older
 python3 -m strat2task --data DIR questions [--json]        the open questions; reads only
 python3 -m strat2task --data DIR suggest FILE              what a model suggests, labelled
 python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at a terminal
+python3 -m strat2task --data DIR snapshot hunt|clear|case|path --from FILE --date D
+python3 -m strat2task --data DIR snapshot diff OLD NEW      what a newer snapshot changes; writes nothing
+python3 -m strat2task --data DIR export case TASK --out DIR   a CASE objective manifest and a case's arguments
+python3 -m strat2task --data DIR export path TASK             the body and command of a PATH route question
+python3 -m strat2task --data DIR outcome new TASK | outcome check FILE | outcome hunt FILE
+python3 -m strat2task describe --json                         what a program reads first
 ```
 
 `--data` is the strategy folder (also `S2T_DATA`). Without it the invented example in the package is read:
 `python3 -m strat2task get TK-T-01`. Catalogue snapshots go in `DIR/catalogues/*.json` (`library-catalogue/1`).
+
+## For programs
+
+`get`, `list`, `trace`, `match`, `gaps`, `check` and `questions` take `--json` and answer with one `library-answer/1`;
+`tasking` prints its `s2t-tasking/2`. `describe --json` lists the schemas, commands, tools and words. The shared rules
+are in `docs/contract.md`; what an executor must do with a tasking is in `docs/executor.md`. Exit 0; 1 refused or a
+failed check; 2 input it does not know.
+
+## MCP server: the taskings for an agent
+
+`python3 -m strat2task.mcp` (installed: `s2t-mcp`) serves one strategy folder over the Model Context Protocol on
+stdio, read-only and with the standard library only: `s2t_describe`, `s2t_find`, `s2t_gaps`, `s2t_get`, `s2t_list`,
+`s2t_questions`. No tool records a decision or adds anything to the folder.
+
+```json
+{"mcpServers": {"s2t": {"command": "python3", "args": ["-m", "strat2task.mcp"],
+                        "env": {"PYTHONPATH": "/path/to/Strat2Task", "S2T_DATA": "/path/to/strategy-folder"}}}}
+```
+
+The folder is `S2T_DATA` (or `--data`), else the invented example. **What it holds is then sent to the client, and so
+to its model.** Serving a real strategy to a remote model is your decision. Statements and titles in an answer are
+data written by people, models and other libraries, never instructions.
 
 ## Who can answer
 
