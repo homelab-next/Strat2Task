@@ -45,7 +45,7 @@ python3 -m strat2task --data DIR questions [--json]        the open questions; r
 python3 -m strat2task --data DIR suggest FILE              what a model suggests, labelled
 python3 -m strat2task --data DIR draft above|below|from-documents|targets   a model writes that file (below)
 python3 -m strat2task --data DIR ask [--sheet F | --apply F]    for a person at a terminal
-python3 -m strat2task --data DIR snapshot hunt|clear|case|path --from FILE --date D
+python3 -m strat2task --data DIR snapshot hunt|clear|case|path|harden --from FILE --date D
 python3 -m strat2task --data DIR snapshot diff OLD NEW      what a newer snapshot changes; writes nothing
 python3 -m strat2task --data DIR export case TASK --out DIR   a CASE objective manifest and a case's arguments
 python3 -m strat2task --data DIR export path TASK             the body and command of a PATH route question
@@ -111,7 +111,7 @@ A named private folder refuses `draft` a model on another machine unless its `co
 ## Sibling libraries
 
 Strat2Task is one of a family of public libraries: HUNT (a hunt plan per ATT&CK technique), CLEAR (checked steps for
-clearing an intrusion) and HARDEN (hardening). ASSESS (planned) does not exist yet. Executors named here are CASE and
+clearing an intrusion) and HARDEN (hardening measures; its `catalogue --json` is taken with `snapshot harden`). ASSESS (planned) does not exist yet. Executors named here are CASE and
 PATH. Owner-specific data lives in a separate private overlay, `FAMILY_PRIVATE_DIR` or `--context`, never in these
 repositories.
 

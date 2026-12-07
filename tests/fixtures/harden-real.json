@@ -1,0 +1,57 @@
+{
+ "content_sha256": "197ed0c941da44b7a4117e0fde34a258359fababbf7115eebf6d3cb4427d94bb",
+ "items": [
+  {
+   "action_effect": "changes",
+   "id": "M1015",
+   "kind": "measure",
+   "sections": [
+    "mitre",
+    "techniques"
+   ],
+   "sha256": "75d4663f241b0dec3d10a42168a4e4e1ad87d61ab5d22ded223dcac8325ff400",
+   "status": {
+    "containers": "skeleton",
+    "esxi": "skeleton",
+    "iaas": "skeleton"
+   },
+   "title": "Active Directory Configuration"
+  },
+  {
+   "action_effect": "changes",
+   "id": "M1016",
+   "kind": "measure",
+   "sections": [
+    "mitre",
+    "techniques"
+   ],
+   "sha256": "4426a0ec0fe1562e95cfef0a34deadf98c38c127f5a4e7f27ddc6b0f13ee682c",
+   "status": {
+    "containers": "skeleton",
+    "esxi": "skeleton",
+    "iaas": "skeleton"
+   },
+   "title": "Vulnerability Scanning"
+  },
+  {
+   "action_effect": "changes",
+   "id": "M1017",
+   "kind": "measure",
+   "sections": [
+    "mitre",
+    "techniques"
+   ],
+   "sha256": "4bcfbd1faa73cd52ae7c0a22932f991153adb1c4edc086201ca8dc066df6106c",
+   "status": {
+    "containers": "skeleton",
+    "esxi": "skeleton",
+    "iaas": "skeleton"
+   },
+   "title": "User Training"
+  }
+ ],
+ "library": "harden",
+ "schema": "library-catalogue/1",
+ "version": "0.1.0",
+ "vocab": {}
+}

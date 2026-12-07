@@ -98,7 +98,7 @@ The CLEAR and CASE adapters of Tasks 18 and 19 (below).
   matches that state one.
 - MCP: the folder is `S2T_DATA` or `--data`. A chain with any problem is not served by any tool. The text has a second
   line saying what follows is quoted data; `structuredContent` is the command's answer unchanged.
-- `snapshot hunt|clear|case|path` check and copy a file the library (or a person) wrote, since Strat2Task starts
+- `snapshot hunt|clear|case|path|harden` check and copy a file the library (or a person) wrote, since Strat2Task starts
   nothing. `--from` is a file. PATH's is taken from 0.18.0 on.
 - Not built: adapters that read CLEAR's and CASE's data folders. CLEAR is to write its own catalogue; CASE's loops are
   YAML, which the standard library does not read.

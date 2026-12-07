@@ -122,7 +122,7 @@ optional `owner_role` on objectives and effects says who answers for it. An unkn
 | `respond` | CLEAR | ATT&CK technique ID (a response module), or `planner` for "plan the response to an incident" |
 | `investigate` | CASE | a loop ID; optional case type |
 | `route` | PATH | start types and goal types (or `inventory:<id>`) |
-| `harden` | HARDEN (planned) | mitigation ID |
+| `harden` | HARDEN | mitigation ID |
 | `assess` | ASSESS (planned) | free until that library exists |
 | `other` | none | none: always a gap of type `no-library`, kept so the trace is whole |
 

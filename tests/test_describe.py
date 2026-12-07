@@ -21,6 +21,9 @@ class Describe(unittest.TestCase):
         self.assertEqual(run("--data", "/no/such/folder", "describe", "--json"), run("describe", "--json"))
         self.assertEqual(run("describe")[0], 2)
 
+    def test_the_libraries_a_snapshot_is_taken_of(self):
+        self.assertEqual(self.said()["snapshots"]["libraries"], ["hunt", "clear", "case", "path", "harden"])
+
     def test_the_words(self):
         vocab = self.said()["vocab"]
         self.assertEqual([e["word"] for e in vocab["status"]], list(model.CHAIN_STATUS))

@@ -131,6 +131,8 @@ def build():
                                     "modes": list(CONTEXT_MODES)},
                     "remote_models": "refused when a private folder is named, unless its context.toml says "
                                      "forbid_remote_models = false; roles.toml's own forbid_remote_models still wins"},
+        "snapshots": {"command": ["snapshot", "LIBRARY", "--from", "FILE", "--date", "YYYY-MM-DD"],
+                      "libraries": ["hunt", "clear", "case", "path", "harden"], "schema": SCHEMAS["catalogue"]},
         "private_inputs": ["--data", "--context", "S2T_DATA", "FAMILY_PRIVATE_DIR"],
         "exit": {"0": "done", "1": "refused or a failed check", "2": "input it does not know"},
         "limits": {"text": 60_000, "list": 200},

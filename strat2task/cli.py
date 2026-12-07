@@ -643,7 +643,7 @@ def _parser(kind=argparse.ArgumentParser):
         "id", help="a task, or TK-<task id>")
     taken_from = command("snapshot", _snapshot, "take a library's snapshot into catalogues/, or compare two")
     which = taken_from.add_subparsers(dest="library", required=True)
-    for name in ("hunt", "clear", "case", "path"):
+    for name in ("hunt", "clear", "case", "path", "harden"):
         own = which.add_parser(name, help=f"check a {name} snapshot and copy it in")
         own.add_argument("--from", dest="source", required=True, help="the file it wrote")
         own.add_argument("--date", required=True, help="the day it was taken, YYYY-MM-DD")

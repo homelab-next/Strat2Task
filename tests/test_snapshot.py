@@ -7,7 +7,7 @@ import unittest
 import support
 from test_cli_chain import run
 
-from strat2task import catalogue, cli
+from strat2task import catalogue, cli, match
 
 
 def hunt():
@@ -49,6 +49,22 @@ class Take(unittest.TestCase):
         written = json.loads((self.folder / "catalogues" / "path.json").read_text(encoding="utf-8"))
         self.assertEqual(written, {**json.loads(source.read_text(encoding="utf-8")), "taken": "2026-12-06"})
         self.assertEqual(catalogue.load(self.folder).problems, [])
+
+    def test_harden_s_real_catalogue_is_taken_and_a_task_can_name_its_measure(self):
+        source = support.FIXTURES / "harden-real.json"
+        code, _, err = self.take(source, "harden")
+        self.assertEqual(code, 0, err)
+        written = json.loads((self.folder / "catalogues" / "harden.json").read_text(encoding="utf-8"))
+        self.assertEqual(written, {**json.loads(source.read_text(encoding="utf-8")), "taken": "2026-12-06"})
+        found = catalogue.load(self.folder)
+        self.assertEqual((sorted(found), found.problems), (["harden"], []))
+        hit, failed = match.evaluate({"library": "harden", "id": "M1016", "platform": "containers"}, found)
+        self.assertEqual((failed, hit["library"], hit["id"], hit["status"], hit["action_effect"], hit["weak"]),
+                         ([], "harden", "M1016", "skeleton", "changes", True))
+        self.assertEqual(match.evaluate({"library": "harden", "id": "M1026"}, found)[1][0][0], "no-item")
+        self.assertEqual(match.evaluate({"library": "harden", "id": "m1016"}, found)[1][0][0], "no-item")
+        self.assertEqual(run("--data", self.folder, "snapshot", "harden", "--from", support.FIXTURES / "path-0.18.0.json",
+                             "--date", "2026-12-06")[0], 1)
 
     def test_a_path_file_with_no_vocab_is_refused(self):
         items = [{"id": "assets", "kind": kind, "title": "Asset list", "sha256": support.sha256(kind),
