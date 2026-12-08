@@ -419,7 +419,7 @@ class Phase:
                 elif library not in held and rid in self.fresh:        # an entry is noted when it comes in, not again every cycle
                     unchecked.setdefault(library, set()).add(entry)
         for library, entries in sorted(unchecked.items()):
-            self.assumptions.append({"id": f"ASM-concerns-{library}", "text": f"{len(entries)} {'entry' if len(entries) == 1 else 'entries'} that name {library} {'was' if len(entries) == 1 else 'were'} kept as "
+            self.assumptions.append({"id": f"ASM-concerns-{library}", "text": f"{len(entries)} {'entry' if len(entries) == 1 else 'entries'} that {'names' if len(entries) == 1 else 'name'} {library} {'was' if len(entries) == 1 else 'were'} kept as "
                                      f"written: no {library} catalogue was handed in.", "stands_for": f"a check of each entry against the {library} catalogue"})
 
     @staticmethod
@@ -432,6 +432,7 @@ class Phase:
 
     # ------------------------------------------------------------ gaps: what no input closed
     def gaps_of_the_chain(self):
+        self.gaps_of_the_text()
         live = {i: it for i, it in self.items.items() if it["state"] != "retired" and it["kind"] in KINDS}
         if not live:
             self.gap("GAP-input", "Nothing usable was handed in, so there is no chain to link.",
@@ -463,6 +464,7 @@ class Phase:
         for rid in sorted((i for i, it in live.items() if it["kind"] == "objective"), key=phase_input.sort_key):
             if not self.served(rid, live):
                 self.gap(f"GAP-serve-{rid}", f"No task serves the objective {rid}.", "add a task that serves it, or an effect with one")
+    def gaps_of_the_text(self):
         rested = {r["id"] for it in self.items.values() for r in it.get("rests_on", [])}
         for text in self.loaded.texts():
             loose = [n for n, line in text.lines() if inputs.line_id(line) not in rested]
@@ -513,7 +515,7 @@ class Phase:
         self.issues()
         self.outcomes()
         self.break_cycles()
-        if LEGEND_ID not in self.items and not self.old:
+        if LEGEND_ID not in self.items and not self.old and any(i["kind"] in KINDS for i in self.items.values()):
             item = phasedoc.new_item(LEGEND_ID, "word", LEGEND_TEXT, legend=True)
             item["sha256"] = phasedoc.item_sha256(item)
             self.items[LEGEND_ID] = item
