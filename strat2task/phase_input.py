@@ -16,7 +16,7 @@ from .checks import CONCERN_REF, CONCERN_WORD, tables
 from .model import CHAIN_STATUS, KINDS, MEASURE_KINDS, PREFIX, Refused, by_model, sort_key
 from .spine import inputs
 from .spine.canon import sha256
-from .spine.text import one_line
+from .spine.text import TOKEN, one_line
 
 RECORD = "s2t-record/1"
 SHAPE = {kind: re.compile(PREFIX[kind] + r"-[0-9]{2,}") for kind in KINDS}
@@ -156,8 +156,8 @@ def problem_of(rec):
     for m in measures:
         if not isinstance(m, dict) or set(m) - MEASURE_KEYS or not all(isinstance(v, str) for v in m.values()):
             return "a measure is not a table of text"
-        if m.get("kind") not in MEASURE_KINDS or not m.get("id") or _text(m.get("indicator", "")) is None:
-            return "a measure has no kind, ID or indicator of its own"
+        if m.get("kind") not in MEASURE_KINDS or not TOKEN.fullmatch(m.get("id", "")) or _text(m.get("indicator", "")) is None:
+            return "a measure has no kind, plain ID or indicator of its own"
     return None
 
 

@@ -12,7 +12,7 @@ from . import __version__, catalogue, phase_input
 from .checks import CONCERN_REF
 from .model import KINDS, PREFIX
 from .spine import inputs, phasedoc, records, registry
-from .spine.text import safe_id
+from .spine.text import TOKEN as TOKEN_RE, one_line, safe_id
 
 TOKEN = "s2t"
 RECORD = phase_input.RECORD
@@ -29,7 +29,9 @@ TARGET_OP = {"at least": "at-least", ">=": "at-least", "at most": "at-most", "<=
 
 def target_of(text):
     """(target, target_in_words) of what a measure's target says: a whole number, true or false, `at least N`, else only words."""
-    said = " ".join(str(text).split())
+    said = one_line(str(text))[0]
+    if not said:
+        return None, None
     if re.fullmatch(r"[0-9]{1,15}", said):
         return int(said), None
     if said.lower() in ("true", "false"):
@@ -103,7 +105,7 @@ class Phase:
                 said = m.get("target") if m.get("target") and not _by_model(m.get("target_by")) else None
                 target, words = target_of(said) if said else (None, None)
                 measure = {"id": m["id"], "kind": wanted, "indicator": m["indicator"], "target": target, "target_in_words": words}
-                if said:
+                if target is not None or words:
                     shown.append({"label": "Success", "text": f"{m['indicator']}: {_words(target, words)}"})
                 break
         more = len([m for m in rec.get("measure", []) if m["kind"] == wanted]) - (1 if measure else 0)
@@ -297,6 +299,7 @@ class Phase:
             found = records.problems(rec)
             if found:
                 self.note(inp, "the decision is not whole: " + found[0], True)
+                self.not_whole(inp, rec)
                 continue
             about = rec["about"]
             if self.module_of(about["library"]) != TOKEN:
@@ -329,6 +332,16 @@ class Phase:
             if moved:
                 self.cause[about["item"]] = {**mark, "name": inp.name}
             self.read.append({**mark, "effect": "applied" if moved or row is not None and rec["decision"] == "reject" else "nothing-to-change"})
+
+    def not_whole(self, inp, rec):
+        """A decision that is not whole, about this module: it counts for nothing, and is read as that (17.12.8)."""
+        about = rec.get("about") if isinstance(rec.get("about"), dict) else {}
+        if about.get("library") != TOKEN or rec.get("id") in self.twice:
+            return
+        if not records.counts(rec)[0]:
+            self.note(inp, "counts for nothing: " + records.counts(rec)[1])
+        if isinstance(rec.get("id"), str) and TOKEN_RE.fullmatch(rec["id"]):
+            self.read.append({"kind": "decision", "input": inp.sha256, "id": rec["id"], "effect": "counts-for-nothing"})
 
     # ------------------------------------------------------------ what other modules and the people at work hand back
     def propose_change(self, item_id, source_id, text, cause, carried=True):
@@ -379,7 +392,9 @@ class Phase:
             said = ""
             if not records.problems(rec) and self.module_of(ref.get("library")) == TOKEN and ref.get("id") in self.items:
                 said = f" ({ref['id']}: {rec['result']})"
-            self.note(inp, "an outcome goes to EVAL and edits no item" + said, bool(records.problems(rec)))
+            self.note(inp, "an outcome goes to EVAL and edits no item" + said)
+            if records.problems(rec):
+                self.note(inp, "the outcome is not whole", True)
         for inp in self.loaded._all():
             if inp.kind == "record" and inp.value.get("schema") in ("eval-ledger/1", "s2t-outcome/1", "s2t-tasking/2"):
                 self.note(inp, "a ledger, a run record or a tasking: read for nothing here, and it edits no item")
