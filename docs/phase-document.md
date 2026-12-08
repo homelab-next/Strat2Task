@@ -1,0 +1,72 @@
+# The phase document of Strat2Task: the hand-off for the next module
+
+For the authors of GOALS and PLANS (and anything else that reads `S2T_<time>.md`). It says what `s2t phase` hands back: every item kind, its ID
+shape, and the keys each carries. The contract is `contract-17.md` (revision 3); `phase-spec.md` says what the module does; this says what you can
+rely on when you read the data block (the last section of the document, a `phase-document/1`). Read the data, never the text above it. A decimal
+or a model's words are never a number here: where a field is null, say so.
+
+## Items
+
+One `items` row for each record of a strategy folder (or each taken proposal), and one legend item. An item is never dropped, only retired.
+
+| Kind | ID shape | What it is | Keys beside the common ones |
+|---|---|---|---|
+| `strategy` | `S-` and 2 or more digits | the strategy, one sentence | `concerns` is never present |
+| `objective` | `O-` and digits | what the strategy needs | `group` and `under`: the strategy (or a parent objective, then both) |
+| `effect` | `E-` and digits | a desired (or undesired) effect of an objective | `group`, `under`, `concerns`, `measure` (a `moe`) |
+| `task` | `T-` and digits | work that serves an effect | `group`, `under`, `concerns`, `measure` (a `mop`), `shown` `Role` |
+| `word` | `WORD-read` | the legend: how to read the document (`legend: true`) | none; skip it |
+
+The common keys are `id`, `kind`, `text` (one line, the record's own words, `carried: true`), `state`, `rests_on` and `sha256`. An item that came from
+a line of the owner's text through a proposal a person took has only those, with `rests_on` the line (`ln-` and 12 hex digits): no `group`, `under`,
+`concerns` or `measure`. Read it as an item whose level is known and whose place in the chain is not.
+
+`state` is `current` (a person confirmed this version of the record, or took the proposal), `proposed` (nobody has: it waits under "Needs a person" and
+you must not rely on it) or `retired` (kept, never returned to). A proposed item is not in `changes`; it has a row in `proposed`.
+
+## The keys, and what each means
+
+- **`under`**: the IDs of every item of the document this one sits under, nearest first in no order (the list is sorted): a task under its effect, its
+  objective and the strategy; an effect under its objective and the strategy; an objective under the strategy and any parent objective. It is in the
+  item hash. Use it to ask "what does this task serve?" without walking.
+- **`group`**: the direct parent, one of `under`; it is only how the document is drawn. An objective's group is its parent objective, else the strategy.
+- **`concerns`**: a sorted list of what the item is about: `<library>:<id>` (`hunt:T1053.005`, `harden:M1018`) or a subject word (a space in the
+  record's phrase is a hyphen here: `scheduled-tasks`). In the hash. This is what a plan uses to find the library items that could serve the goal.
+  An entry was checked against a catalogue snapshot only if one was handed in (see the assumptions `ASM-concerns-<library>`).
+- **`measure`** (effects and tasks): `{id, kind, indicator, target, target_in_words}`. `kind` is `moe` on an effect and `mop` on a task, or `null`
+  where the record's measure did not say (then a gap `GAP-kind-<ID>` says so; never read null as `mop`). `target` is a whole number, a boolean,
+  `{op, value}` or null; a target that is only words has `target_in_words`; a target a model wrote is null and a gap asks a person.
+- **`shown`** (printed as columns; for the reader, not the program): labels `Role` (a task's role, by title), `Success` (the indicator and its target,
+  only where something is said) and `More measures` (a count, where the record holds more than one measure of its kind; the first by ID is `measure`).
+- **`beside`** (outside the hash; never a change): what a handed-in record says about the task. Labels `Outcome` (a `phase-outcome/1`: its result and what
+  it says; an `s2t-outcome/1`: the run, its date and each measure's recorded value, by indicator) and `Scored` (an EVAL ledger row's score; its `id` is
+  the row's citable ID). Each row has `text` (carried), `input` (the hash of the record) and, where the record has one, `id`. Carried to every later
+  cycle. It is a fact about a run or a score; it does not say the task is done and it does not change `state`.
+- **`detail`**: never used. Nothing here is a string convention (`up=`, `role=`, `concerns=` are gone).
+
+## A small excerpt
+
+An effect and a task of the second invented cycle (`examples/cycle2`), the task with a run recorded beside it:
+
+```json
+{"concerns":["hunt:T1053.005","scheduled-tasks"],"group":"O-01","id":"E-01","kind":"effect","measure":{"id":"unexplained-scheduled-tasks","indicator":"count at the weekly check","kind":"moe","target":0,"target_in_words":null},"state":"current","under":["O-01","S-01"]}
+{"beside":[{"input":"98b27a06...","label":"Outcome","text":"run run-1 on 2026-12-14: hunt runs per week = 1"}],"concerns":["hunt:T1053.005"],"group":"E-01","id":"T-01","kind":"task","measure":{"id":"hunts-run","indicator":"hunt runs per week","kind":"mop","target":1,"target_in_words":null},"shown":[{"label":"Role","text":"Threat Analysis"},{"label":"Success","text":"hunt runs per week: 1"}],"state":"current","under":["E-01","O-01","S-01"]}
+```
+
+(`text`, `rests_on`, `carried` and `sha256` are left out, and the hash is cut, here.)
+
+## The rest of the document, as it matters to a reader
+
+- **`proposed`**: a record nobody confirmed (a new item, `item: null`, the ID of the item), a change a lesson or an issue suggests (`item` is the item), or
+  a proposal nobody took. None is applied. **`for_a_person`** lists them with every gap whose `for` is `person`.
+- **`gaps`**: `GAP-level-<kind>` (a level nothing fills), `GAP-moe-` and `GAP-mop-<ID>`, `GAP-role-<ID>`, `GAP-target-<ID>`, `GAP-kind-<ID>`, `GAP-concerns-<ID>`
+  (says nothing about what it concerns), `GAP-parent-<ID>`, `GAP-serve-<ID>` (an objective no task serves), `GAP-concern-<ID>-<library>` (an entry a
+  catalogue does not hold), `GAP-lines-<file>`, `GAP-gone-<ID>`, `GAP-recheck`, `GAP-input`. A gap for a person is shown once, under "Needs a person".
+- **`changes`**: exactly the items whose hash or state differ from the earlier document, each with a `cause` (`record`, `proposal`, `decision`,
+  `owner-line`, `upstream-item`) and, where more than one input caused it, `also`. A proposed item is never in it.
+- **`assumptions`**: `ASM-concerns-<library>` (entries kept unchecked), `ASM-parents` (a record under two items of one level), `ASM-measures`.
+- **`unused`**: what was understood and set aside (an outcome for a task the document does not hold, a model's decision, a proposal for another
+  module) with `fault: false`; what could not be used at all with `fault: true`. The exit code is 3 for those.
+
+What this module does NOT say: whether a goal is met, whether a run counts after its task changed (an outcome's `task_sha256` is not compared), or
+which library item to use. It links and checks.

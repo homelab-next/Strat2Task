@@ -1,7 +1,7 @@
 # Phase spec: what `phase` does in this module
 
 Date: 2026-12-08. It applies part 17 of the family contract (the phase-document contract, held in the HUB repository as
-`docs/contract-17.md`, revision 2) to this module. Schema first: the "complete input" row is the automated case; anything
+`docs/contract-17.md`, revision 3) to this module. Schema first: the "complete input" row is the automated case; anything
 less is an honest best effort that states its assumptions and gaps. The module prepares; a person or an agent acts and
 decides.
 
@@ -14,7 +14,7 @@ decides.
 | Complete input | strategy, objectives, effects and tasks already in Strat2Task's own record schema (a folder of its records, or its own earlier document) |
 | Also takes | the owner's guidance text with taken proposals; LEARN's document; an EVAL ledger; outcomes of its tasks |
 | Draws on | its own chain rules (an effect needs a measure of effectiveness; a task needs a measure of performance and a role); catalogue snapshots of the libraries a task may call on |
-| Items | `strategy`, `objective`, `effect`, `task`, `measure` |
+| Items | `strategy`, `objective`, `effect`, `task` (a measure is a row on an effect or a task, 17.3), and the legend `word`; see `phase-document.md` |
 | Same across cycles | a record keeps its own ID (`OBJ-`, `EFF-`, `T-`); a measure belongs to its effect or task |
 | Recommends | nothing of its own. It links and checks. A missing level is a gap, and a model's suggestion for it is a `proposed` row. |
 | Assumes | nothing silently. A task with no role is listed, not given one. |

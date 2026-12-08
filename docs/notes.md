@@ -3,6 +3,7 @@
 > Internal working notes for the project's builders, not user documentation. See README.md for what the library does.
 
 Slices 1 (Tasks 1 to 11) and 1b (Tasks A1 to A10) are built. Owner decisions in `decisions.md` still override everything.
+Where a bullet below about `phase` disagrees with "Following revision 3" at the end, the end is what the code does.
 
 ## Where the design or plan could not be built as written
 - The worked example shows E-01 and T-01 authored by a model while carrying a person's target. The plan forbids that,
@@ -250,3 +251,60 @@ Where contract 17 (revision 2) or `docs/phase-spec.md` was silent, awkward or in
 - **The examples.** `examples/cycle1`: 67 lines, no gap. `examples/guidance`: 114 lines, 15 gaps and two proposals waiting. `examples/cycle2`: 93
   lines. Carried forward in cycle 2: all 11 items keep their `sha256`; one is retired (a decision), and one proposal waits; 23 of the 58
   non-blank lines of the first document's text appear again, the rest being the changed state, the new section 6 and the proposal.
+
+## Following revision 3
+
+Revision 3 of part 17 (HUB's `docs/decisions.md`, "Revision 3 of part 17") answered, among others, this module's own notes above. The spine
+(`phasedoc.py`, `records.py`, `inputs.py`, `registry.py`), the registry and `contract-17.md` are HUB's, byte for byte; `describe --json` says
+`part17_revision: 3`. `phase.build` and `phase_input.read_all` take the registry (`registry=` everywhere; nothing is patched).
+
+What changed in the hand-off (the full shape is in `phase-document.md`):
+
+- **Parents and concerns are keys.** `under` (every item it sits under: a task under its effect, objective and strategy; an effect under
+  its objective and the strategy; an objective under its strategy) and `group` (the nearest parent; an objective's is its parent
+  objective, else the strategy, so the strategy now has the objectives under it as arrows). `concerns` is a sorted list. Both are in the
+  hash. The `Serves`, `Concerns` and `Status` shown labels are gone (HUB draws `Concerns`).
+- **`detail` is not used.** The words that were in it (`up=`, `role=`, `concerns=`) are all gone: `up` is `under`; `concerns` is a key;
+  `role` is the shown label `Role`, which a person reads and which no neighbour needs. No word remains in `detail`, so none is a string
+  convention. (LEARN's `addressed_to:` in the `detail` of a LEARN item is LEARN's, read here and never written.)
+- **A record no person confirmed is `proposed`** (a status below `confirmed`, whoever wrote it), not `current` with "Status: suggested".
+  It waits under "Needs a person", is not in `changes`, and when a person confirms it, it appears as `added` with the cause `record`
+  (its hash does not change: the state does). A confirmed record edited and not confirmed again stays as it was and a `changed` row waits
+  (`P-<ID>-<12 hex of the record>`); this is consequence of the rule, and it means a person must confirm again before an edit is a change.
+- **Outcomes go beside the task.** A `phase-outcome/1`, an `s2t-outcome/1` (its run, date and each measure's recorded value, named by
+  the task's own indicator) and a row of an EVAL ledger (`Scored`, with the row's citable ID) are `beside` rows of the task. `beside` is not
+  in the hash and not a change; it is carried to every later cycle. What cannot be placed (a run or an outcome of no task here, a ledger with
+  no row for an item here) stays `unused` with `fault: false`. A run's `task_sha256` is not compared: whether a run still counts after
+  its task changed is not said.
+- **Causes.** A change two inputs caused has the first as `cause` and the rest as `also`. A LEARN lesson retired upstream withdraws the
+  change it proposed (an `upstream-item` retirement, C14); nothing else is retired this way, because no record of this module has a
+  retired state. An accept that applies nothing leaves its proposed row waiting (17.12.30).
+- **A measure with no `kind`** is allowed in an `s2t-record/1`; its `measure.kind` is null and `GAP-kind-<ID>` says so.
+- **Section 5** holds only gaps not for a person; the examples are now two screens even for the degraded one (98 lines, was 114).
+
+What was still awkward:
+
+- **A subject word is one token.** HUB's `concerns` entry may not hold a space; Strat2Task's own `concerns` words may (`scheduled tasks`).
+  They are written with a hyphen in the document (`scheduled-tasks`); the record is not changed. A neighbour that matches the word
+  against the record's own must fold the hyphen.
+- **`under` is every ancestor, `group` one.** A record with two parents of one level is drawn under the first; the assumption
+  `ASM-parents` says so. A record in the folder that names a parent which is not in the document has that parent left out of `under`.
+- **A file of text with no final newline is unusable to HUB's reader** (`inputs.read_input` sees "the document not a file" and sets it
+  aside with `fault: true`) yet is plain text to HUB's checker `lint.py`, which then disagrees with the document. Found by the fuzz, which
+  now ends its guidance text with a newline (HUB is read-only here; it is HUB's to settle).
+- **No record of this module is ever retired by an input.** There is no `retired` state in `s2t-record/1`; a record gone from a folder
+  is a gap, and only a decision retires. So the `upstream-item` retirement is used only for a lesson.
+- **A `phase-outcome/1` has an `id` the module cannot rely on:** the form HUB prints has one, a run of ours has none, so a `beside` row of a
+  run is cited by the hash of its file alone.
+- **A task's run and an EVAL row can say different things** and both are shown; nothing here reconciles them.
+
+Tests edited, because they asserted the old shape: `test_phase_rows` (the shown labels; the group arrows; `detail`; T-05 proposed),
+`test_phase_concerns` (`concerns` key, sorted), `test_phase_cycles` (an edit is confirmed again before it is a change; confirming is `added`;
+"No item changed."), `test_phase_inputs` (an outcome and a ledger are beside, not unused; the decisions about T-05, which is proposed),
+`test_phase_family` (the kit's two new rules; no registry patch; the hash is the same when confirmed; revision 3), `test_phase_spine` (the
+registry is HUB's), `test_no_action` (no `socket` exception), `test_phase_examples` (the counts, the new inputs, no note), `test_phase_fuzz`
+(the text ends in a newline, above). The helper `complete(case, "all")` confirms every record.
+
+The examples: `examples/cycle1` 62 lines, no gap, ten records confirmed. `examples/guidance` 98 lines, 15 gaps and two proposals waiting.
+`examples/cycle2` 93 lines, with a run of T-01 and a score of T-02 beside their tasks. Carried forward in cycle 2: all 11 items keep their
+`sha256`; one is retired (a decision), one proposal waits; 17 of the 38 non-blank lines of the first document's text appear again.
