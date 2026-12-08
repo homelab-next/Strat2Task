@@ -4,8 +4,9 @@ It reads no strategy folder, so it is public and the same wherever it is asked. 
 the repository, from whose top they are run.
 """
 
-from . import __version__, context, contract
-from .model import ACTION_EFFECTS, CHAIN_STATUS, GAP_TYPES, KINDS, SCHEMAS
+from . import __version__, context, contract, phase, phase_input
+from .model import ACTION_EFFECTS, CHAIN_STATUS, FAMILY_LIBRARIES, GAP_TYPES, KINDS, SCHEMAS, SNAPSHOT_LIBRARIES
+from .spine import phasedoc, records, registry as registry_module
 from .render import SECTIONS
 
 # each chain status: (tier, what it means); model.CHAIN_STATUS gives the order, weakest first
@@ -26,12 +27,20 @@ _EXAMPLE = ("--data", "strat2task/data/example")
 SCHEMAS_SAID = {
     SCHEMAS["tasking"]: {"private": True, "maps": ["header.snapshots"],
                          "hash": {"field": "header.tasking_sha256", "without": ["header.tasking_sha256"]}},
-    contract.DESCRIBE: {"private": False, "hash": None},
+    # the family's phase block names the ID shape of each item kind, and `effect` is one of Strat2Task's four
+    contract.DESCRIBE: {"private": False, "hash": None, "legacy_keys": ["phase.id_shape.effect", "phase.same_thing.effect"]},
     contract.ANSWER: {"private": True, "hash": None},
     SCHEMAS["outcome"]: {"private": True, "form": "json", "hash": None},
     context.CONTEXT: {"private": True, "form": "toml", "hash": None},
     context.BRIEF: {"private": True, "hash": {"field": "brief_sha256", "without": ["brief_sha256"]}},
     context.PROPOSAL: {"private": True, "form": "toml", "hash": None},
+    phasedoc.SCHEMA: {"private": True, "form": "markdown", "hash": {"field": "sha256", "without": ["sha256"]}, "maps": []},
+    SCHEMAS["catalogue"]: {"private": True, "hash": {"field": "content_sha256", "without": ["content_sha256", "taken"]}, "maps": []},
+    phase_input.RECORD: {"private": True, "form": "json", "hash": None, "maps": []},
+    records.OUTCOME: {"private": True, "form": "toml", "hash": None, "maps": []},
+    records.ISSUE: {"private": True, "form": "toml", "hash": None, "maps": []},
+    records.PROPOSAL: {"private": True, "form": "toml", "hash": None, "maps": []},
+    records.DECISION: {"private": True, "form": "toml", "hash": None, "maps": []},
 }
 
 # What each part of a context pack is to Strat2Task, and what is said when it is absent. Nothing is required. No part
@@ -74,6 +83,10 @@ def _commands():
     answer = contract.ANSWER
     return [
         _command("describe", contract.DESCRIBE, (), ("describe",), private=False),
+        {"name": "phase", "emits": phasedoc.SCHEMA, "arguments": ["input", "case", "made-at", "out", "context", "catalogue", "json"],
+         "example": ["phase", "--made-at", "2026-12-10T09:00:00Z", *_EXAMPLE[1:], "--json"]},
+        _command("catalogue", SCHEMAS["catalogue"], (), ("catalogue",)),
+        _command("issue new", contract.ANSWER, ("document?", "item?"), ("issue", "new"), private=False),
         _command("tasking", SCHEMAS["tasking"], ("id",), ("tasking", "T-01"), ("tasking", "T-99")),
         _command("get", answer, ("id", "section"), ("get", "TK-T-01"), ("get", "T-99")),
         _command("list", answer, ("level", "role", "status"), ("list",)),
@@ -108,9 +121,35 @@ TOOLS = ("brief", "context_brief", "context_check", "context_show", "describe", 
          "questions")
 
 
+def _phase():
+    """What `phase` says about itself (17.7). The registry's copy of the kinds and shapes is held equal to this by a test."""
+    kinds = registry_module.default().find(contract.TOKEN)["kinds"]
+    return {
+        "inputs": ["phase-document", "record", "folder", "catalogue", "text"],
+        "item_kinds": list(kinds), "id_shape": dict(kinds),
+        "same_thing": {
+            "strategy": "the same ID: the record's own, or the ID a taken proposal gave it, or the item resting on the same line of the owner's text",
+            "objective": "the same ID, as for a strategy", "effect": "the same ID, as for a strategy", "task": "the same ID, as for a strategy",
+            "word": "the same ID: the one legend item"},
+        "catalogues": list(FAMILY_LIBRARIES),
+        "siblings": [],
+        "reference_content": ["strat2task/data/attack_ids.json (the pinned ATT&CK technique IDs an effect may name)"],
+        "case_work": [phase_input.RECORD, "s2t-chain/1 (the chain files of a strategy folder)", "s2t-outcome/1", records.PROPOSAL,
+                      records.DECISION, records.OUTCOME, records.ISSUE, phasedoc.SCHEMA],
+        "complete_input": "a strategy folder (or a folder of s2t-record/1 files) with a strategy, an objective, an effect and a task, each "
+                          "effect with a measure of effectiveness, each task with a measure of performance and a role, every measure "
+                          "with a target, every effect and task with `concerns`, and every objective served by a task",
+        "also_takes": "the owner's guidance text with proposals a person took; LEARN's document (only what is addressed to s2t); "
+                      "decisions and issues; its own earlier document; library catalogue snapshots (to check `concerns`)",
+        "registry_kinds": sorted(kinds),
+        "measure": "an effect carries its measure of effectiveness (moe) and a task its measure of performance (mop) as `measure`",
+        "concerns": "a `Concerns` column: each entry is <library>:<id> of a catalogue or a plain word; also `concerns=` in `detail`",
+    }
+
+
 def build():
     return {
-        "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "library": contract.TOKEN,
+        "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "part17_revision": phasedoc.REVISION, "library": contract.TOKEN,
         "version": __version__, "title": "Strategy to tasks: a checked chain, and one tasking per task",
         "schemas": {name: dict(rule) for name, rule in SCHEMAS_SAID.items()},
         "commands": _commands(),
@@ -132,7 +171,9 @@ def build():
                     "remote_models": "refused when a private folder is named, unless its context.toml says "
                                      "forbid_remote_models = false; roles.toml's own forbid_remote_models still wins"},
         "snapshots": {"command": ["snapshot", "LIBRARY", "--from", "FILE", "--date", "YYYY-MM-DD"],
-                      "libraries": ["hunt", "clear", "case", "path", "harden"], "schema": SCHEMAS["catalogue"]},
+                      "libraries": ["hunt", "clear", "case", "path", "harden"], "schema": SCHEMAS["catalogue"],
+                      "readable": list(SNAPSHOT_LIBRARIES)},
+        "phase": _phase(),
         "private_inputs": ["--data", "--context", "S2T_DATA", "FAMILY_PRIVATE_DIR"],
         "exit": {"0": "done", "1": "refused or a failed check", "2": "input it does not know"},
         "limits": {"text": 60_000, "list": 200},

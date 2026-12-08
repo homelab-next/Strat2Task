@@ -12,7 +12,7 @@ import traceback
 from pathlib import Path
 
 from . import (adapters, ask, brief, confirm, context, context_cli, contract, describe, documents, draft, export_case, export_path, gaps, links,
-               llm, migrate, outcome, questions, render, reply, sources, status, suggest)
+               llm, migrate, outcome, phase_cli, questions, render, reply, sources, status, suggest)
 from .chain import Chain
 from .checks import show
 from .model import CHAIN_STATUS, GAP_TYPES, KINDS, LEVELS, Refused, UnknownId, UnknownSection, dumps, sort_key
@@ -495,6 +495,12 @@ def _outcome(args):
         return 0
     if args.action == "hunt":
         return _hunt_outcome(args, chain, catalogues)
+    found, family = phase_cli.phase_outcome_lines(args.file)
+    if family:
+        for line in found:
+            print(line)
+        print("" if found else "clean", end="" if found else "\n")
+        return 1 if found else 0
     data = outcome.parse(Path(args.file))
     wanted = data.get("tasking") if isinstance(data, dict) else None
     one, wrong = None, ["tasking: missing, or not TK-<task id>"]
@@ -530,6 +536,14 @@ def _snapshot(args):
     path = adapters.copy(_writable(args.data), args.library, Path(args.source), args.date)
     print(f"written  catalogues/{path.name}")
     return 0
+
+
+def _catalogue(args):
+    return phase_cli.catalogue_command(args)
+
+
+def _issue(args):
+    return phase_cli.issue_new(args)
 
 
 def _get(args):
@@ -662,6 +676,14 @@ def _parser(kind=argparse.ArgumentParser):
     for reading in (checked, asked, listed, traced, matched, missing, written, one):
         reading.add_argument("--json", action="store_true", help="a document for a program, as the libraries' contract "
                                                                  "says (tasking is JSON either way)")
+    command("catalogue", _catalogue, "the records of the chain as a library-catalogue/1").add_argument(
+        "--json", action="store_true", help="as library-catalogue/1 (it prints that either way)")
+    issued = command("issue", _issue, "a note made on the spot when something got in the way").add_subparsers(
+        dest="action", required=True)
+    new_issue = issued.add_parser("new", help="print a phase-issue/1 form to fill in, for a document and an item of it")
+    new_issue.add_argument("document", nargs="?")
+    new_issue.add_argument("item", nargs="?")
+    new_issue.add_argument("--json", action="store_true", help="as a library-answer/1")
     command("describe", _describe, "what this library emits, for a program that has never seen it").add_argument(
         "--json", action="store_true", help="as library-describe/1")
     gathered = command("context", _context, "bring what you have: a private folder of plans, lists and guidance")
@@ -741,6 +763,9 @@ def _refuse_arguments(argv, message):
 
 def main(argv=None):
     argv = [str(word) for word in (sys.argv[1:] if argv is None else argv)]
+    at = phase_cli.word_of(argv)
+    if at is not None and argv[at] == "phase":
+        return phase_cli.run(argv[at + 1:])
     wants_json = any(word.split("=", 1)[0] == "--json" for word in argv)
     try:
         args = _parser(_AnsweringParser if wants_json else argparse.ArgumentParser).parse_args(argv)

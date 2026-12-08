@@ -14,6 +14,7 @@ from . import sources
 from .checks import TOKEN
 from .confirm import check_date
 from .model import SCHEMAS, Refused
+from .spine import records
 
 KEYS = ("schema", "library", "version", "tasking", "tasking_sha256", "task_sha256", "executor", "run", "date",
         "measures")
@@ -122,7 +123,12 @@ def read(folder):
     for path in paths:
         try:
             data = parse(path)
-            bad = _shape(data)
+            if isinstance(data, dict) and data.get("schema") == records.OUTCOME:      # the family's outcome, read beside ours
+                bad = records.problems(data)                                         # it is whole or it is wrong; it is not a run
+                if not bad:
+                    continue
+            else:
+                bad = _shape(data)
         except Refused as error:
             bad = [str(error)]
         if bad:

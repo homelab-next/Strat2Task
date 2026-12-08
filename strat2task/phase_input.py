@@ -1,0 +1,166 @@
+"""What `phase` reads: a strategy folder as the family's records (one s2t-record/1 for each record), and those records checked.
+
+A strategy folder keeps its records in chain/*.toml, which the family's reader (one level deep, one record to a file) cannot
+see. So a strategy folder given to `phase` is read here, by Strat2Task's own checks, and turned into the folder the family's
+reader would read if each record were its own file: `export` writes exactly that folder, and `phase` on either gives the same
+document. A strategy folder that fails its checks is not used (an input that could not be used at all).
+"""
+
+import json
+import re
+from pathlib import Path
+
+from . import catalogue, status
+from .chain import Chain
+from .checks import CONCERN_REF, CONCERN_WORD, tables
+from .model import CHAIN_STATUS, KINDS, MEASURE_KINDS, PREFIX, Refused, by_model, sort_key
+from .spine import inputs
+from .spine.canon import sha256
+from .spine.text import one_line
+
+RECORD = "s2t-record/1"
+SHAPE = {kind: re.compile(PREFIX[kind] + r"-[0-9]{2,}") for kind in KINDS}
+KEYS = {"schema", "id", "level", "statement", "basis", "author", "up", "kind", "role", "role_title", "owner_role", "measure",
+        "concerns", "status", "suggested", "at"}
+MEASURE_KEYS = {"id", "kind", "indicator", "question", "target", "target_by", "recorded_by"}
+CONFIRMED = ("confirmed", "reviewed", "exercised")      # the chain statuses a person's confirmation gives
+
+
+def is_strategy_folder(path):
+    path = Path(path)
+    return path.is_dir() and (path / "chain").is_dir() and not path.is_symlink()
+
+
+def _measures(record):
+    out = []
+    for measure in tables(record, "measure"):
+        out.append({k: v for k, v in sorted(measure.items()) if k in MEASURE_KEYS and isinstance(v, str)})
+    return out
+
+
+def records_of(folder):
+    """[(file name, record)] of a strategy folder that passes its checks, in order of ID; Refused where it does not."""
+    chain = Chain(folder)
+    if chain.problems:
+        raise Refused("the strategy folder fails its checks")
+    held = status.records(folder)
+    out = []
+    for kind in KINDS:
+        for rid in chain.ids(kind):
+            raw = chain.record(rid)
+            word = status.of(chain, held, rid)
+            role = raw.get("role") if isinstance(raw.get("role"), str) else None
+            rec = {"schema": RECORD, "id": rid, "level": kind, "statement": raw.get("statement"), "basis": raw.get("basis"),
+                   "author": raw.get("author") or raw.get("by") or "", "up": chain.parents(rid), "status": word,
+                   "suggested": bool(by_model(raw.get("author")) or raw.get("basis") == "inferred") and word not in CONFIRMED}
+            if kind == "task":
+                rec["kind"] = list(raw.get("kind", []))
+            elif kind == "effect":
+                rec["kind"] = raw.get("kind")
+            if role:
+                rec["role"] = role
+                title = chain.roles["roles"].get(role, {}).get("title")
+                if title:
+                    rec["role_title"] = title
+            for key in ("owner_role",):
+                if isinstance(raw.get(key), str):
+                    rec[key] = raw[key]
+            if raw.get("at"):
+                rec["at"] = [a for a in raw["at"] if isinstance(a, str)]
+            if kind != "strategy":
+                rec["measure"] = _measures(raw)
+            if kind in ("effect", "task"):
+                rec["concerns"] = [c for c in raw.get("concerns", []) if isinstance(c, str)]
+            out.append((f"{rid}.json", {k: v for k, v in rec.items() if v is not None}))
+    return out
+
+
+def snapshots_of(folder):
+    """[(file name, data)] of the library snapshots of a strategy folder that Strat2Task's own reading accepts."""
+    where = Path(folder) / "catalogues"
+    out = []
+    for path in sorted(where.glob("*.json")) if where.is_dir() else []:
+        try:
+            data = json.loads(path.read_bytes().decode("utf-8"))
+        except (ValueError, OSError, RecursionError):
+            continue
+        if not catalogue.problems(data):
+            out.append((path.name, data))
+    return out
+
+
+def export(folder, out):
+    """Write the records of a strategy folder, and its snapshots, as the folder of the family's records `phase` reads."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, rec in [*records_of(folder), *snapshots_of(folder)]:
+        (out / name).write_text(json.dumps(rec, sort_keys=True, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def strategy_input(path):
+    """The Input the family's reader would make of the exported folder, for a strategy folder; an `unused` Input where it fails."""
+    path = Path(path)
+    try:
+        members = sorted([*records_of(path), *snapshots_of(path)], key=lambda pair: pair[0])
+    except (Refused, OSError, ValueError, RecursionError, UnicodeError):
+        return inputs.Input(path.name, "unused", why="a strategy folder that fails its checks, so it was not used", fault=True)
+    children = [inputs.Input(name, "catalogue" if rec.get("schema") == catalogue.SCHEMAS["catalogue"] else "record", sha256(rec), rec)
+                for name, rec in members]
+    found = inputs.Input(path.name, "folder", sha256([[c.name, c.sha256] for c in children]), members=len(children),
+                         children=children)
+    found.why = []
+    return found
+
+
+def read_all(paths):
+    """The inputs, read as the family reads them, except that a strategy folder is read as its records."""
+    from .spine import registry
+    items = [strategy_input(p) if is_strategy_folder(p) else inputs.read_input(p, registry.default()) for p in paths]
+    return inputs.Loaded(items, registry.default())
+
+
+# ---------------------------------------------------------------- one record checked
+
+def _text(value, cap=400):
+    line, cut = one_line(value, cap)
+    return None if cut or not line else line
+
+
+def problem_of(rec):
+    """Why an s2t-record/1 cannot be used, or None. Said in words that quote nothing of the record."""
+    if not isinstance(rec, dict) or set(rec) - KEYS:
+        return "has a key a record of Strat2Task does not have"
+    kind = rec.get("level")
+    if kind not in KINDS or not isinstance(rec.get("id"), str) or not SHAPE[kind].fullmatch(rec["id"]):
+        return "its level or its ID is not one of Strat2Task's"
+    if not isinstance(rec.get("statement"), str) or _text(rec["statement"]) is None:
+        return "its statement is empty, not text or over 400 characters"
+    if rec.get("status") not in CHAIN_STATUS or not isinstance(rec.get("suggested"), bool):
+        return "its status is not one of the chain's"
+    up = rec.get("up")
+    if not isinstance(up, list) or not all(isinstance(u, str) and any(s.fullmatch(u) for s in SHAPE.values()) for u in up) \
+            or len(up) > 50:
+        return "its links upward are not IDs of records"
+    for key in ("role", "role_title", "owner_role", "basis", "author"):
+        if key in rec and (not isinstance(rec[key], str) or len(rec[key]) > 200):
+            return f"its {key} is not text"
+    if "kind" in rec and not (isinstance(rec["kind"], str) or (isinstance(rec["kind"], list) and all(isinstance(k, str) for k in rec["kind"]))):
+        return "its kind is not text"
+    concerns = rec.get("concerns", [])
+    if not isinstance(concerns, list) or len(concerns) > 50 or not all(
+            isinstance(c, str) and (CONCERN_REF.fullmatch(c) or CONCERN_WORD.fullmatch(c)) for c in concerns):
+        return "its concerns are not references or plain words"
+    measures = rec.get("measure", [])
+    if not isinstance(measures, list) or len(measures) > 6:
+        return "its measures are not a short list of tables"
+    for m in measures:
+        if not isinstance(m, dict) or set(m) - MEASURE_KEYS or not all(isinstance(v, str) for v in m.values()):
+            return "a measure is not a table of text"
+        if m.get("kind") not in MEASURE_KINDS or not m.get("id") or _text(m.get("indicator", "")) is None:
+            return "a measure has no kind, ID or indicator of its own"
+    return None
+
+
+def key(rec):
+    return sort_key(rec["id"])
+
