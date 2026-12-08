@@ -21,7 +21,7 @@ from .spine.text import TOKEN, one_line
 RECORD = "s2t-record/1"
 SHAPE = {kind: re.compile(PREFIX[kind] + r"-[0-9]{2,}") for kind in KINDS}
 KEYS = {"schema", "id", "level", "statement", "basis", "author", "up", "kind", "role", "role_title", "owner_role", "measure",
-        "concerns", "status", "suggested", "at"}
+        "concerns", "status", "suggested", "at", "own_sha256"}
 MEASURE_KEYS = {"id", "kind", "indicator", "question", "target", "target_by", "recorded_by"}
 CONFIRMED = ("confirmed", "reviewed", "exercised")      # the chain statuses a person's confirmation gives
 
@@ -55,6 +55,7 @@ def records_of(folder):
                    "suggested": bool(by_model(raw.get("author")) or raw.get("basis") == "inferred") and word not in CONFIRMED}
             if kind == "task":
                 rec["kind"] = list(raw.get("kind", []))
+                rec["own_sha256"] = chain.sha256(rid)      # the task's content hash: what a run's `task_sha256` was taken from
             elif kind == "effect":
                 rec["kind"] = raw.get("kind")
             if role:
@@ -145,6 +146,8 @@ def problem_of(rec):
             return f"its {key} is not text"
     if "kind" in rec and not (isinstance(rec["kind"], str) or (isinstance(rec["kind"], list) and all(isinstance(k, str) for k in rec["kind"]))):
         return "its kind is not text"
+    if "own_sha256" in rec and not (isinstance(rec["own_sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", rec["own_sha256"])):
+        return "its content hash is not a SHA-256"
     concerns = rec.get("concerns", [])
     if not isinstance(concerns, list) or len(concerns) > 50 or not all(
             isinstance(c, str) and (CONCERN_REF.fullmatch(c) or CONCERN_WORD.fullmatch(c)) for c in concerns):

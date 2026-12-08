@@ -4,14 +4,15 @@ no person confirmed is `proposed`; a change with more than one cause says so; a 
 import json
 
 import phase_support as s
+import support
 from phase_support import Case, complete, data, flat, gap_ids, item, learn_document, mop, moe, rec, whole_chain, write
 from strat2task import __version__
 from strat2task.spine import phasedoc
 
 
-def run_of(task="T-01", measure="hunts-run", value=1):
+def run_of(task="T-01", measure="hunts-run", value=1, task_sha256="2" * 64):
     return {"schema": "s2t-outcome/1", "library": "s2t", "version": __version__, "tasking": f"TK-{task}", "tasking_sha256": "1" * 64,
-            "task_sha256": "2" * 64, "executor": "runner", "run": "run-1", "date": "2026-12-14", "measures": [{"id": measure, "value": value}]}
+            "task_sha256": task_sha256, "executor": "runner", "run": "run-1", "date": "2026-12-14", "measures": [{"id": measure, "value": value}]}
 
 
 class Beside(Case):
@@ -24,7 +25,8 @@ class Beside(Case):
         return s.document(self, [first or self.path, *inputs], made_at=s.T2)
 
     def test_handing_in_a_run_changes_no_item_hash_and_the_measures_value_is_beside_the_task(self):
-        outcome = write(self.extra, "outcome.json", run_of(measure="hunts-run", value=1))
+        # the run carries the task's real content hash (revision 4: a run of an earlier wording says so, in test_phase_rev4)
+        outcome = write(self.extra, "outcome.json", run_of(measure="hunts-run", value=1, task_sha256=support.built(self.folder, "T-01")[1].sha256("T-01")))
         path, doc = self.second(self.folder, outcome)
         self.assertEqual({i["id"]: i["sha256"] for i in doc["items"]}, {i["id"]: i["sha256"] for i in self.first["items"]})
         self.assertEqual({i["id"]: i["state"] for i in doc["items"]}, {i["id"]: i["state"] for i in self.first["items"]})

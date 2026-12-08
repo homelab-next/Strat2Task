@@ -58,7 +58,8 @@ class Phase:
         self.unused, self.gaps, self.assumptions, self.read = list(self.loaded.unused()), [], [], []
         self.items, self.cause, self.proposed, self.rejected = {}, {}, {}, set()
         self.beside = {}
-        self.fresh, self.members, self.old_items, self.ups = {}, {}, {}, {}
+        self.fresh, self.members, self.old_items, self.ups, self.content = {}, {}, {}, {}, {}
+        self.dropped = set()
 
     # ------------------------------------------------------------ small things
     def note(self, inp, why, fault=False):
@@ -97,7 +98,7 @@ class Phase:
                     return parent
         return None
 
-    def record_item(self, rec, inp, ids):
+    def record_item(self, rec, inp, ids, member=None):
         kind, rid = rec["level"], rec["id"]
         group = self.group_of(rec, ids)
         under, todo = set(), list(rec.get("up", []))        # every item it sits under: its parents, and theirs
@@ -127,11 +128,26 @@ class Phase:
         if more > 0:
             shown.append({"label": "More measures", "text": str(more)})
         state = "current" if rec["status"] in phase_input.CONFIRMED else "proposed"
-        item = phasedoc.new_item(rid, kind, rec["statement"], state=state, rests_on=[{"input": inp.sha256, "id": rid}],
+        rest = {"input": inp.sha256, "id": rid}
+        if member is not None:
+            rest["member"] = member              # D8: the folder is the input; the hash of this one record says which record
+        item = phasedoc.new_item(rid, kind, rec["statement"], state=state, rests_on=[rest],
                                  group=group, carried=True, shown=shown, measure=measure,
-                                 concerns=sorted({c.replace(" ", "-") for c in rec.get("concerns", [])}), under=under)
+                                 concerns=self.tokens(rid, rec.get("concerns", [])), under=under)
         item["sha256"] = phasedoc.item_sha256(item)
         return item
+
+    def tokens(self, rid, entries):
+        """Each `concerns` entry as one token (D12): a `<token>:<id>` reference, or a subject word of letters, digits and hyphens (its spaces
+        become hyphens). An entry that is neither is dropped here, and the assumption says how many."""
+        out = set()
+        for entry in entries:
+            word = entry.replace(" ", "-")
+            if phasedoc.CONCERN_REF.fullmatch(entry) or phasedoc.CONCERN_WORD.fullmatch(word):
+                out.add(entry if phasedoc.CONCERN_REF.fullmatch(entry) else word)
+            else:
+                self.dropped.add((rid, entry))
+        return sorted(out)
 
     @staticmethod
     def measure_of(m, kind):
@@ -147,6 +163,8 @@ class Phase:
                 self.note(inp, "a record of Strat2Task that is not whole: " + found, True)
                 continue
             mine.append((inp, rec))
+            if rec.get("own_sha256"):
+                self.content[rec["id"]] = rec["own_sha256"]
             held.setdefault(rec["id"], []).append(inp)
         twice = {rid for rid, found in held.items() if len(found) > 1}
         for rid in sorted(twice):
@@ -162,7 +180,7 @@ class Phase:
             if before is not None and any(r["id"].startswith("ln-") for r in before["rests_on"]):
                 self.note(inp, "its ID is held by an item made from a line of the owner's text: the record is not used")
                 continue
-            self.fresh[rec["id"]] = (self.record_item(rec, holder, ids), inp)
+            self.fresh[rec["id"]] = (self.record_item(rec, holder, ids, inp.sha256 if holder is not inp else None), inp)
 
     # ------------------------------------------------------------ merging what the records say with what the earlier document held
     def merge_records(self):
@@ -451,7 +469,7 @@ class Phase:
             if schema == "s2t-outcome/1" and not outcome._shape(inp.value):
                 task = inp.value["tasking"][3:]
                 if task in self.items:
-                    self.put_beside(task, "Outcome", self.run_words(inp.value, self.items[task]), inp)
+                    self.put_beside(task, "Outcome", self.run_words(inp.value, self.items[task], self.content.get(task)), inp)
                     continue
                 self.note(inp, "a run of a task that this document does not hold: it goes to EVAL")
             elif schema == "eval-ledger/1":
@@ -469,12 +487,14 @@ class Phase:
                 self.note(inp, "a record this module does not read")
 
     @staticmethod
-    def run_words(run, item):
-        """What a run of a task recorded, in the words it gave: the measure's value, as recorded."""
+    def run_words(run, item, content=None):
+        """What a run of a task recorded, in the words it gave: the measure's value, as recorded. A run keeps its row where the task's
+        wording has changed since (its `task_sha256` is not the task's content hash now): the row says so and a reader decides."""
         names = {item["measure"]["id"]: item["measure"]["indicator"]} if item.get("measure") else {}
         said = "; ".join(f"{names.get(m['id'], m['id'])} = {str(m['value']).lower() if isinstance(m['value'], bool) else m['value']}"
                          for m in run["measures"])
-        return f"run {run['run']} on {run['date']}: {said}"
+        late = " (written against an earlier wording)" if content and run.get("task_sha256") != content else ""
+        return f"run {run['run']} on {run['date']}: {said}{late}"
 
     # ------------------------------------------------------------ concerns, checked where a catalogue was handed in
     def snapshots(self):
@@ -508,6 +528,13 @@ class Phase:
         for library, entries in sorted(unchecked.items()):
             self.assumptions.append({"id": f"ASM-concerns-{library}", "text": f"{len(entries)} {'entry' if len(entries) == 1 else 'entries'} that {'names' if len(entries) == 1 else 'name'} {library} {'was' if len(entries) == 1 else 'were'} kept as "
                                      f"written: no {library} catalogue was handed in.", "stands_for": f"a check of each entry against the {library} catalogue"})
+
+    def dropped_concerns(self):
+        if self.dropped:
+            n = len(self.dropped)
+            self.assumptions.append({"id": "ASM-concerns-dropped", "text": f"{n} `concerns` {'entry is' if n == 1 else 'entries are'} neither a <token>:<id> reference "
+                                     "nor a word of letters, digits and hyphens: left out of the document; the record is not changed.",
+                                     "stands_for": "an entry the record's own check accepts and the family's `concerns` does not"})
 
     @staticmethod
     def concerns_of(item):
@@ -609,6 +636,7 @@ class Phase:
             item["sha256"] = phasedoc.item_sha256(item)
             self.items[LEGEND_ID] = item
         self.concerns()
+        self.dropped_concerns()
         self.gaps_of_the_chain()
         self.assumptions_of_the_chain()
         proposed = sorted((p for p in self.proposed.values()
