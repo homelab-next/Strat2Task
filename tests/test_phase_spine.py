@@ -1,4 +1,4 @@
-"""The vendored spine is HUB's, unchanged; the contract documents are HUB's; the registry differs only in this module's own table; only
+"""The vendored spine is HUB's, unchanged; the contract document and the registry are HUB's; only
 the standard library and the package are imported."""
 
 import ast
@@ -29,18 +29,8 @@ class Spine(unittest.TestCase):
         self.assertEqual((REPO / "docs" / "contract-17.md").read_bytes(), (HUB / "docs" / "contract-17.md").read_bytes())
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
-    def test_the_registry_differs_from_hubs_only_in_this_modules_table(self):
-        ours = tomllib.loads((SPINE / "data" / "registry.toml").read_text(encoding="utf-8"))["module"]
-        theirs = tomllib.loads((HUB / "hublib" / "data" / "registry.toml").read_text(encoding="utf-8"))["module"]
-        self.assertEqual([m["token"] for m in ours], [m["token"] for m in theirs])
-        for mine, hub in zip(ours, theirs):
-            if mine["token"] != "s2t":
-                self.assertEqual(mine, hub)
-        mine, hub = (next(m for m in group if m["token"] == "s2t") for group in (ours, theirs))
-        self.assertEqual(set(mine["schemas"]) - set(hub["schemas"]), {"s2t-record/1"})
-        self.assertEqual(set(mine["kinds"]) - set(hub["kinds"]), {"word"})
-        self.assertEqual({k: v for k, v in mine["kinds"].items() if k in hub["kinds"]}, hub["kinds"])
-        self.assertEqual({k: v for k, v in mine.items() if k not in ("schemas", "kinds")}, {k: v for k, v in hub.items() if k not in ("schemas", "kinds")})
+    def test_the_registry_is_hubs(self):
+        self.assertEqual((SPINE / "data" / "registry.toml").read_bytes(), (HUB / "hublib" / "data" / "registry.toml").read_bytes())
 
     def test_the_spine_and_the_contract_are_present(self):
         for name in FILES:

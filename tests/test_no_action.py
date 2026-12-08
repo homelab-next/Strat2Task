@@ -8,9 +8,7 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent.parent / "strat2task"
 # each directly in the package, with the only libraries of the list it may import; nothing else is let through
 ALLOWED = {"llm.py": ("http", "urllib"),              # the draft's one request to the endpoint a person names
-           "pdf.py": ("subprocess",),                 # pdftotext, if the machine has it, to read a PDF
-           # HUB's checker, vendored unchanged, reads the machine's own name to be sure a document never says it; it connects to nothing
-           "spine/phasedoc.py": ("socket",)}
+           "pdf.py": ("subprocess",)}                 # pdftotext, if the machine has it, to read a PDF
 # the plan's list, and the other ways of the standard library to the same two things
 FORBIDDEN = frozenset({
     "urllib", "http", "socket", "subprocess", "ssl", "ftplib", "smtplib", "asyncio", "ctypes",
