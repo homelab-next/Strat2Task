@@ -125,7 +125,7 @@ failed check; 2 input it does not know.
 ## Strat2Task as a phase of the family
 
 `s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
-handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 3, held in
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 4, held in
 `docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`; what it hands the next module, key by key, is in
 `docs/phase-document.md`). It is first in the owner's loop: guidance, a mission, long-term
 goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then
@@ -134,7 +134,7 @@ PLANS. On a later cycle it is handed its own earlier document with lessons, and 
 - **It links and checks; it invents nothing.** Handed a strategy folder (or a folder of `s2t-record/1` files) it prints the chain as tables
   under each objective: `strategy`, `objective`, `effect` and `task` items, each with the record's own ID, an effect's measure of
   effectiveness and a task's measure of performance as `measure`, its parents as `under` (and `group`, the nearest), what it concerns as
-  `concerns`, and `Role` and `Success` as shown columns. A record no person has confirmed is `proposed`, not `current`. A level with nothing in it, an effect with no measure, a task with no measure or role, a measure with no target, a task or
+  `concerns`, and `Role` and `Success` as shown columns. Each `rests_on` row of such an item names the record's own hash as `member`. A record no person has confirmed is `proposed`, not `current`. A level with nothing in it, an effect with no measure, a task with no measure or role, a measure with no target, a task or
   effect that says nothing about what it concerns, an objective no task serves and guidance lines nobody turned into anything are each a
   gap, with what would close it. A missing level is never filled; a model's suggestion is a `proposed` row under "Needs a person".
 - **What else it reads.** The owner's guidance text (a line becomes an item only through a `phase-proposal/1` a person took), LEARN's
@@ -143,7 +143,7 @@ PLANS. On a later cycle it is handed its own earlier document with lessons, and 
   are shown beside the task they are about (`beside`, labels `Outcome` and `Scored`): they edit no item and are never a change.
 - **`concerns`.** An effect and a task may carry `concerns = ["hunt:T1053.005", "scheduled tasks"]`: a `<library>:<id>` reference to an
   item of another library's catalogue, or a plain subject word. It is what lets a later module match a goal to the library items that
-  could serve it. It is checked against a snapshot where one is handed in and noted where none is, never refused.
+  could serve it. Each entry is one token (spaces in a word become hyphens; an entry that is not a token is left out and said in an assumption). It is checked against a snapshot where one is handed in and noted where none is, never refused.
 - **What it hands the next module.** One document. The GOALS module finds items of kind `strategy`, `objective`, `effect` and `task` with
   their own stable IDs, `under` (every item it sits under) and `group` (the nearest); on an effect and a task a `measure` (id, kind `moe`
   or `mop`, or null where the record did not say, indicator, `target` as a whole number, true or false, `{op, value}` or null,

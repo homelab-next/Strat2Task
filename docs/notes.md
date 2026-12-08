@@ -289,7 +289,7 @@ What was still awkward:
   against the record's own must fold the hyphen.
 - **`under` is every ancestor, `group` one.** A record with two parents of one level is drawn under the first; the assumption
   `ASM-parents` says so. A record in the folder that names a parent which is not in the document has that parent left out of `under`.
-- **A file of text with no final newline is unusable to HUB's reader** (`inputs.read_input` sees "the document not a file" and sets it
+- (Settled in revision 4: see "Following revision 4".) **A file of text with no final newline was unusable to HUB's reader** (`inputs.read_input` sees "the document not a file" and sets it
   aside with `fault: true`) yet is plain text to HUB's checker `lint.py`, which then disagrees with the document. Found by the fuzz, which
   now ends its guidance text with a newline (HUB is read-only here; it is HUB's to settle).
 - **No record of this module is ever retired by an input.** There is no `retired` state in `s2t-record/1`; a record gone from a folder
@@ -308,3 +308,37 @@ registry is HUB's), `test_no_action` (no `socket` exception), `test_phase_exampl
 The examples: `examples/cycle1` 62 lines, no gap, ten records confirmed. `examples/guidance` 98 lines, 15 gaps and two proposals waiting.
 `examples/cycle2` 93 lines, with a run of T-01 and a score of T-02 beside their tasks. Carried forward in cycle 2: all 11 items keep their
 `sha256`; one is retired (a decision), one proposal waits; 17 of the 38 non-blank lines of the first document's text appear again.
+
+## Following revision 4
+
+Revision 4 of part 17 (HUB's `docs/decisions.md`, "Revision 4 of part 17"; `docs/adopting.md`, section 7). The spine (`phasedoc.py`, `records.py`,
+`inputs.py`, `registry.py`, `canon.py`, `text.py`, `danger.py`), the registry and `contract-17.md` are HUB's again, byte for byte (the equality tests
+are kept); `describe --json` says `part17_revision: 4`. Nothing in this module's own code had to change for the registry (`before` is gone from EVAL's
+entry, `plans` has its new kinds: neither is used here).
+
+What changed in the hand-off (the full shape is in `phase-document.md`):
+
+- **`member`** (D8). An item made from a record of a strategy folder rests on `{input: the folder's hash, id, member: the record's hash}`. A record
+  handed in alone has no `member`. It is not in the item hash, so no item hash moved.
+- **`concerns`** (D12). One token each: a `<token>:<id>` reference or a subject word of letters, digits and hyphens. The hyphen for a space was
+  already written; now it is tested. An entry that is neither (the record's own check also accepts `.` and `_` in a word, and longer module tokens) is
+  dropped, and `ASM-concerns-dropped` says how many.
+- **Columns** (D11). This module writes three `shown` labels at most (`Role`, `Success`, `More measures`), so no label goes to the line under the
+  table; it writes no `because`. The example chain still reads in two screens: 62, 98 and 93 lines, as before (the revision changed only hashes there).
+- **A run of an earlier wording** (D5 and the question this module left open in revision 3). The exported task record carries `own_sha256`, the
+  chain's content hash of the task (what a tasking's `task_sha256` was taken from; a new optional key of `s2t-record/1`, on tasks only). Where an
+  `s2t-outcome/1` run's `task_sha256` is not that hash, its `beside` row ends `(written against an earlier wording)`; the row is kept. A record
+  with no `own_sha256` (a flat folder written by an earlier version) makes no such claim.
+
+Workarounds that revision 4 made unnecessary, and are gone:
+
+- The fuzz's guidance text ends in a newline no more: a text with no final newline is text on both sides (D3).
+- The comment in the fuzz about HUB's reader and checker disagreeing on such a text; the "still awkward" bullet on it in "Following revision 3"
+  is settled.
+
+Tests that asserted the old shape and were edited: `test_phase_family` (revision 3 became 4; the kit has the new rule `a-saved-answer-replays-exactly`,
+which passes here because this module asks nothing) and `test_phase_beside` (its run now carries the task's real hash; a dummy hash is now "an earlier
+wording"). New: `test_phase_rev4`.
+
+Still awkward: `own_sha256` makes the exported record say something the chain, not the record, holds; the strategy-folder hash a document names changes
+for every task when the chain hash scheme does. A person who reads "written against an earlier wording" is not told what changed.

@@ -1,7 +1,7 @@
 # The phase document of Strat2Task: the hand-off for the next module
 
 For the authors of GOALS and PLANS (and anything else that reads `S2T_<time>.md`). It says what `s2t phase` hands back: every item kind, its ID
-shape, and the keys each carries. The contract is `contract-17.md` (revision 3); `phase-spec.md` says what the module does; this says what you can
+shape, and the keys each carries. The contract is `contract-17.md` (revision 4); `phase-spec.md` says what the module does; this says what you can
 rely on when you read the data block (the last section of the document, a `phase-document/1`). Read the data, never the text above it. A decimal
 or a model's words are never a number here: where a field is null, say so.
 
@@ -17,7 +17,9 @@ One `items` row for each record of a strategy folder (or each taken proposal), a
 | `task` | `T-` and digits | work that serves an effect | `group`, `under`, `concerns`, `measure` (a `mop`), `shown` `Role` |
 | `word` | `WORD-read` | the legend: how to read the document (`legend: true`) | none; skip it |
 
-The common keys are `id`, `kind`, `text` (one line, the record's own words, `carried: true`), `state`, `rests_on` and `sha256`. An item that came from
+The common keys are `id`, `kind`, `text` (one line, the record's own words, `carried: true`), `state`, `rests_on` and `sha256`. An item made from a record of a
+strategy folder has a `rests_on` row `{input, id, member}`: `input` is the folder's hash, `id` the record's ID and `member` the hash of that one record, so a
+change to one record shows as a change of that one item's `member` and no other's (`member` is not in the item hash). A record handed in alone has no `member`. An item that came from
 a line of the owner's text through a proposal a person took has only those, with `rests_on` the line (`ln-` and 12 hex digits): no `group`, `under`,
 `concerns` or `measure`. Read it as an item whose level is known and whose place in the chain is not.
 
@@ -30,16 +32,18 @@ you must not rely on it) or `retired` (kept, never returned to). A proposed item
   objective and the strategy; an effect under its objective and the strategy; an objective under the strategy and any parent objective. It is in the
   item hash. Use it to ask "what does this task serve?" without walking.
 - **`group`**: the direct parent, one of `under`; it is only how the document is drawn. An objective's group is its parent objective, else the strategy.
-- **`concerns`**: a sorted list of what the item is about: `<library>:<id>` (`hunt:T1053.005`, `harden:M1018`) or a subject word (a space in the
-  record's phrase is a hyphen here: `scheduled-tasks`). In the hash. This is what a plan uses to find the library items that could serve the goal.
+- **`concerns`**: a sorted list of what the item is about: `<library>:<id>` (`hunt:T1053.005`, `harden:M1018`) or a subject word of letters, digits and
+  hyphens (a space in the record's phrase is a hyphen here: `scheduled-tasks`); each entry is ONE token. An entry that is neither (a dot or an underscore in a
+  word, a module token the family does not use) is left out, and the assumption `ASM-concerns-dropped` says how many; the record is not changed. In the hash. This is what a plan uses to find the library items that could serve the goal.
   An entry was checked against a catalogue snapshot only if one was handed in (see the assumptions `ASM-concerns-<library>`).
 - **`measure`** (effects and tasks): `{id, kind, indicator, target, target_in_words}`. `kind` is `moe` on an effect and `mop` on a task, or `null`
   where the record's measure did not say (then a gap `GAP-kind-<ID>` says so; never read null as `mop`). `target` is a whole number, a boolean,
   `{op, value}` or null; a target that is only words has `target_in_words`; a target a model wrote is null and a gap asks a person.
-- **`shown`** (printed as columns; for the reader, not the program): labels `Role` (a task's role, by title), `Success` (the indicator and its target,
+- **`shown`** (printed as columns, at most four labels; for the reader, not the program; this module writes three, so none is printed on the line under the table): labels `Role` (a task's role, by title), `Success` (the indicator and its target,
   only where something is said) and `More measures` (a count, where the record holds more than one measure of its kind; the first by ID is `measure`).
 - **`beside`** (outside the hash; never a change): what a handed-in record says about the task. Labels `Outcome` (a `phase-outcome/1`: its result and what
-  it says; an `s2t-outcome/1`: the run, its date and each measure's recorded value, by indicator) and `Scored` (an EVAL ledger row's score; its `id` is
+  it says; an `s2t-outcome/1`: the run, its date and each measure's recorded value, by indicator, and, where the run's `task_sha256` is not the
+  task's content hash now, the words `(written against an earlier wording)`: the row is never dropped and a reader decides) and `Scored` (an EVAL ledger row's score; its `id` is
   the row's citable ID). Each row has `text` (carried), `input` (the hash of the record) and, where the record has one, `id`. Carried to every later
   cycle. It is a fact about a run or a score; it does not say the task is done and it does not change `state`.
 - **`detail`**: never used. Nothing here is a string convention (`up=`, `role=`, `concerns=` are gone).
@@ -68,5 +72,5 @@ An effect and a task of the second invented cycle (`examples/cycle2`), the task 
 - **`unused`**: what was understood and set aside (an outcome for a task the document does not hold, a model's decision, a proposal for another
   module) with `fault: false`; what could not be used at all with `fault: true`. The exit code is 3 for those.
 
-What this module does NOT say: whether a goal is met, whether a run counts after its task changed (an outcome's `task_sha256` is not compared), or
+What this module does NOT say: whether a goal is met, whether a run of an earlier wording still counts (it says only that the wording changed, in `beside`), or
 which library item to use. It links and checks.

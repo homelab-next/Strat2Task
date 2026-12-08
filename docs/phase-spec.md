@@ -1,7 +1,7 @@
 # Phase spec: what `phase` does in this module
 
 Date: 2026-12-08. It applies part 17 of the family contract (the phase-document contract, held in the HUB repository as
-`docs/contract-17.md`, revision 3) to this module. Schema first: the "complete input" row is the automated case; anything
+`docs/contract-17.md`, revision 4) to this module. Schema first: the "complete input" row is the automated case; anything
 less is an honest best effort that states its assumptions and gaps. The module prepares; a person or an agent acts and
 decides.
 
