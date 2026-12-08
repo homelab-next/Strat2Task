@@ -1,0 +1,30 @@
+{
+ "content_sha256": "a867cb7b9d14c640f2cd5a366beb8676218975f3142e33d5ccfde10838c3e424",
+ "items": [
+  {
+   "id": "T1003.001",
+   "kind": "plan",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "d3adf3675010f32b7a246c520bddca84d453b28e9aca6f5ed8e042b6ee555305",
+   "status": "drafted",
+   "title": "LSASS Memory"
+  },
+  {
+   "id": "T1053.005",
+   "kind": "plan",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "923b6874da5546d1c75531b5792ed0786aa969a65da9143b42146e4fb3bf39ef",
+   "status": "drafted",
+   "title": "Scheduled Task"
+  }
+ ],
+ "library": "hunt",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {}
+}

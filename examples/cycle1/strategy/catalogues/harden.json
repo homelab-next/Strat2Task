@@ -1,0 +1,20 @@
+{
+ "content_sha256": "dc946a48940c59809049ce6e3199aa40032f2890c0e2a8eb14603b780056a901",
+ "items": [
+  {
+   "id": "M1018",
+   "kind": "measure",
+   "sections": [
+    "summary"
+   ],
+   "sha256": "395f767fbb71a02e953240daa854bb703360c6727ae14387b54a4cc9f58a456f",
+   "status": "drafted",
+   "title": "User Account Management"
+  }
+ ],
+ "library": "harden",
+ "schema": "library-catalogue/1",
+ "taken": "2026-12-05",
+ "version": "0.0.0-invented",
+ "vocab": {}
+}

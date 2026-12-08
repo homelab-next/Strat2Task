@@ -1,0 +1,17 @@
+# phase-proposal/1: turns a line of the owner's text into an item. Until a person takes it, the item is only proposed.
+schema = "phase-proposal/1"
+id = "prop-04"
+by = "model:drafting-assistant"   # who proposed it: person:, model: or persona:
+taken_by = ""   # the person who took it, or empty. Only a person: counts.
+
+[source]
+file = "guidance.txt"
+text = "Hunt for services that nobody installed on purpose."   # the line's own text
+sha256 = ""   # a hint
+line = 5   # a hint
+
+[becomes]   # the item, in the library's schema
+library = "s2t"
+kind = "task"
+id = ""   # optional: the item's own ID
+text = "Hunt for services that nobody installed on purpose."

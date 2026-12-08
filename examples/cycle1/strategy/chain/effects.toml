@@ -1,0 +1,37 @@
+schema = "s2t-chain/1"
+
+[[effect]]
+id = "E-01"
+supports = ["O-01"]
+kind = "desired"
+statement = "Every new scheduled task on a workstation is known and explained."
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["hunt:T1053.005", "scheduled tasks"]
+
+[[effect.measure]]
+id = "unexplained-scheduled-tasks"
+kind = "moe"
+question = "How many scheduled tasks on workstations have no known owner?"
+indicator = "count at the weekly check"
+target = "0"
+target_by = "person:a.rivera"
+recorded_by = "case:unexplained-scheduled-tasks"
+
+[[effect]]
+id = "E-02"
+supports = ["O-02"]
+kind = "desired"
+statement = "A standard account cannot read the credential store on a workstation."
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["hunt:T1003.001", "harden:M1018"]
+
+[[effect.measure]]
+id = "credential-store-reads"
+kind = "moe"
+question = "How many reads of the credential store come from a standard account?"
+indicator = "count at the weekly check"
+target = "0"
+target_by = "person:a.rivera"
+recorded_by = "case:credential-store-reads"

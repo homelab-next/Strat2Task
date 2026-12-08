@@ -1,0 +1,96 @@
+schema = "s2t-chain/1"
+
+[[task]]
+id = "T-01"
+creates = ["E-01"]
+statement = "Hunt for scheduled-task persistence on workstations."
+role = "PD-WRL-006"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["hunt:T1053.005"]
+
+[[task.measure]]
+id = "hunts-run"
+kind = "mop"
+question = "Was the hunt run this week?"
+indicator = "hunt runs per week"
+target = "1"
+target_by = "person:a.rivera"
+recorded_by = "case:hunts-run"
+
+[[task]]
+id = "T-02"
+creates = ["E-01"]
+statement = "Plan the removal of a confirmed scheduled-task persistence."
+role = "PD-WRL-003"
+kind = ["respond"]
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["clear:T1053.005"]
+
+[[task.measure]]
+id = "removals-planned"
+kind = "mop"
+question = "Does each confirmed persistence have a removal plan?"
+indicator = "share of confirmed cases with a plan"
+target = "100"
+target_by = "person:a.rivera"
+recorded_by = "case:removals-planned"
+
+[[task]]
+id = "T-03"
+creates = ["E-02"]
+statement = "Restrict who can read the credential store on workstations."
+role = "PD-WRL-004"
+kind = ["harden"]
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["harden:M1018", "hunt:T1003.001"]
+
+[[task.measure]]
+id = "groups-restricted"
+kind = "mop"
+question = "Which workstation groups are restricted?"
+indicator = "share of workstation groups restricted"
+target = "100"
+target_by = "person:a.rivera"
+recorded_by = "case:groups-restricted"
+
+[[task]]
+id = "T-04"
+creates = ["E-02"]
+statement = "Hunt for reads of the credential store by unexpected processes."
+role = "PD-WRL-006"
+kind = ["hunt"]
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["hunt:T1003.001"]
+
+[[task.measure]]
+id = "credential-hunts-run"
+kind = "mop"
+question = "Was the hunt run this week?"
+indicator = "hunt runs per week"
+target = "1"
+target_by = "person:a.rivera"
+recorded_by = "case:credential-hunts-run"
+
+[[task]]
+id = "T-05"
+creates = ["E-01"]
+statement = "Explain who created a given scheduled task."
+role = "PD-WRL-001"
+kind = ["investigate"]
+basis = "proposed"
+author = "person:a.rivera"
+concerns = ["scheduled tasks"]
+
+[[task.measure]]
+id = "creators-named"
+kind = "mop"
+question = "Is each examined task given a named creator?"
+indicator = "share of examined tasks with a named creator"
+target = "100"
+target_by = "person:a.rivera"
+recorded_by = "case:creators-named"

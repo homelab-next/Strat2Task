@@ -1,0 +1,13 @@
+# phase-decision/1: a person's decision about one item, until part 19 defines the hub's own. It names the item, not the document it was read in.
+schema = "phase-decision/1"
+id = "dec-retire-t05"
+decision = "reject"   # accept, reject
+reason = "Nobody uses what it produces."   # one line; required for reject
+by = "person:a.rivera"   # a model's decision counts for nothing
+made_at = "2026-12-16T09:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+
+[about]
+library = "s2t"
+item = "T-05"
+item_sha256 = "51c1f9d613f382fc1d789c5c881e4c6405aabe54830325bf1610c9a9e8b91086"
+# proposal = ""   # the ID of the proposed row this accepts or rejects

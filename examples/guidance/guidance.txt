@@ -1,0 +1,8 @@
+Guidance for the coming year (invented).
+We keep our people's credentials out of an intruder's hands.
+Every new service on a server is known to someone.
+Servers are looked at by someone who knows what they should be doing.
+Hunt for services that nobody installed on purpose.
+Explain who owns each service we find.
+A word from the leader on why this matters.
+Review all of this next spring.
