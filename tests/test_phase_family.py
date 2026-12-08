@@ -13,7 +13,7 @@ from strat2task.spine import phasedoc, registry as spine_registry
 RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap", "bad-path-is-exit-2", "out-needs-made-at", "never-overwrites",
          "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact", "every-change-has-a-cause",
          "outcome-never-edits-an-item", "beside-does-not-edit-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
-         "supersede-lists-what-it-left-out", "checkers-agree", "no-path-machine-or-account")
+         "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly", "checkers-agree", "no-path-machine-or-account")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
@@ -39,7 +39,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual(said["part17_revision"], 3)
+        self.assertEqual(said["part17_revision"], 4)
 
 
 class Rules(Case):
