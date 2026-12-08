@@ -60,3 +60,10 @@ sha256 = "7a0155a7f9fa2d58ffbfaec4f2dacfc7bbf800039b52a701a0588b94bc630968"
 by = "a.rivera"
 date = "2026-12-05"
 scheme = 3
+
+[[confirm]]
+id = "T-05"
+sha256 = "c46f0e6513b240da4424525456783f5423b2ce22040c8c6137fd473c3185be81"
+by = "a.rivera"
+date = "2026-12-05"
+scheme = 3

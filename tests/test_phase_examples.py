@@ -48,7 +48,7 @@ class Documents(Case):
 
     def test_the_concerns_name_items_the_real_catalogues_hold_and_one_that_cannot_be_checked(self):
         doc = self.doc("cycle1")
-        said = {i["id"]: i["detail"] for i in doc["items"] if i.get("detail")}
+        said = {i["id"]: i["concerns"] for i in doc["items"] if i.get("concerns")}
         self.assertIn("hunt:T1053.005", said["T-01"])
         self.assertIn("harden:M1018", said["T-03"])
         self.assertEqual([a["id"] for a in doc["assumptions"]], ["ASM-concerns-clear"])        # no clear catalogue was handed in
@@ -84,17 +84,17 @@ class Documents(Case):
         cycle1, guidance, cycle2 = (EXAMPLES / n for n in ("cycle1", "guidance", "cycle2"))
         flat = s.exported(self, cycle1 / "strategy")
         checks = [(cycle1 / DOCS["cycle1"], [flat]), (guidance / DOCS["guidance"], [guidance / "guidance.txt", guidance / "proposals"]),
-                  (cycle2 / DOCS["cycle2"], [cycle1 / DOCS["cycle1"], cycle2 / "LEARN_20261216T090000Z.md", cycle2 / "decision.toml"])]
+                  (cycle2 / DOCS["cycle2"], [cycle1 / DOCS["cycle1"], cycle2 / "LEARN_20261216T090000Z.md", cycle2 / "decision.toml",
+                              cycle2 / "outcome.json", cycle2 / "ledger.toml"])]
         for path, inputs in checks:
             with self.subTest(path.name):
                 for found in (s.lint(path), s.lint(path, *inputs)):
                     self.assertEqual(found[0], [], found[2])
-                    self.assertEqual([n for n in found[1] if "screen lines" not in n], [], found[2])      # the degraded one is long: a note
-                    self.assertEqual(len(found[1]), 1 if path.parent.name == "guidance" else 0)
+                    self.assertEqual(found[1], [], found[2])      # no note: section 5 holds only what is not for a person, so it is short
 
     def test_the_line_counts_of_the_documents(self):
         counts = {part: len((EXAMPLES / part / DOCS[part]).read_text(encoding="utf-8").splitlines()) for part in DOCS}
-        self.assertEqual(counts, {"cycle1": 67, "guidance": 114, "cycle2": 93})
+        self.assertEqual(counts, {"cycle1": 62, "guidance": 98, "cycle2": 93})
 
 
 if __name__ == "__main__":

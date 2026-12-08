@@ -128,7 +128,7 @@ def cycle1(root):
     write(folder / "catalogues" / "harden.json", snapshot("harden", [("M1018", "measure")], {"M1018": "User Account Management"}))
     must("--data", folder, "check")
     # a person confirms at a terminal; here the library's own function stands in for that person, as a scorer's hand does in EVAL's
-    confirm.add(folder, ["S-01", "O-01", "O-02", "E-01", "E-02", "T-01", "T-02", "T-03", "T-04"], "a.rivera", "2026-12-05")
+    confirm.add(folder, ["S-01", "O-01", "O-02", "E-01", "E-02", "T-01", "T-02", "T-03", "T-04", "T-05"], "a.rivera", "2026-12-05")
     must("phase", folder, "--case", "C-EXAMPLE", "--made-at", T1, "--out", root / "cycle1", codes=(0,))
     return root / "cycle1" / phasedoc.file_name("s2t", T1)
 
@@ -195,8 +195,14 @@ def cycle2(root, first):
     decision = decision.replace('decision = ""', 'decision = "reject"').replace('reason = ""', 'reason = "Nobody uses what it produces."')
     decision = decision.replace('by = "person:"', f'by = "{PERSON}"').replace('made_at = ""', f'made_at = "{T_LEARN}"')
     write(folder / "decision.toml", decision)
-    must("phase", first, folder / phasedoc.file_name("learn", T_LEARN), folder / "decision.toml", "--case", "C-EXAMPLE",
-         "--made-at", T2, "--out", folder)
+    # what a run of T-01 recorded, and what a scorer wrote of T-02: both are shown beside the task, and edit neither
+    run = {"schema": "s2t-outcome/1", "library": "s2t", "version": __version__, "tasking": "TK-T-01", "tasking_sha256": "1" * 64,
+           "task_sha256": "2" * 64, "executor": "weekly-hunt-runner", "run": "run-1", "date": "2026-12-14",
+           "measures": [{"id": "hunts-run", "value": 1}]}
+    write(folder / "outcome.json", json.dumps(run, indent=1, sort_keys=True) + "\n")
+    write(folder / "ledger.toml", 'schema = "eval-ledger/1"\nguide = "' + "0" * 64 + '"\n\n[[row]]\nrow = "ROW-s2t-T-02"\nitem = "T-02"\nscore = "partly"\n')
+    must("phase", first, folder / phasedoc.file_name("learn", T_LEARN), folder / "decision.toml", folder / "outcome.json",
+         folder / "ledger.toml", "--case", "C-EXAMPLE", "--made-at", T2, "--out", folder)
 
 
 def main(argv):
