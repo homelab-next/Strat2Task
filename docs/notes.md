@@ -184,3 +184,69 @@ decides who may call it.
 - A `.docx` or PDF line that holds a host name or an address cannot be a statement, quoted or not, as before.
 - `s2t_brief` (MCP) is refused under `forbid_remote_models`. A file an agent hands over passes `suggest`'s checks, not
   the narrower ones of a mode (what was asked for is the person's to see).
+
+## Phase: points settled while building
+Where contract 17 (revision 2) or `docs/phase-spec.md` was silent, awkward or in conflict with a rule that was already here. In the order met.
+
+- **A strategy folder cannot be read by the family's reader.** The reader (and HUB's independent checker) reads a folder one level deep, one
+  record to a file, each record with an `id`; a strategy folder keeps tables of records in `chain/*.toml`, and its `roles.toml` has no
+  `schema`, which the checker calls unusable. Settled: a new record schema, `s2t-record/1` (one record to a file: the record, its links up,
+  its measures, `concerns`, its chain status), and a strategy folder is read as exactly that folder (`phase_input.export` writes it).
+  `phase` on either gives the same document. HUB's checker, handed a strategy folder, cannot agree with the row it made; hand it the
+  export. **HUB's registry must be extended** with `s2t-record/1` and the kind `word`; until then the kit test sets the registry for its
+  own process, because the kit reads the causes of a change with HUB's packaged registry whatever `registry=` it was given.
+- **`measure` is not an item kind.** The spec lists it among the items; contract 17.3 makes it a row on an item. Items are `strategy`,
+  `objective`, `effect`, `task`, and one legend item `WORD-read` (kind `word`, ID shape `WORD-[a-z]+`), which the registry copy lists.
+- **ID shapes.** The spec writes `OBJ-` and `EFF-`; Strat2Task's own records, and HUB's registry, are `S-`, `O-`, `E-`, `T-` with two or
+  more digits (a record's own check says two to four). The real shapes are used.
+- **An outcome edits no item, so it is not shown beside the task.** The spec asks for "what is done" as `shown` text beside the task. A
+  `shown` row is part of the item's hash, and HUB's kit holds that an outcome among the inputs leaves every item as it was (17.5). So an
+  outcome and an EVAL ledger are `unused` with `fault: false`; the row says only the structured facts (`T-01: done`), never the outcome's
+  own words. Nothing of an outcome reaches the reader of the chain. A malformed outcome is two rows: set aside (false) and not whole (true).
+- **Confirming a record changes its item.** `Status` (confirmed or suggested) is a `shown` row, so it is in the item's hash and a
+  confirmation is a `changed` row whose cause is the record. The catalogue's item hash is the other way: content only.
+- **One measure on an item.** A record may hold up to six measures; the first of the right kind by ID is `measure`, the others are counted
+  in a `More measures` column and an assumption. Objectives' own measures are not handed on. A measure of the wrong kind for its level
+  (an effect's mop) cannot exist: the record's own check refuses it.
+- **A target is a text here.** `1`, `0`, `100` are whole numbers; `true`/`false` booleans; `at least 90`, `>= 3`, `at most 2`, `= 5`
+  an operator and a value; anything else (`100%`, `99.5`, words) is `null` with `target_in_words`. A bare number carries no direction:
+  Strat2Task's text has none. A target a model suggested (or whose `target_by` is a model) is no target: the gap says so.
+- **One group.** An item has one `group`, a record may have several parents. A task is grouped under its first effect (else its first
+  objective), an effect under its first objective, an objective only under another objective; the rest are in a `Serves` column and in
+  `detail` (`up=`). The strategy is its own table: the renderer prints one table for each kind of top-level item, and a strategy as the
+  parent of every objective would make one long table of everything. "Tables under each objective" is read as: each objective's table
+  rows are the objective, its effects and their tasks.
+- **A record gone from a folder handed in again is kept.** Contract 17.4 retires an item when the input it rested on is handed in again
+  without it, and gives causes for an owner's line, a decision and a record; there is no cause for a record that is no longer there. The
+  item is kept, a gap says it is gone from the folder, and only a decision retires it. A retired item stays retired even while its
+  record is in the folder (the record is set aside, with a row).
+- **Rests on the folder, a cause names the member.** `rests_on` names the folder's hash (so "handed in again" is found by name, as 17.4
+  does it); a `record` cause names the member's own hash and ID (the checker wants that).
+- **Gaps beyond the spec's list.** "Has no effect above it" (a record with nothing to serve) and, for LEARN, "a proposal addressed to s2t
+  that names no record". Each says what would close it. Gaps are made again every cycle; a gap about an input not handed in again is one
+  row, `GAP-recheck`, for the hub.
+- **`concerns` checking.** `s2t check` holds only the shape (a reference to a library of the family, or a plain word, no repeats); the
+  check against a snapshot is in `phase`. An entry whose library has no snapshot is an assumption, one row for each library, made when the
+  record comes in and not again each cycle. An entry a snapshot does not hold is a gap. A snapshot is read by Strat2Task's own reading
+  (extended to the family's tokens and aliases and to an `@` in an ID); `snapshot LIBRARY` still takes the five libraries it did (a test
+  holds that list) and `describe` says what is readable.
+- **No schema bump.** `concerns` is an optional key; contract part 3 allows it within `s2t-chain/1`. An older reader refuses a folder that
+  uses it (it is strict about unknown keys in a file a person types).
+- **Lessons from LEARN.** LEARN's document says who an item is for in `detail` (`addressed_to:<token> ...`); that is LEARN's convention, not
+  the contract's, and is what is read. A `proposal` that names a record's ID in its text is a `proposed` row for that record (cause: the
+  upstream item); naming none is a gap; a lead or a look is one line under "Read and changed nothing". Nothing is guessed from words.
+- **A decision removes the proposed row it is about,** accept or reject (the reference module keeps it on an accept that applies nothing).
+  An accept of a change this module cannot apply is `nothing-to-change`. A reject retires a current item.
+- **Contract gaps the fuzz found.** A decision whose ID is empty or no plain token: the checker wants a `read` row for it that no `read` row
+  can hold. A phase document whose data key was renamed: the spine reads it as text, the checker as unusable. Neither is fixed here.
+- **`--context` is accepted and read for nothing:** a context pack changes no result here (docs/context.md).
+- **Existing tests touched, both with a reason.** `tests/test_no_action.py` lets the vendored `spine/phasedoc.py` import `socket` (it reads
+  the machine's own name, to be sure a document never says it; it connects to nothing), keyed by the file's path. `describe` carries the
+  family's `phase.id_shape.effect`, which `test_contract` calls a bare key; it is listed under `legacy_keys` of `library-describe/1`.
+  The version stays 0.1.0: every answer carries it and a baseline test holds those bytes.
+- **Two screens.** A complete chain of ten records takes 48 lines of sections 1 to 5 (two screens). The degraded example takes 92 (three:
+  every gap is printed twice, once in "Needs a person" and once in "Gaps", and section 2 is derived). Both are within what the contract
+  says: a longer document is a note, never a problem.
+- **The examples.** `examples/cycle1`: 67 lines, no gap. `examples/guidance`: 114 lines, 15 gaps and two proposals waiting. `examples/cycle2`: 93
+  lines. Carried forward in cycle 2: all 11 items keep their `sha256`; one is retired (a decision), and one proposal waits; 23 of the 58
+  non-blank lines of the first document's text appear again, the rest being the changed state, the new section 6 and the proposal.

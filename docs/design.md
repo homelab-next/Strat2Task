@@ -229,6 +229,12 @@ confirmed") changes nothing: a model cannot write `asserted`, cannot write a con
 added to the data folder (not in the first slice). `attack = ["T1053.005"]` on an effect, checked against the pinned
 ATT&CK ID list. Tags help `find` and matching proposals. They are never the trace.
 
+`concerns = ["hunt:T1053.005", "scheduled tasks"]` on an effect or a task (docs/phase-spec.md): each entry a `<library>:<id>` reference to an
+item of a library of the family (its token or its alias) or a plain subject word, kept as written. `s2t check` holds only that shape;
+`s2t phase` checks an entry against a snapshot that is handed in and notes one it cannot check. It is part of what a record says, so it is
+in the record's own hash. No schema bump: it is an optional key of `s2t-chain/1` (contract part 3), and a reader older than this one refuses
+a folder that uses it, as it refuses any key it does not know.
+
 ### 3.7 Confirmation
 *(Amended: 11.1 — a record's hash no longer includes what it supports; links are confirmed separately; 11.3 — the usual way to confirm is `s2t ask`.)*
 

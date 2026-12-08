@@ -122,6 +122,40 @@ repositories.
 are in `docs/contract.md`; what an executor must do with a tasking is in `docs/executor.md`. Exit 0; 1 refused or a
 failed check; 2 input it does not know.
 
+## Strat2Task as a phase of the family
+
+`s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 2, held in
+`docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`). It is first in the owner's loop: guidance, a mission, long-term
+goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then
+PLANS. On a later cycle it is handed its own earlier document with lessons, and almost nothing changes.
+
+- **It links and checks; it invents nothing.** Handed a strategy folder (or a folder of `s2t-record/1` files) it prints the chain as tables
+  under each objective: `strategy`, `objective`, `effect` and `task` items, each with the record's own ID, an effect's measure of
+  effectiveness and a task's measure of performance as `measure`, and `Role`, `Concerns` and `Status` (confirmed or suggested) as shown
+  columns. A level with nothing in it, an effect with no measure, a task with no measure or role, a measure with no target, a task or
+  effect that says nothing about what it concerns, an objective no task serves and guidance lines nobody turned into anything are each a
+  gap, with what would close it. A missing level is never filled; a model's suggestion is a `proposed` row under "Needs a person".
+- **What else it reads.** The owner's guidance text (a line becomes an item only through a `phase-proposal/1` a person took), LEARN's
+  document (only what is addressed to `s2t`; a lesson that suggests changing an item is a `proposed` row, never applied), decisions and
+  issues, catalogue snapshots of the family's libraries (to check `concerns`), and its own earlier document. An EVAL ledger and an outcome
+  are read and set aside: they edit no item.
+- **`concerns`.** An effect and a task may carry `concerns = ["hunt:T1053.005", "scheduled tasks"]`: a `<library>:<id>` reference to an
+  item of another library's catalogue, or a plain subject word. It is what lets a later module match a goal to the library items that
+  could serve it. It is checked against a snapshot where one is handed in and noted where none is, never refused.
+- **What it hands the next module.** One document. The GOALS module finds items of kind `strategy`, `objective`, `effect` and `task` with
+  their own stable IDs and `group` (the effect under its objective, the task under its effect); on an effect and a task a `measure` (id,
+  kind `moe` or `mop`, indicator, `target` as a whole number, true or false, `{op, value}` or null, `target_in_words`); the `Concerns`
+  column and `concerns=` in `detail`; and the gaps and proposals that wait for a person.
+- **Also.** `s2t catalogue --json` prints the chain's records as a `library-catalogue/1` (each item with `kind`, `status`, `state` and a
+  `sha256` of its content only, so confirming a record makes no pointer to it stale). `s2t issue new [DOCUMENT] [ITEM]` prints the family's
+  issue form; `s2t outcome check` also reads a `phase-outcome/1`. Exit codes of `phase`: 0 a document, 3 a document made with an input
+  that could not be used, 1 a failed check or a file that exists, 2 a bad argument or a path that does not exist.
+
+`examples/make.py` makes the invented examples by running the library: a strategy folder of ten records into the first document, the
+owner's guidance and some proposals into a document that shows the degraded path, and the second cycle. A test makes them again and
+compares them byte for byte.
+
 ## MCP server: the taskings for an agent
 
 `python3 -m strat2task.mcp` (installed: `s2t-mcp`) serves one strategy folder over the Model Context Protocol on
