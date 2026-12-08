@@ -12,7 +12,7 @@ import re
 
 from . import sources
 from .checks import PLATFORM, TOKEN, show
-from .model import ACTION_EFFECTS, LIBRARIES, SCHEMAS, Refused, nearest, sha256
+from .model import ACTION_EFFECTS, SCHEMAS, SNAPSHOT_LIBRARIES, Refused, nearest, sha256
 
 MAX_FILE = 10_000_000
 MAX_FILES = 20
@@ -26,6 +26,7 @@ _ITEM = ("id", "kind", "title", "sections", "status", "sha256")
 _VOCAB = ("types", "measures", "reach")
 _UNHASHED = ("content_sha256", "taken")      # what content_sha256 does not cover
 _KEPT = (*_ITEM, "action_effect", "plan_sha256")          # all that is held of an item; the rest is another library's business
+ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@-]{0,99}")        # a plain token, and the `@` of `det.<slug>@<n>`
 _SHA = re.compile(r"[0-9a-f]{64}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -58,7 +59,7 @@ def _item_problems(item):
     if out:
         return out
     title = item["title"]
-    checks = (("id", _is(TOKEN, item["id"])), ("kind", _is(TOKEN, item["kind"])),
+    checks = (("id", _is(ITEM_ID, item["id"])), ("kind", _is(TOKEN, item["kind"])),
               ("title", isinstance(title, str) and 0 < len(title) <= MAX_TITLE and title.isprintable()),
               ("sections", _tokens(item["sections"], MAX_SECTIONS)), ("status", _status_ok(item["status"])),
               ("sha256", _is(_SHA, item["sha256"])),
@@ -76,7 +77,7 @@ def problems(data):
     out = _missing(data, _TOP)
     if out:
         return out
-    for key, ok in (("library", data["library"] in LIBRARIES),
+    for key, ok in (("library", data["library"] in SNAPSHOT_LIBRARIES),
                     ("version", _is(TOKEN, data["version"])), ("content_sha256", _is(_SHA, data["content_sha256"])),
                     ("taken", "taken" not in data or _is(_DATE, data["taken"])),
                     ("items", isinstance(data["items"], list) and len(data["items"]) <= MAX_ITEMS),

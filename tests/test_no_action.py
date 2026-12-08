@@ -8,7 +8,9 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent.parent / "strat2task"
 # each directly in the package, with the only libraries of the list it may import; nothing else is let through
 ALLOWED = {"llm.py": ("http", "urllib"),              # the draft's one request to the endpoint a person names
-           "pdf.py": ("subprocess",)}                 # pdftotext, if the machine has it, to read a PDF
+           "pdf.py": ("subprocess",),                 # pdftotext, if the machine has it, to read a PDF
+           # HUB's checker, vendored unchanged, reads the machine's own name to be sure a document never says it; it connects to nothing
+           "spine/phasedoc.py": ("socket",)}
 # the plan's list, and the other ways of the standard library to the same two things
 FORBIDDEN = frozenset({
     "urllib", "http", "socket", "subprocess", "ssl", "ftplib", "smtplib", "asyncio", "ctypes",
@@ -58,7 +60,7 @@ def faults(path):
 def package_faults(package):
     out = []
     for path in sorted(package.rglob("*.py")):
-        let = {f"imports {name}" for name in ALLOWED.get(path.name, ())} if path.parent == package else set()
+        let = {f"imports {name}" for name in ALLOWED.get(path.relative_to(package).as_posix(), ())}
         out += [f"{path.relative_to(package)}:{fault}" for fault in faults(path)
                 if fault.partition(": ")[2] not in let]
     return out

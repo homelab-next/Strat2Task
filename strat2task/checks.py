@@ -10,7 +10,7 @@ import tomllib
 import unicodedata
 from pathlib import Path
 
-from .model import (BASIS, CAPS, EFFECT_KINDS, KIND_LIBRARY, KINDS, LIBRARIES, MEASURE_KINDS, PREFIX, SCHEMAS,
+from .model import (BASIS, CAPS, EFFECT_KINDS, FAMILY_ALIASES, FAMILY_LIBRARIES, KIND_LIBRARY, KINDS, LIBRARIES, MEASURE_KINDS, PREFIX, SCHEMAS,
                     TASK_KINDS, RANK, Refused, by_model, canonical, sort_key)
 from .sources import read_regular, subfolder
 
@@ -47,17 +47,20 @@ _WAYS = re.compile(r" by \w+ing\b| using | through ", re.IGNORECASE)
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
 PLATFORM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}")
 PERSON = re.compile(r"[a-z][a-z0-9._-]{0,63}")
+# a `concerns` entry: <library>:<item ID> of a catalogue of the family (a library's token or alias), or a plain subject word
+CONCERN_REF = re.compile(r"([a-z][a-z0-9-]{1,19}):([A-Za-z0-9][A-Za-z0-9._:@-]{0,99})")
+CONCERN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}")
 _CSF = re.compile(r"[A-Z]{2}\.[A-Z]{2}-[0-9]{2}")
 
 # key: type; the keys before the bar are required
 _TYPES = {"id": str, "statement": str, "basis": str, "at": list, "by": str, "author": str, "owner_role": str,
           "period": str, "supports": list, "creates": list, "derived": bool, "csf": list, "attack": list,
-          "ref": list, "was": str, "was_author": str, "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
+          "ref": list, "concerns": list, "was": str, "was_author": str, "role": str, "kind": str, "conditions": str, "asked": str, "measure": "tables", "match": "tables"}
 _KEYS = {
     "strategy": ("id statement basis", "at by author owner_role period was was_author ref"),
     "objective": ("id statement basis", "supports at by derived author owner_role csf measure was was_author ref"),
-    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack was was_author ref"),
-    "task": ("id statement role kind basis measure", "creates conditions asked at by author match ref was was_author"),
+    "effect": ("id statement basis kind measure", "supports at by derived author owner_role csf attack concerns was was_author ref"),
+    "task": ("id statement role kind basis measure", "creates conditions asked at by author match concerns ref was was_author"),
 }
 _MEASURE = ("id kind question indicator", "target target_by target_why recorded_by")
 _MATCH = ("library", "id platform section starts goals")
@@ -236,6 +239,24 @@ def _match_problems(record):
     return out
 
 
+def concern_kind(entry):
+    """`reference` (a library of the family and an item ID), `word` (a plain subject word), or None for neither."""
+    match = CONCERN_REF.fullmatch(entry)
+    if match:
+        return "reference" if match[1] in FAMILY_LIBRARIES or match[1] in FAMILY_ALIASES else None
+    return "word" if CONCERN_WORD.fullmatch(entry) else None
+
+
+def concern_problems(record):
+    """[(key, what)] of a record's `concerns`: each entry a <library>:<ID> or a plain word, no entry twice."""
+    entries = strings(record.get("concerns"))
+    out = [("concerns", f"{show(entry)} is neither <library>:<id> of a library of the family nor a plain word")
+           for entry in entries if concern_kind(entry) is None]
+    if len(set(entries)) != len(entries):
+        out.append(("concerns", "an entry is given twice"))
+    return out
+
+
 def _record_problems(kind, record, roles):
     """[(key, what)] of one record by itself."""
     required, optional = map(str.split, _KEYS[kind])
@@ -266,6 +287,8 @@ def _record_problems(kind, record, roles):
     if kind == "effect":
         out += [("attack", f"{show(tag)} is not a pinned ATT&CK technique ID")
                 for tag in strings(record.get("attack")) if tag not in attack_ids()]
+    if kind in ("effect", "task"):
+        out += concern_problems(record)
     out += [("csf", f"{show(tag)} is not shaped like a CSF outcome ID")
             for tag in strings(record.get("csf")) if not _CSF.fullmatch(tag)]
     if kind != "strategy":

@@ -16,7 +16,8 @@ s2t = "strat2task.cli:main"
 s2t-mcp = "strat2task.mcp:main"
 
 [tool.setuptools]
-packages = ["strat2task"]
+packages = ["strat2task", "strat2task.spine"]
 
 [tool.setuptools.package-data]
 strat2task = ["data/**/*"]
+"strat2task.spine" = ["data/*"]

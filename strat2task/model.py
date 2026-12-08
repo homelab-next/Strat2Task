@@ -47,6 +47,12 @@ BASIS = {"strategy": ("cited", "asserted", "inferred"), "objective": ("cited", "
 EFFECT_KINDS = ("desired", "undesired")
 TASK_KINDS = ("hunt", "respond", "investigate", "route", "harden", "assess", "other")
 LIBRARIES = ("hunt", "clear", "case", "path", "harden", "assess")
+# the family's libraries a snapshot may be of, and a `concerns` entry may name: the registry's tokens and their aliases
+FAMILY_LIBRARIES = ("hunt", "clear", "harden", "assess", "learn", "asq", "goals", "loadout", "detect", "publish", "plans",
+                    "dissect", "eval", "path", "case")
+FAMILY_ALIASES = {"attackhunt": "hunt", "attackclear": "clear", "attackharden": "harden", "attackassess": "assess",
+                  "pivot": "path", "workbench": "case", "research-workbench": "case"}
+SNAPSHOT_LIBRARIES = (*FAMILY_LIBRARIES, *FAMILY_ALIASES)
 KIND_LIBRARY = {"hunt": "hunt", "respond": "clear", "investigate": "case", "route": "path",
                 "harden": "harden", "assess": "assess", "other": None}
 MEASURE_KINDS = ("mop", "moe")
