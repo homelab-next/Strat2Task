@@ -94,7 +94,7 @@ class Checked(Case):
         self.assertEqual(gap_ids(doc), ["GAP-concern-E-01-hunt", "GAP-concern-T-01-hunt"])
         self.assertEqual(doc["gaps"][0]["text"], "E-01 concerns hunt:T9999, which the hunt catalogue handed in does not hold.")
         self.assertEqual(doc["gaps"][0]["for"], "person")
-        self.assertEqual(item(doc, "E-01")["shown"][0], {"label": "Concerns", "text": "hunt:T9999"})       # kept as written
+        self.assertEqual(item(doc, "E-01")["concerns"], ["hunt:T9999"])       # kept as written
 
     def test_an_entry_that_cannot_be_checked_is_kept_and_noted_never_refused(self):
         doc = data(self.chain(["hunt:T1053.005", "assess:state:M1013", "hunt:T1003.001"]))
@@ -102,7 +102,7 @@ class Checked(Case):
         self.assertEqual({a["id"]: a["text"] for a in doc["assumptions"]},
                          {"ASM-concerns-assess": "1 entry that names assess was kept as written: no assess catalogue was handed in.",
                           "ASM-concerns-hunt": "2 entries that name hunt were kept as written: no hunt catalogue was handed in."})
-        self.assertEqual(item(doc, "T-01")["detail"], "up=E-01;role=PD-WRL-001;concerns=hunt:T1053.005,assess:state:M1013,hunt:T1003.001")
+        self.assertEqual(item(doc, "T-01")["concerns"], ["assess:state:M1013", "hunt:T1003.001", "hunt:T1053.005"])      # sorted: it is in the hash
 
     def test_a_snapshot_of_an_alias_checks_the_entries_of_the_library(self):
         folder = self.chain(["hunt:T1053.005"])

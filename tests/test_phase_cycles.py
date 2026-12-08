@@ -19,9 +19,9 @@ class Cycles(Case):
     def test_handed_its_own_document_and_nothing_new_it_changes_nothing_and_says_so(self):
         path, doc = self.second()
         self.assertEqual(doc["revised_from"], {"name": self.path.name, "sha256": self.first["sha256"]})
-        self.assertEqual((doc["items"], doc["changes"], doc["proposed"]), (self.first["items"], [], []))
+        self.assertEqual((doc["items"], doc["changes"], doc["proposed"]), (self.first["items"], [], self.first["proposed"]))
         self.assertEqual(gap_ids(doc), ["GAP-recheck"])                       # it could not re-check what it rests on
-        self.assertIn(f"Nothing changed since {self.path.name}.", path.read_text(encoding="utf-8"))
+        self.assertIn("No item changed.", path.read_text(encoding="utf-8"))        # T-05 still waits, so something does not read as nothing
         self.assertEqual(s.lint(path, self.path)[:2], ([], []))
 
     def test_handed_the_folder_again_unchanged_it_changes_nothing_and_has_no_gap(self):
@@ -33,18 +33,32 @@ class Cycles(Case):
         extra = self.folder / "chain" / "tasks.toml"
         extra.write_text(extra.read_text(encoding="utf-8").replace("Hunt for scheduled-task persistence on workstations.",
                                                                   "Hunt for scheduled-task persistence on every workstation."), encoding="utf-8")
+        from strat2task import confirm
+        confirm.add(self.folder, ["T-01"], "a.rivera", "2026-12-12")        # a record a person has not confirmed again is not a change
         path, doc = self.second(self.folder)
         self.assertEqual([(c["item"], c["change"], c["cause"]["kind"], c["cause"]["id"]) for c in doc["changes"]],
                          [("T-01", "changed", "record", "T-01")])
         self.assertEqual(item(doc, "T-01")["text"], "Hunt for scheduled-task persistence on every workstation.")
         self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
 
-    def test_confirming_a_record_is_a_change_of_its_status_and_changes_is_exactly_the_difference(self):
+    def test_an_edit_no_person_has_confirmed_waits_and_is_no_change(self):
+        extra = self.folder / "chain" / "tasks.toml"
+        extra.write_text(extra.read_text(encoding="utf-8").replace("Hunt for scheduled-task persistence on workstations.",
+                                                                  "Hunt for scheduled-task persistence on every workstation."), encoding="utf-8")
+        path, doc = self.second(self.folder)
+        self.assertEqual(doc["changes"], [])
+        self.assertEqual(item(doc, "T-01"), item(self.first, "T-01"))
+        self.assertEqual([(r["item"], r["change"], r["cause"]["kind"]) for r in doc["proposed"] if r["item"]], [("T-01", "changed", "record")])
+        self.assertEqual(len(doc["for_a_person"]), 2)                       # T-05, and the edit of T-01
+        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+
+    def test_confirming_a_record_makes_it_current_and_changes_is_exactly_the_difference(self):
         from strat2task import confirm
         confirm.add(self.folder, ["T-05"], "a.rivera", "2026-12-12")
         path, doc = self.second(self.folder)
-        self.assertEqual([(c["item"], c["change"]) for c in doc["changes"]], [("T-05", "changed")])
-        self.assertEqual([r["text"] for r in item(doc, "T-05")["shown"] if r["label"] == "Status"], ["confirmed"])
+        self.assertEqual((item(self.first, "T-05")["state"], item(doc, "T-05")["state"]), ("proposed", "current"))
+        self.assertEqual([(c["item"], c["change"]) for c in doc["changes"]], [("T-05", "added")])
+        self.assertEqual(doc["proposed"], [])
         self.assertEqual([{k: c[k] for k in ("item", "change")} for c in doc["changes"]], phasedoc.diff(self.first, doc))
         self.assertEqual(phasedoc.verify_changes(self.first, doc, doc["changes"]), [])
         self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
@@ -70,6 +84,8 @@ indicator = "reports checked per week"
 target = "1"
 target_by = "person:a.rivera"
 ''', encoding="utf-8")
+        from strat2task import confirm
+        confirm.add(self.folder, ["T-06"], "a.rivera", "2026-12-12")
         path, doc = self.second(self.folder)
         self.assertEqual([(c["item"], c["change"]) for c in doc["changes"]], [("T-06", "added")])
         self.assertEqual({i["id"]: i["sha256"] for i in doc["items"] if i["id"] != "T-06"}, {i["id"]: i["sha256"] for i in self.first["items"]})
@@ -79,7 +95,7 @@ target_by = "person:a.rivera"
         flat = s.exported(self, self.folder)
         (flat / "T-05.json").unlink()
         path, doc = self.second(flat)
-        self.assertEqual((item(doc, "T-05")["state"], doc["changes"]), ("current", []))
+        self.assertEqual((item(doc, "T-05")["state"], doc["changes"]), ("proposed", []))
         self.assertIn("GAP-gone-T-05", gap_ids(doc))
         self.assertEqual(s.lint(path, self.path, flat)[:2], ([], []))
 

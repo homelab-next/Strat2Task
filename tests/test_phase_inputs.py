@@ -79,7 +79,7 @@ class Plug(Case):
 
 class Other(Case):
     def test_lessons_addressed_to_it_are_a_proposed_row_a_lead_is_one_line_and_another_module_is_left_alone(self):
-        folder, learn = complete(self), self.tmp()
+        folder, learn = complete(self, "all"), self.tmp()
         first = data(folder)
         path = learn_document(learn, [("LED-0001", "lead", "Look again at the weekly hunt.", "s2t"),
                                       ("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", "strat2task"),
@@ -98,8 +98,8 @@ class Other(Case):
         self.assertIn("GAP-lesson-PRP-0004", gap_ids(doc))
         self.assertEqual(s.lint(s.document(self, [folder, path])[0], s.exported(self, folder), path)[:2], ([], []))
 
-    def test_an_eval_ledger_and_an_outcome_edit_no_item(self):
-        folder, extra = complete(self), self.tmp()
+    def test_an_eval_ledger_and_an_outcome_edit_no_item_they_are_beside_it(self):
+        folder, extra = complete(self, "all"), self.tmp()
         base = data(folder)
         sha = item(base, "T-01")["sha256"]
         outcome = records.form("outcome", library="s2t", id="T-01", sha256=sha, document=base["sha256"])
@@ -108,11 +108,9 @@ class Other(Case):
         write(extra, "outcome.toml", outcome)
         write(extra, "ledger.toml", 'schema = "eval-ledger/1"\nguide = "' + "0" * 64 + '"\n\n[[row]]\nrow = "ROW-s2t-T-01"\nitem = "T-01"\nscore = "met"\n')
         doc = data(folder, extra / "outcome.toml", extra / "ledger.toml")
-        self.assertEqual(doc["items"], base["items"])
-        self.assertEqual((doc["changes"], doc["proposed"]), ([], []))
-        why = {r["name"]: (r["why"], r["fault"]) for r in doc["unused"]}
-        self.assertEqual(why["outcome.toml"], ("an outcome goes to EVAL and edits no item (T-01: done)", False))
-        self.assertFalse(why["ledger.toml"][1])
+        self.assertEqual([{k: v for k, v in i.items() if k != "beside"} for i in doc["items"]], base["items"])
+        self.assertEqual((doc["changes"], doc["proposed"], doc["unused"]), ([], [], []))
+        self.assertEqual([(r["label"], r["text"]) for r in item(doc, "T-01")["beside"]], [("Outcome", "done"), ("Scored", "met")])
         self.assertEqual(s.inproc(folder, extra / "outcome.toml", "--made-at", s.T1)[0], 0)
 
     def test_an_outcome_that_is_not_whole_is_a_fault(self):
@@ -121,7 +119,7 @@ class Other(Case):
         self.assertEqual(s.inproc(extra / "outcome.toml", "--made-at", s.T1)[0], 3)
 
     def test_an_issue_that_says_a_record_is_wrong_is_proposed_never_applied(self):
-        folder, extra = complete(self), self.tmp()
+        folder, extra = complete(self, "all"), self.tmp()
         base = data(folder)
         form = records.form("issue", library="s2t", id="T-02", sha256=item(base, "T-02")["sha256"], document=base["sha256"], phase="s2t")
         form = form.replace('kind = ""', 'kind = "wrong"').replace('what = ""', 'what = "It names the wrong role."').replace(
@@ -151,7 +149,7 @@ class Decisions(Case):
 
     def test_a_models_decision_counts_for_nothing(self):
         doc = self.after(self.person_decision("dec-1", self.first, by="model:drafter", item_id="T-05"))
-        self.assertEqual(item(doc, "T-05")["state"], "current")
+        self.assertEqual(item(doc, "T-05")["state"], "proposed")
         self.assertEqual([(r["id"], r["effect"]) for r in doc["read"]], [("dec-1", "counts-for-nothing")])
         self.assertEqual(doc["changes"], [])
 
@@ -161,8 +159,23 @@ class Decisions(Case):
         self.assertEqual([(r["id"], r["effect"]) for r in doc["read"]], [("dec-1", "stale")])
         self.assertEqual([r["kind"] for r in doc["for_a_person"] if r["id"] == "dec-1"], ["decision"])
 
-    def test_an_accept_of_a_taken_item_changes_nothing_and_a_retired_item_never_returns(self):
+    def test_an_accept_of_a_proposed_record_makes_it_current_and_a_row_that_applies_nothing_waits(self):
         doc = self.after(self.person_decision("dec-1", self.first, decision="accept", item_id="T-05"))
+        self.assertEqual((item(doc, "T-05")["state"], [(r["id"], r["effect"]) for r in doc["read"]]), ("current", [("dec-1", "applied")]))
+        self.assertEqual(doc["proposed"], [])
+        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in doc["changes"]], [("T-05", "added", "decision")])
+        learn = self.tmp()
+        lessons = learn_document(learn, [("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", "s2t")])
+        waiting = data(self.first_path, lessons, made_at=s.T2)
+        row = waiting["proposed"][0]
+        form = self.person_decision("dec-3", waiting, decision="accept", item_id="E-01", proposal=row["id"])
+        write(self.extra, "accept.toml", form)
+        after = data(self.first_path, lessons, self.extra / "accept.toml", made_at=s.T2)
+        self.assertEqual([(r["id"], r["effect"]) for r in after["read"] if r["kind"] == "decision"], [("dec-3", "nothing-to-change")])
+        self.assertEqual([p["id"] for p in after["proposed"] if p["item"]], [row["id"]])         # an accept that applies nothing leaves the row waiting
+
+    def test_an_accept_of_a_taken_item_changes_nothing_and_a_retired_item_never_returns(self):
+        doc = self.after(self.person_decision("dec-1", self.first, decision="accept", item_id="T-04"))
         self.assertEqual([(r["id"], r["effect"]) for r in doc["read"]], [("dec-1", "nothing-to-change")])
         gone = self.after(self.person_decision("dec-1", self.first, item_id="T-05"))
         again = self.person_decision("dec-2", self.first, decision="accept", item_id="T-05")
@@ -176,7 +189,7 @@ class Decisions(Case):
     def test_a_decision_about_another_module_is_set_aside_without_fault(self):
         form = self.person_decision("dec-1", self.first, item_id="T-05").replace('library = "s2t"', 'library = "hunt"')
         doc = self.after(form)
-        self.assertEqual(item(doc, "T-05")["state"], "current")
+        self.assertEqual(item(doc, "T-05")["state"], "proposed")
         self.assertEqual([(r["why"], r["fault"]) for r in doc["unused"] if r["name"] == "decision.toml"], [("a decision about another module", False)])
 
     def test_a_decision_not_whole_is_a_fault(self):

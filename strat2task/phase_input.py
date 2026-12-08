@@ -112,11 +112,10 @@ def strategy_input(path):
     return found
 
 
-def read_all(paths):
+def read_all(paths, registry):
     """The inputs, read as the family reads them, except that a strategy folder is read as its records."""
-    from .spine import registry
-    items = [strategy_input(p) if is_strategy_folder(p) else inputs.read_input(p, registry.default()) for p in paths]
-    return inputs.Loaded(items, registry.default())
+    items = [strategy_input(p) if is_strategy_folder(p) else inputs.read_input(p, registry) for p in paths]
+    return inputs.Loaded(items, registry)
 
 
 # ---------------------------------------------------------------- one record checked
@@ -156,8 +155,8 @@ def problem_of(rec):
     for m in measures:
         if not isinstance(m, dict) or set(m) - MEASURE_KEYS or not all(isinstance(v, str) for v in m.values()):
             return "a measure is not a table of text"
-        if m.get("kind") not in MEASURE_KINDS or not TOKEN.fullmatch(m.get("id", "")) or _text(m.get("indicator", "")) is None:
-            return "a measure has no kind, plain ID or indicator of its own"
+        if ("kind" in m and m["kind"] not in MEASURE_KINDS) or not TOKEN.fullmatch(m.get("id", "")) or _text(m.get("indicator", "")) is None:
+            return "a measure has no plain ID or indicator of its own, or a kind that is not mop or moe"
     return None
 
 

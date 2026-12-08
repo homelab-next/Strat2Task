@@ -74,7 +74,9 @@ class Fuzz(Case):
             body = mutate(rng, body) if rng.random() < 0.6 else body
             put(folder, f"{r['id']}.json", json.dumps(body, ensure_ascii=rng.random() < 0.5, sort_keys=True))
         inputs.append(folder)
-        text = put(work, "guidance.txt", "\n".join(rng.choice(NASTY + ["A line of guidance."]) for _ in range(rng.randrange(0, 8))))
+        # the text ends in a newline: HUB's reader (inputs.py) takes a text file with none for a broken document, its checker (lint.py)
+        # for text (docs/notes.md, "Following revision 3")
+        text = put(work, "guidance.txt", "\n".join(rng.choice(NASTY + ["A line of guidance."]) for _ in range(rng.randrange(0, 8))) + "\n")
         inputs.append(text)
         for n in range(rng.randrange(0, 4)):
             kind = rng.choice(["proposal", "decision", "outcome", "issue", "junk", "toml", "catalogue", "doc"])

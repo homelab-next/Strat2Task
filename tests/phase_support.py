@@ -34,7 +34,8 @@ def tmp(case):
 
 
 def complete(case, confirmed=True):
-    """The complete invented strategy folder (ten records, snapshots of two libraries), in a folder named `strategy`."""
+    """The complete invented strategy folder (ten records, snapshots of two libraries), in a folder named `strategy`. `confirmed`:
+    True, nine records confirmed by a person and T-05 not (it is `proposed`); "all", every record; False, none."""
     root = tmp(case)
     folder = root / "strategy"
     make.strategy_folder(folder)
@@ -45,7 +46,8 @@ def complete(case, confirmed=True):
         "harden", [("M1018", "measure")], {"M1018": "User Account Management"}), encoding="utf-8")
     if confirmed:
         from strat2task import confirm
-        confirm.add(folder, ["S-01", "O-01", "O-02", "E-01", "E-02", "T-01", "T-02", "T-03", "T-04"], "a.rivera", "2026-12-05")
+        confirm.add(folder, ["S-01", "O-01", "O-02", "E-01", "E-02", "T-01", "T-02", "T-03", "T-04"] + (["T-05"] if confirmed == "all" else []),
+                    "a.rivera", "2026-12-05")
     return folder
 
 

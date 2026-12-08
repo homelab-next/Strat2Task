@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import catalogue_out, contract, phase
 from .model import Refused, UnknownId
-from .spine import inputs, phasedoc, records
+from .spine import inputs, phasedoc, records, registry
 from .spine.canon import canonical
 from .spine.text import is_time, safe_id
 
@@ -80,10 +80,10 @@ def run(argv):
     if args.out and not Path(args.out).is_dir():
         return _stop("--out is a folder that does not exist")
     for path in args.catalogue:
-        if inputs.read_input(path).kind != "catalogue":
+        if inputs.read_input(path, registry.default()).kind != "catalogue":
             return _stop("--catalogue is a file that is not a library-catalogue/1")
     try:
-        data = phase.build(paths, args.case, args.made_at)
+        data = phase.build(paths, args.case, args.made_at, registry.default())
     except ValueError:
         print(f"{TOKEN}: the inputs could not be made into a document", file=sys.stderr)
         return 1

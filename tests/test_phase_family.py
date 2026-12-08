@@ -12,8 +12,8 @@ from strat2task.spine import phasedoc, registry as spine_registry
 
 RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap", "bad-path-is-exit-2", "out-needs-made-at", "never-overwrites",
          "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact", "every-change-has-a-cause",
-         "outcome-never-edits-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
-         "checkers-agree", "no-path-machine-or-account")
+         "outcome-never-edits-an-item", "beside-does-not-edit-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
+         "supersede-lists-what-it-left-out", "checkers-agree", "no-path-machine-or-account")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
@@ -28,14 +28,8 @@ class HubKit(Case):
                                                                   "Explain who created, and why, a given scheduled task."), encoding="utf-8")
         changed = s.exported(self, changed_folder)
         mine = hub_registry.load(REGISTRY)
-        # the kit reads the causes of a change with HUB's packaged registry, which does not list s2t-record/1 until HUB's copy is
-        # extended (adopting.md, A7): for this process only, the registry it holds is this module's
-        was, hub_registry._default = hub_registry._default, mine
-        try:
-            results = conformance.run([sys.executable, "-B", "-m", "strat2task"], [first], s.tmp(self), changed=[changed],
-                                      registry=mine, env={"PYTHONPATH": str(REPO)})
-        finally:
-            hub_registry._default = was
+        results = conformance.run([sys.executable, "-B", "-m", "strat2task"], [first], s.tmp(self), changed=[changed],
+                                  registry=mine, env={"PYTHONPATH": str(REPO)})
         self.assertEqual([r.name for r in results], list(conformance.RULES))
         self.assertEqual([repr(r) for r in results if not r.ok], [])
         self.assertEqual(set(RULES), set(conformance.RULES))
@@ -45,7 +39,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual(said["part17_revision"], 2)
+        self.assertEqual(said["part17_revision"], 3)
 
 
 class Rules(Case):
@@ -88,7 +82,7 @@ class Rules(Case):
         path, _ = s.document(self, [self.folder])
         text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count(phasedoc.LEGEND_HEADING), 1)
-        self.assertGreater(text.index(phasedoc.LEGEND_HEADING), text.index("| ↳ ↳ T-05 |"))
+        self.assertGreater(text.index(phasedoc.LEGEND_HEADING), text.index("| ↳ ↳ ↳ T-05 |"))
         self.assertGreater(phasedoc.legend_lines(text), 0)
 
     def test_a_proposal_whose_words_are_done_applied_and_accepted_is_shown_as_given(self):
@@ -118,7 +112,8 @@ class Rules(Case):
         before = item(doc, "T-05")["sha256"]
         from strat2task import confirm
         confirm.add(self.folder, ["T-05"], "a.rivera", "2026-12-12")
-        self.assertNotEqual(item(data(self.folder), "T-05")["sha256"], before)        # the Status it shows is part of what it says
+        now = item(data(self.folder), "T-05")
+        self.assertEqual((now["sha256"], now["state"], item(doc, "T-05")["state"]), (before, "current", "proposed"))   # confirming moves the state, not the hash
 
     def test_a_view_of_its_own_document_is_read_and_is_never_the_earlier_document(self):
         path, first = s.document(self, [self.folder])

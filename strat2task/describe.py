@@ -143,7 +143,7 @@ def _phase():
                       "decisions and issues; its own earlier document; library catalogue snapshots (to check `concerns`)",
         "registry_kinds": sorted(kinds),
         "measure": "an effect carries its measure of effectiveness (moe) and a task its measure of performance (mop) as `measure`",
-        "concerns": "a `Concerns` column: each entry is <library>:<id> of a catalogue or a plain word; also `concerns=` in `detail`",
+        "concerns": "the item key `concerns` (the hub shows it as the Concerns column): each entry is <library>:<id> of a catalogue or a plain word",
     }
 
 

@@ -17,7 +17,10 @@ class Complete(Case):
 
     def test_schema_first_a_complete_folder_has_no_gap_and_nothing_waits(self):
         self.assertEqual(self.doc["gaps"], [])
-        self.assertEqual((self.doc["for_a_person"], self.doc["proposed"], self.doc["unused"], self.doc["changes"]), ([], [], [], []))
+        # T-05 is the one record no person confirmed: it is `proposed`, awaits a person and is no change (revision 3)
+        self.assertEqual([r["id"] for r in self.doc["for_a_person"]], ["T-05"])
+        self.assertEqual([r["id"] for r in self.doc["proposed"]], ["T-05"])
+        self.assertEqual((self.doc["unused"], self.doc["changes"]), ([], []))
         self.assertIsNone(self.doc["revised_from"])
         self.assertEqual(s.inproc(self.folder, "--made-at", s.T1)[0], 0)
 
@@ -26,16 +29,16 @@ class Complete(Case):
         self.assertEqual(kinds, {"S-01": "strategy", "O-01": "objective", "O-02": "objective", "E-01": "effect", "E-02": "effect",
                                  "T-01": "task", "T-02": "task", "T-03": "task", "T-04": "task", "T-05": "task", "WORD-read": "word"})
         self.assertTrue(item(self.doc, "WORD-read")["legend"])
-        self.assertEqual({i["state"] for i in self.doc["items"]}, {"current"})
+        self.assertEqual({i["id"] for i in self.doc["items"] if i["state"] == "proposed"}, {"T-05"})
 
     def test_effects_sit_under_their_objective_and_tasks_under_their_effect(self):
         self.assertEqual({i["id"]: i.get("group") for i in self.doc["items"] if i["kind"] in ("effect", "task")},
                          {"E-01": "O-01", "E-02": "O-02", "T-01": "E-01", "T-02": "E-01", "T-03": "E-02", "T-04": "E-02", "T-05": "E-01"})
         text = phasedoc.render(self.doc)
-        self.assertIn("| ↳ E-01 |", text)
-        self.assertIn("| ↳ ↳ T-01 |", text)
-        self.assertLess(text.index("| O-01 |"), text.index("| ↳ E-01 |"))
-        self.assertLess(text.index("| ↳ E-01 |"), text.index("| O-02 |"))
+        self.assertIn("| ↳ ↳ E-01 |", text)
+        self.assertIn("| ↳ ↳ ↳ T-01 |", text)
+        self.assertLess(text.index("| ↳ O-01 |"), text.index("| ↳ ↳ E-01 |"))
+        self.assertLess(text.index("| ↳ ↳ E-01 |"), text.index("| ↳ O-02 |"))
 
     def test_an_effect_carries_its_moe_and_a_task_its_mop_in_revision_2s_shape(self):
         self.assertEqual(item(self.doc, "E-01")["measure"], {"id": "unexplained-scheduled-tasks", "kind": "moe",
@@ -45,18 +48,26 @@ class Complete(Case):
         self.assertNotIn("measure", item(self.doc, "O-01"))
         self.assertNotIn("measure", item(self.doc, "S-01"))
 
-    def test_the_shown_rows_are_role_concerns_status_and_the_success_that_is_stated(self):
+    def test_the_shown_rows_are_role_and_the_success_that_is_stated_and_the_rest_are_keys(self):
         shown = {r["label"]: r["text"] for r in item(self.doc, "T-01")["shown"]}
-        self.assertEqual(shown, {"Role": "Threat Analysis", "Concerns": "hunt:T1053.005", "Status": "confirmed",
-                                 "Success": "hunt runs per week: 1"})
-        self.assertEqual({r["label"]: r["text"] for r in item(self.doc, "O-01")["shown"]}, {"Serves": "S-01", "Status": "confirmed"})
-        self.assertEqual([r["text"] for r in item(self.doc, "T-05")["shown"] if r["label"] == "Status"], ["suggested"])
+        self.assertEqual(shown, {"Role": "Threat Analysis", "Success": "hunt runs per week: 1"})
+        self.assertEqual(item(self.doc, "T-01")["concerns"], ["hunt:T1053.005"])
+        self.assertNotIn("shown", item(self.doc, "O-01"))
+        self.assertEqual([r for one in self.doc["items"] for r in one.get("shown", []) if r["label"] in ("Status", "Serves", "Concerns")], [])
         for one in self.doc["items"]:
             labels = [r["label"] for r in one.get("shown", [])]
             self.assertEqual(len(labels), len(set(labels)))
 
-    def test_concerns_are_in_detail_for_a_program(self):
-        self.assertEqual(item(self.doc, "T-03")["detail"], "up=E-02;role=PD-WRL-004;concerns=harden:M1018,hunt:T1003.001")
+    def test_parents_and_concerns_are_item_keys_and_detail_is_not_used(self):
+        self.assertEqual(item(self.doc, "T-03")["under"], ["E-02", "O-02", "S-01"])
+        self.assertEqual(item(self.doc, "T-03")["group"], "E-02")
+        self.assertEqual(item(self.doc, "E-02")["under"], ["O-02", "S-01"])
+        self.assertEqual((item(self.doc, "O-02")["under"], item(self.doc, "O-02")["group"]), (["S-01"], "S-01"))
+        self.assertEqual(item(self.doc, "T-03")["concerns"], ["harden:M1018", "hunt:T1003.001"])
+        self.assertEqual([i["id"] for i in self.doc["items"] if "detail" in i], [])
+        for one in self.doc["items"]:
+            if one.get("group"):
+                self.assertIn(one["group"], one["under"])
 
     def test_it_reads_a_strategy_folder_and_its_records_the_same(self):
         flat_folder = s.exported(self, self.folder)
@@ -124,7 +135,7 @@ class Gaps(Case):
         doc = self.one(recs)
         self.assertEqual(gap_ids(doc), ["GAP-mop-T-01", "GAP-role-T-01"])
         self.assertEqual({g["id"]: g["text"] for g in doc["gaps"]}["GAP-role-T-01"], "T-01 has no role: it is not given one.")
-        self.assertFalse([r for r in item(doc, "T-01")["shown"] if r["label"] == "Role"])
+        self.assertFalse([r for r in item(doc, "T-01").get("shown", []) if r["label"] == "Role"])
 
     def test_a_measure_with_no_target(self):
         recs = whole_chain()

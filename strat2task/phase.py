@@ -8,7 +8,7 @@ read and set aside: it edits no item. The module takes no action, reads no clock
 
 import re
 
-from . import __version__, catalogue, phase_input
+from . import __version__, catalogue, outcome, phase_input
 from .checks import CONCERN_REF
 from .model import KINDS, PREFIX
 from .spine import inputs, phasedoc, records, registry
@@ -16,11 +16,12 @@ from .spine.text import TOKEN as TOKEN_RE, one_line, safe_id
 
 TOKEN = "s2t"
 RECORD = phase_input.RECORD
+HANDLED = (records.PROPOSAL, records.DECISION, records.OUTCOME, records.ISSUE)
 LEGEND_ID = "WORD-read"
-LEGEND_TEXT = ("An arrow marks what sits under the item above it: effects under an objective, tasks under an effect. Status says "
-               "whether a person confirmed this version of the record; a suggested record is not yet relied on. Serves names the "
-               "other levels a record answers to.")
-UP = {"task": ("effect", "objective"), "effect": ("objective",), "objective": ("objective",), "strategy": ()}
+LEGEND_TEXT = ("An arrow marks what sits under the item above it: objectives under the strategy, effects under an objective, tasks "
+               "under an effect. A record that says proposed has not been confirmed by a person: it waits under Needs a person and is "
+               "not relied on. Concerns names what a record is about.")
+UP = {"task": ("effect", "objective"), "effect": ("objective",), "objective": ("objective", "strategy"), "strategy": ()}
 KIND_WORD = {"strategy": "strategies", "objective": "objectives", "effect": "effects", "task": "tasks"}
 MENTION = re.compile(r"(?<![A-Za-z0-9])([SOET]-[0-9]{2,})(?![A-Za-z0-9])")
 TARGET_OP = {"at least": "at-least", ">=": "at-least", "at most": "at-most", "<=": "at-most", "equals": "equals", "equal": "equals",
@@ -42,6 +43,7 @@ def target_of(text):
     return None, said
 
 
+# a subject word of Strat2Task may hold spaces; the family's `concerns` entry is one token, so the spaces become hyphens
 def _words(target, said):
     if isinstance(target, dict):
         return f"{target['op'].replace('-', ' ')} {target['value']}"
@@ -51,11 +53,12 @@ def _words(target, said):
 class Phase:
     def __init__(self, paths, case, made_at, registry_=None):
         self.registry = registry_ or registry.default()
-        self.loaded = phase_input.read_all(paths)
+        self.loaded = phase_input.read_all(paths, self.registry)
         self.case, self.made_at = case, made_at
         self.unused, self.gaps, self.assumptions, self.read = list(self.loaded.unused()), [], [], []
         self.items, self.cause, self.proposed, self.rejected = {}, {}, {}, set()
-        self.fresh, self.members = {}, {}
+        self.beside = {}
+        self.fresh, self.members, self.old_items, self.ups = {}, {}, {}, {}
 
     # ------------------------------------------------------------ small things
     def note(self, inp, why, fault=False):
@@ -63,6 +66,12 @@ class Phase:
 
     def gap(self, ident, text, closes, for_="person"):
         self.gaps.append({"id": ident[:100], "text": text, "closes": closes, "for": for_})
+
+    def because(self, rid, cause):
+        """A cause of a change of item `rid`: the first is the row's `cause`, a further one goes in its `also` (C3)."""
+        held = self.cause.setdefault(rid, [])
+        if cause not in held:
+            held.append(cause)
 
     def module_of(self, word):
         found = self.registry.find(word)
@@ -76,6 +85,7 @@ class Phase:
             self.unused.append({"name": inp.name, "why": "an earlier document of this module", "fault": False, "role": "earlier"})
         if self.old:
             self.items = {i["id"]: dict(i) for i in self.old["items"]}
+            self.old_items = {i["id"]: i for i in self.old["items"]}
             self.proposed = {r["id"]: dict(r) for r in self.old["proposed"]}
 
     # ------------------------------------------------------------ the records of a strategy folder
@@ -90,35 +100,44 @@ class Phase:
     def record_item(self, rec, inp, ids):
         kind, rid = rec["level"], rec["id"]
         group = self.group_of(rec, ids)
-        others = [u for u in rec.get("up", []) if u != group]
+        under, todo = set(), list(rec.get("up", []))        # every item it sits under: its parents, and theirs
+        while todo:
+            at = todo.pop()
+            if at in ids and at != rid and at not in under:
+                under.add(at)
+                todo += self.ups.get(at, [])
+        under = sorted(under)
         shown = []
-        if others:
-            shown.append({"label": "Serves", "text": ", ".join(others)})
         if kind == "task" and rec.get("role"):
             shown.append({"label": "Role", "text": rec.get("role_title") or rec["role"]})
-        if rec.get("concerns"):
-            shown.append({"label": "Concerns", "text": ", ".join(rec["concerns"])})
-        shown.append({"label": "Status", "text": "confirmed" if rec["status"] in phase_input.CONFIRMED else "suggested"})
         measure, wanted = None, "mop" if kind == "task" else "moe"
-        for m in sorted(rec.get("measure", []), key=lambda m: m["id"]):
-            if kind in ("effect", "task") and m["kind"] == wanted:
-                said = m.get("target") if m.get("target") and not _by_model(m.get("target_by")) else None
-                target, words = target_of(said) if said else (None, None)
-                measure = {"id": m["id"], "kind": wanted, "indicator": m["indicator"], "target": target, "target_in_words": words}
-                if target is not None or words:
-                    shown.append({"label": "Success", "text": f"{m['indicator']}: {_words(target, words)}"})
+        held = sorted(rec.get("measure", []), key=lambda m: m["id"]) if kind in ("effect", "task") else []
+        for m in held:
+            if m.get("kind") == wanted:
+                measure = self.measure_of(m, wanted)
                 break
-        more = len([m for m in rec.get("measure", []) if m["kind"] == wanted]) - (1 if measure else 0)
+        if measure is None:                                   # a measure that does not say what it measures has no kind (C6)
+            for m in held:
+                if m.get("kind") is None:
+                    measure = self.measure_of(m, None)
+                    break
+        if measure is not None and (measure["target"] is not None or measure["target_in_words"]):
+            shown.append({"label": "Success", "text": f"{measure['indicator']}: {_words(measure['target'], measure['target_in_words'])}"})
+        more = len([m for m in held if m.get("kind") in (wanted, None)]) - (1 if measure else 0)
         if more > 0:
             shown.append({"label": "More measures", "text": str(more)})
-        detail = ";".join(p for p in (f"up={','.join(rec.get('up', []))}" if rec.get("up") else "",
-                                      f"role={rec['role']}" if rec.get("role") else "",
-                                      f"concerns={','.join(rec['concerns'])}" if rec.get("concerns") else "") if p)
-        state = "proposed" if rec["suggested"] else "current"
+        state = "current" if rec["status"] in phase_input.CONFIRMED else "proposed"
         item = phasedoc.new_item(rid, kind, rec["statement"], state=state, rests_on=[{"input": inp.sha256, "id": rid}],
-                                 detail=detail or None, group=group, carried=True, shown=shown, measure=measure)
+                                 group=group, carried=True, shown=shown, measure=measure,
+                                 concerns=sorted({c.replace(" ", "-") for c in rec.get("concerns", [])}), under=under)
         item["sha256"] = phasedoc.item_sha256(item)
         return item
+
+    @staticmethod
+    def measure_of(m, kind):
+        said = m.get("target") if m.get("target") and not _by_model(m.get("target_by")) else None
+        target, words = target_of(said) if said else (None, None)
+        return {"id": m["id"], "kind": kind, "indicator": m["indicator"], "target": target, "target_in_words": words}
 
     def read_records(self):
         mine, held = [], {}
@@ -134,6 +153,7 @@ class Phase:
             for inp in held[rid]:
                 self.note(inp, "its ID is also another record's: neither is used")
         mine = [(inp, rec) for inp, rec in mine if rec["id"] not in twice]
+        self.ups = {rec["id"]: list(rec.get("up", [])) for _, rec in mine}
         ids = {rec["id"] for _, rec in mine} | {i for i, it in self.items.items() if it["state"] != "retired"}
         folders = {c.sha256: f for f in self.loaded.items if f.kind == "folder" for c in f.children}
         for inp, rec in sorted(mine, key=lambda p: phase_input.key(p[1])):
@@ -155,10 +175,17 @@ class Phase:
                     self.proposed[rid] = {"id": rid, "item": None, "change": "added", "text": item["text"], "cause": cause,
                                           "carried": True}
                 else:
-                    self.cause[rid] = cause
+                    self.because(rid, cause)
                 continue
             if before["state"] == "retired":
                 self.note(inp, "its item is retired: an item never comes back")
+                continue
+            for stale in [k for k, r in self.proposed.items() if r["item"] == rid and r["cause"].get("kind") == "record"]:
+                del self.proposed[stale]                # a waiting change of the record is made again from what the record says now
+            if before["state"] == "current" and item["state"] == "proposed" and item["sha256"] != before["sha256"]:
+                row = safe_id(f"P-{rid}-{inp.sha256[:12]}")            # the record changed and no person has confirmed it: it waits
+                self.proposed[row] = {"id": row, "item": rid, "change": "changed", "text": item["text"], "cause": cause, "carried": True}
+                self.items[rid] = {**before, "rests_on": before["rests_on"]}
                 continue
             state = "current" if before["state"] == "current" or item["state"] == "current" else "proposed"
             now = {**item, "state": state}
@@ -169,10 +196,10 @@ class Phase:
             self.items[rid] = now
             if state == "proposed":
                 self.proposed[rid] = {**self.proposed.get(rid, {"id": rid, "item": None, "change": "added", "cause": cause,
-                                                                 "carried": True}), "text": item["text"]}
+                                                                 "carried": True}), "text": item["text"], "cause": cause}
             else:
                 self.proposed.pop(rid, None)
-                self.cause[rid] = cause
+                self.because(rid, cause)
 
     # ------------------------------------------------------------ the owner's text, through the proposals a person took
     def next_id(self, kind):
@@ -231,13 +258,13 @@ class Phase:
         taken = records.taken(rec)
         state = "current" if taken else (before["state"] if before else "proposed")
         item = phasedoc.new_item(ident, becomes["kind"], becomes["text"], state=state, rests_on=[rest], carried=True,
-                                 shown=[{"label": "Status", "text": "suggested"}])
+                                 )
         item["sha256"] = phasedoc.item_sha256(item)
         cause = {"kind": "proposal", "input": inp.sha256, "id": rec["id"], "name": inp.name}
         if before is None:
             self.items[ident] = item
             if state == "current":
-                self.cause[ident] = cause
+                self.because(ident, cause)
             else:
                 self.proposed[ident] = {"id": ident, "item": None, "change": "added", "text": becomes["text"], "cause": cause,
                                         "carried": True}
@@ -248,7 +275,7 @@ class Phase:
                 "cause": cause, "carried": True}
         elif item["sha256"] != before["sha256"] or state != before["state"]:
             self.items[ident] = item
-            self.cause[ident] = cause
+            self.because(ident, cause)
             self.proposed.pop(ident, None)
         else:
             self.items[ident] = {**before, "rests_on": [rest]}
@@ -273,7 +300,7 @@ class Phase:
                 if verdict == "gone":
                     text = next(i for i in self.loaded.texts() if i.name == names.get(rest["input"]))
                     self.items[ident] = {**item, "state": "retired"}
-                    self.cause[ident] = {"kind": "owner-line", "input": text.sha256, "id": rest["id"], "name": text.name}
+                    self.because(ident, {"kind": "owner-line", "input": text.sha256, "id": rest["id"], "name": text.name})
                     continue
                 if verdict == "not-handed-in":
                     unreached.append(ident)
@@ -325,12 +352,12 @@ class Phase:
             elif now["state"] != "retired" and (row is None or row["item"] is None):
                 self.items[about["item"]] = {**now, "state": "retired"}
             moved = self.items[about["item"]]["state"] != before
-            if row is not None:
+            if row is not None and (rec["decision"] == "reject" or moved):       # an accept that applies nothing leaves the row waiting (17.12.30)
                 self.proposed.pop(row["id"], None)
                 if rec["decision"] == "reject":
                     self.rejected.add(row["id"])
             if moved:
-                self.cause[about["item"]] = {**mark, "name": inp.name}
+                self.because(about["item"], {**mark, "name": inp.name})
             self.read.append({**mark, "effect": "applied" if moved or row is not None and rec["decision"] == "reject" else "nothing-to-change"})
 
     def not_whole(self, inp, rec):
@@ -362,9 +389,16 @@ class Phase:
             for lesson in inp.value.get("items", []):
                 detail = lesson.get("detail") if isinstance(lesson.get("detail"), str) else ""
                 to = detail[len("addressed_to:"):].split(" ")[0] if detail.startswith("addressed_to:") else ""
-                if self.module_of(to) != TOKEN or lesson.get("state") == "retired":
+                if self.module_of(to) != TOKEN:
                     continue
                 mark = {"kind": "lesson", "input": inp.sha256, "id": lesson["id"]}
+                if lesson.get("state") == "retired":
+                    # the lesson was retired upstream (C14): a change it proposed no longer waits for a person
+                    for row in [r for r in self.proposed.values() if r["cause"].get("kind") == "upstream-item"
+                                and r["cause"].get("id") == lesson["id"] and r["item"] is not None]:
+                        del self.proposed[row["id"]]
+                        self.read.append({**mark, "effect": "applied"})
+                    continue
                 named = sorted({m for m in MENTION.findall(lesson.get("text", ""))
                                 if m in self.items and self.items[m]["state"] != "retired"})
                 if lesson.get("kind") == "proposal" and named:
@@ -386,23 +420,61 @@ class Phase:
                                     {"kind": "lesson", "input": inp.sha256, "id": lesson, "name": inp.name}, carried=False)
             self.read.append({"kind": "lesson", "input": inp.sha256, "id": lesson, "effect": "nothing-to-change"})
 
+    def put_beside(self, ident, label, text, inp, record_id=None):
+        """What a handed-in record says about an item, beside it: carried text, outside the item's hash, never a change (C1)."""
+        row = {"label": label, "text": one_line(text, 400)[0][:400] or "-", "input": inp.sha256}
+        if record_id:
+            row["id"] = record_id
+        held = self.beside.setdefault(ident, [])
+        if row not in held:
+            held.append(row)
+
     def outcomes(self):
+        used = set()
         for inp, rec in self.loaded.records(records.OUTCOME):
             ref = rec.get("item") if isinstance(rec.get("item"), dict) else {}
-            said = ""
-            if not records.problems(rec) and self.module_of(ref.get("library")) == TOKEN and ref.get("id") in self.items:
-                said = f" ({ref['id']}: {rec['result']})"
-            self.note(inp, "an outcome goes to EVAL and edits no item" + said)
             if records.problems(rec):
+                self.note(inp, "an outcome that is not whole goes to EVAL")
                 self.note(inp, "the outcome is not whole", True)
+            elif self.module_of(ref.get("library")) == TOKEN and ref.get("id") in self.items:
+                self.put_beside(ref["id"], "Outcome", rec["result"] + (": " + rec["what"] if rec.get("what") else ""), inp,
+                                rec["id"] if isinstance(rec.get("id"), str) else None)
+                used.add(inp.sha256)
+            else:
+                self.note(inp, "an outcome for no item of this document: it goes to EVAL")
         for inp in self.loaded._all():
-            if inp.kind == "record" and inp.value.get("schema") in ("eval-ledger/1", "s2t-outcome/1", "s2t-tasking/2"):
-                self.note(inp, "a ledger, a run record or a tasking: read for nothing here, and it edits no item")
-            elif inp.kind == "record" and inp.value.get("schema") not in (RECORD, records.PROPOSAL, records.DECISION, records.OUTCOME,
-                                                                         records.ISSUE):
+            if inp.kind != "record" or inp.value.get("schema") in (RECORD, *HANDLED):
+                if inp.kind == "answer":
+                    self.note(inp, "an answer from a sibling: this module asks none")
+                continue
+            schema = inp.value.get("schema")
+            if schema == "s2t-outcome/1" and not outcome._shape(inp.value):
+                task = inp.value["tasking"][3:]
+                if task in self.items:
+                    self.put_beside(task, "Outcome", self.run_words(inp.value, self.items[task]), inp)
+                    continue
+                self.note(inp, "a run of a task that this document does not hold: it goes to EVAL")
+            elif schema == "eval-ledger/1":
+                rows = [r for r in inp.value.get("row", []) if isinstance(r, dict) and r.get("item") in self.items
+                        and isinstance(r.get("score"), str)]
+                for row in rows:
+                    key = row.get("key")
+                    self.put_beside(row["item"], "Scored", row["score"], inp,
+                                    f"{row['row']}#{key}" if isinstance(key, str) and key else row.get("row"))
+                if not rows:
+                    self.note(inp, "a ledger with no row for an item of this document: it edits no item")
+            elif schema in ("s2t-outcome/1", "s2t-tasking/2"):
+                self.note(inp, "a run record or a tasking that is not whole, or that this module reads for nothing here: it edits no item")
+            else:
                 self.note(inp, "a record this module does not read")
-            elif inp.kind == "answer":
-                self.note(inp, "an answer from a sibling: this module asks none")
+
+    @staticmethod
+    def run_words(run, item):
+        """What a run of a task recorded, in the words it gave: the measure's value, as recorded."""
+        names = {item["measure"]["id"]: item["measure"]["indicator"]} if item.get("measure") else {}
+        said = "; ".join(f"{names.get(m['id'], m['id'])} = {str(m['value']).lower() if isinstance(m['value'], bool) else m['value']}"
+                         for m in run["measures"])
+        return f"run {run['run']} on {run['date']}: {said}"
 
     # ------------------------------------------------------------ concerns, checked where a catalogue was handed in
     def snapshots(self):
@@ -439,11 +511,7 @@ class Phase:
 
     @staticmethod
     def concerns_of(item):
-        detail = item.get("detail") or ""
-        for part in detail.split(";"):
-            if part.startswith("concerns="):
-                return [c for c in part[len("concerns="):].split(",") if c]
-        return []
+        return list(item.get("concerns", []))
 
     # ------------------------------------------------------------ gaps: what no input closed
     def gaps_of_the_chain(self):
@@ -467,6 +535,9 @@ class Phase:
                 self.gap(f"GAP-mop-{rid}", f"{rid} has no measure of performance.", "add a measure of performance to the task")
             if kind == "task" and not any(s["label"] == "Role" for s in it.get("shown", [])):
                 self.gap(f"GAP-role-{rid}", f"{rid} has no role: it is not given one.", "name the role that does the task")
+            if measure and measure["kind"] is None:
+                self.gap(f"GAP-kind-{rid}", f"measure {measure['id']} does not say whether it measures performance or effectiveness.",
+                         "say whether the measure is a measure of performance or of effectiveness")
             if measure and measure["target"] is None and not measure["target_in_words"]:
                 self.gap(f"GAP-target-{rid}", f"The measure {measure['id']} of {rid} has no target.", "a person states the target")
             if kind in ("effect", "task") and not self.concerns_of(it):
@@ -489,10 +560,7 @@ class Phase:
 
     @staticmethod
     def up_of(item):
-        for part in (item.get("detail") or "").split(";"):
-            if part.startswith("up="):
-                return [u for u in part[3:].split(",") if u]
-        return []
+        return list(item.get("under", []))
 
     def served(self, rid, live):
         below = {i for i, it in live.items() if rid in self.up_of(it) or it.get("group") == rid}
@@ -507,11 +575,16 @@ class Phase:
             below |= {i for i, it in live.items() if ident in self.up_of(it) or it.get("group") == ident}
         return False
 
+    def has_two_parents(self, item):
+        """Whether it sits under two items of one level (a task under two effects, say), not merely under an effect and its objective."""
+        levels = [self.items[u]["kind"] for u in item.get("under", []) if u in self.items]
+        return any(levels.count(kind) > 1 for kind in set(levels))
+
     def assumptions_of_the_chain(self):
-        many = sorted(i for i, it in self.items.items() if it["state"] != "retired" and len(self.up_of(it)) > 1)
+        many = sorted(i for i, it in self.items.items() if it["state"] != "retired" and self.has_two_parents(it))
         if many:
-            self.assumptions.append({"id": "ASM-parents", "text": f"{len(many)} records answer to more than one level above: each is "
-                                     "printed under the first, and the others are in its Serves column.",
+            self.assumptions.append({"id": "ASM-parents", "text": f"{len(many)} records sit under two items of one level: each is "
+                                     "printed under its nearest parent, and every parent is in its `under`.",
                                      "stands_for": "one place in the table for a record with several parents"})
         extra = sorted(i for i, it in self.items.items() if any(s["label"] == "More measures" for s in it.get("shown", [])))
         if extra:
@@ -530,6 +603,7 @@ class Phase:
         self.issues()
         self.outcomes()
         self.break_cycles()
+        self.settle_beside()
         if LEGEND_ID not in self.items and not self.old and any(i["kind"] in KINDS for i in self.items.values()):
             item = phasedoc.new_item(LEGEND_ID, "word", LEGEND_TEXT, legend=True)
             item["sha256"] = phasedoc.item_sha256(item)
@@ -562,9 +636,19 @@ class Phase:
                                                        "fault": True}], key=lambda r: (r["name"], r["why"]))
             new, _ = phasedoc.prepare(data)
         if self.old:
-            data["changes"] = [{**row, "cause": self.cause_of(row["item"])} for row in phasedoc.diff(self.old, new)]
+            data["changes"] = [{**row, **self.cause_of(row["item"])} for row in phasedoc.diff(self.old, new)]
             new, _ = phasedoc.prepare(data)
         return new
+
+    def settle_beside(self):
+        """`beside` is carried from the earlier document and added to by this cycle's inputs; it is not in any item's hash."""
+        for ident, item in list(self.items.items()):
+            rows = [dict(r) for r in (self.old_items.get(ident) or {}).get("beside", [])]
+            rows += [r for r in self.beside.get(ident, []) if r not in rows]
+            item = {k: v for k, v in item.items() if k != "beside"}
+            if rows:
+                item["beside"] = rows
+            self.items[ident] = item
 
     def break_cycles(self):
         """A group is never a cycle: an item whose group leads back to itself is printed without one."""
@@ -579,18 +663,20 @@ class Phase:
                 self.items[rid] = item
 
     def cause_of(self, rid):
-        if rid in self.cause:
-            return self.cause[rid]
-        if rid in self.fresh:
+        """{"cause": the first cause, "also": the others} of a change to item `rid`."""
+        found = list(self.cause.get(rid, []))
+        if not found and rid in self.fresh:
             inp = self.fresh[rid][1]
-            return {"kind": "record", "input": inp.sha256, "id": rid, "name": inp.name}
-        return {"kind": "record", "input": "0" * 64, "id": rid}
+            found = [{"kind": "record", "input": inp.sha256, "id": rid, "name": inp.name}]
+        if not found:
+            found = [{"kind": "record", "input": "0" * 64, "id": rid}]
+        return {"cause": found[0], **({"also": found[1:]} if found[1:] else {})}
 
 
 def _by_model(who):
     return str(who or "").partition(":")[0].strip().lower() == "model"
 
 
-def build(paths, case=None, made_at=None):
-    return Phase(paths, case, made_at).data()
+def build(paths, case=None, made_at=None, registry_=None):
+    return Phase(paths, case, made_at, registry_).data()
 
