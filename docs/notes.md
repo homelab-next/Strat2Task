@@ -408,3 +408,8 @@ one to reword E-01) and one for another module, a person's accept of both propos
   the document lost its `T-06` and its "Take or leave" row (107 to 103 lines).
 - **Walk.** In HUB's loop walk (read only) both Strat2Task documents pass `hublib.lint` with their inputs and `--registry` (0 problems, one note); the cycle 2 document
   is 112 lines (was 128), "Needs a person" holds 1 row (was 7) and six lines under `### For your attention`, and `T-08` to `T-13` are gone (LEARN had no `asks` yet).
+
+## What is pinned to the hub
+
+The spine code is held byte-equal to HUB's; `registry.toml` is a consistent part of HUB's (every entry it holds equals HUB's, HUB may hold more); `contract-17.md` equals HUB's while both report the same `part17_revision` and `part17_patch`.
+No other HUB document is copied: see HUB's `docs/adopting.md`, section 10 "What a library pins, and what it does not".
