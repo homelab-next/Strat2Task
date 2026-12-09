@@ -153,9 +153,10 @@ class Delegation(Case):
         rows = {p["id"]: p for p in doc["proposed"]}
         self.assertEqual(sorted(rows), ["P-E-01-PRP-0001", "P-E-01-PRP-0002"])
         beside = [b for b in s.item(doc, "E-01")["beside"] if b["label"] == "Also about this item"]
-        self.assertEqual(sorted(b["text"].split(":")[0] for b in beside), ["P-E-01-PRP-0001", "P-E-01-PRP-0002"])
+        self.assertEqual(sorted(b["id"] for b in beside), ["P-E-01-PRP-0001", "P-E-01-PRP-0002"])
+        self.assertTrue(all(set(b) == {"label", "id", "text"} for b in beside))                # a row of this document: no input
         for row in rows.values():
-            self.assertTrue(any(row["id"] in b["text"] and row["text"][:40] in b["text"] for b in beside))
+            self.assertTrue(any(b["id"] == row["id"] and b["text"] == row["text"] for b in beside))
         gaps = [g for g in doc["gaps"] if g["text"] == "these concern the same item and may not all be wanted"]
         self.assertEqual([(g["for"], g["items"]) for g in gaps], [("person", ["P-E-01-PRP-0001", "P-E-01-PRP-0002"])])
         self.assertEqual(s.lint_native(path, self.folder, two)[:2], ([], []))
@@ -171,3 +172,24 @@ class Delegation(Case):
     def test_one_row_about_an_item_has_no_beside_row_and_no_gap(self):
         self.assertEqual([g for g in self.first["gaps"] if g["text"].startswith("these concern")], [])
         self.assertTrue(all(b["label"] != "Also about this item" for i in self.first["items"] for b in i.get("beside", [])))
+
+    def test_a_decision_that_is_not_whole_is_unused_with_a_fault_and_has_no_read_row(self):
+        listed, marked, sha = authority(self.work)
+        made = decision(self.work, "dec-1", self.items["PRP-0001"], sha=sha)
+        made.write_text(made.read_text(encoding="utf-8").replace('made_at = "' + s.T2 + '"', 'made_at = "not a time"'), encoding="utf-8")
+        path, doc = s.document(self, [self.first_path, self.lessons, listed, marked, made, self.folder], made_at=s.T2)
+        self.assertEqual([r for r in doc["read"] if r["kind"] == "decision"], [])
+        self.assertEqual([(r["name"], r["fault"]) for r in doc["unused"] if r["name"] == "dec-1.toml"], [("dec-1.toml", True)])
+        self.assertEqual(doc["changes"], [])
+        self.assertEqual(s.lint_native(path, self.first_path, self.lessons, listed, marked, made, self.folder)[:2], ([], []))
+
+    def test_a_lesson_that_names_an_item_in_concerns_makes_its_kind_the_kind_of_that_item_though_its_row_is_a_new_task(self):
+        work = self.tmp()
+        named = lessons(work, [("PRP-0001", "Add a check to the weekly hunt.", "retire-task", ["s2t:T-03"])])
+        item = phasedoc.parse(named)[0]["items"][0]
+        listed, marked, sha = authority(work)
+        made = decision(work, "dec-1", item, sha=sha)
+        path, first = s.document(self, [self.folder, named])
+        second_path, doc = s.document(self, [path, named, listed, marked, made, self.folder], made_at=s.T2)
+        self.assertEqual(self.read(doc, "dec-1")["under"], {"entry": ACT, "level": "routine"})          # T-03 is a task: the entry allows a task
+        self.assertEqual(s.lint_native(second_path, path, named, listed, marked, made, self.folder)[:2], ([], []))

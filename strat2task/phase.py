@@ -354,8 +354,7 @@ class Phase:
         for inp, rec in sorted(self.loaded.records(records.DECISION), key=lambda p: (p[1].get("made_at", ""), p[0].sha256)):
             found = records.problems(rec)
             if found:
-                self.note(inp, "the decision is not whole: " + found[0], True)
-                self.not_whole(inp, rec)
+                self.note(inp, "the decision is not whole: " + found[0], True)        # P6: unused with fault, no `read` row, `counts` not asked
                 continue
             about = rec["about"]
             lesson = self.lesson_for.get((self.module_of(about["library"]) or about["library"], about["item"]))
@@ -404,38 +403,28 @@ class Phase:
             self.read.append({**mark, "effect": "applied" if moved or row is not None and rec["decision"] == "reject" else "nothing-to-change"})
 
     def counts(self, rec, lesson=None):
-        """(whether the decision counts, why, the entry) from the spine's one rule, and nothing decided here. The item the row concerns is the item
-        the decision is about, or for a decision about a lesson the item the lesson's row is to (the first by row ID), else the item its `concerns`
-        names; the change is the lesson's `Change` row."""
+        """(whether the decision counts, why, the entry) from the spine's one rule, and nothing decided here. The kinds handed to it are those of the
+        EXISTING items the decision concerns (revision 6.1, P1): the item a decision about this module is about; for a lesson, each item of this document
+        its `concerns` names as `s2t:<ID>`, else the item its row is to. The change is the lesson's `Change` row."""
         about = rec["about"]
         if lesson is None:
-            item_id, change = (about["item"] if about["item"] in self.items else None), None
+            ids, change = ([about["item"]] if about["item"] in self.items else []), None
         else:
-            item_id, change = self.lesson_concern(lesson), next((r.get("text") for r in lesson["item"].get("shown", [])
-                                                                 if isinstance(r, dict) and r.get("label") == "Change"), None)
-        item = self.items.get(item_id)
-        return records.counts(rec, {"library": TOKEN, "kind": item["kind"] if item else None, "change": change}, self.loaded)
+            ids, change = self.lesson_concern(lesson), next((r.get("text") for r in lesson["item"].get("shown", [])
+                                                             if isinstance(r, dict) and r.get("label") == "Change"), None)
+        kinds = [self.items[i]["kind"] for i in ids if i in self.items]
+        return records.counts(rec, {"library": TOKEN, "kinds": kinds, "change": change}, self.loaded)
 
     def lesson_concern(self, state):
-        """The ID of the item of this document that the row of a lesson concerns, or None."""
+        """The IDs of the existing items a lesson concerns (P1): the items its `concerns` names, else the item of the row it became."""
+        found = phasedoc.lesson_concerns(state["item"], TOKEN, set(self.items))
+        if found:
+            return found
         rows = sorted((self.proposed[r] for r in state["rows"] if r in self.proposed), key=lambda r: r["id"])
         if rows:
-            return rows[0]["item"] or rows[0]["id"]
-        for entry in state["item"].get("concerns") or []:
-            if isinstance(entry, str) and entry.partition(":")[0] == TOKEN and entry.partition(":")[2] in self.items:
-                return entry.partition(":")[2]
-        return None
-
-    def not_whole(self, inp, rec):
-        """A decision that is not whole, about this module: it counts for nothing, and is read as that (17.12.8)."""
-        about = rec.get("about") if isinstance(rec.get("about"), dict) else {}
-        lesson = isinstance(about.get("library"), str) and (self.module_of(about["library"]) or about["library"], about.get("item")) in self.lesson_for
-        if (about.get("library") != TOKEN and not lesson) or rec.get("id") in self.twice:
-            return
-        if not records.counts(rec)[0]:
-            self.note(inp, "counts for nothing: " + records.counts(rec)[1])
-        if isinstance(rec.get("id"), str) and TOKEN_RE.fullmatch(rec["id"]):
-            self.read.append({"kind": "decision", "input": inp.sha256, "id": rec["id"], "effect": "counts-for-nothing"})
+            ident = rows[0]["item"] or rows[0]["id"]
+            return [ident] if ident in self.items else []
+        return []
 
     # ------------------------------------------------------------ what other modules and the people at work hand back
     def propose_change(self, item_id, source_id, text, cause, carried=True):
@@ -842,35 +831,33 @@ class Phase:
                       key=lambda p: p["id"])
 
     def same_item(self):
-        """Revision 6: rows that came from lessons or proposals (waiting, or applied in this document) and concern the same item. The item each
-        concerns is the item of the row, or for a row that adds one, the item its lesson's `concerns` names. Each such item carries a `beside`
-        row `Also about this item` for each of its rows (ID and text) and the document holds ONE gap for a person; nothing is chosen between them."""
-        by_item = {}
+        """Revision 6.1 (P3, P4): rows that came from lessons or proposals and are in this document (waiting, or applied in it) and concern the same
+        existing item. Each such item carries a `beside` row `Also about this item` for each of its rows, `{label, id, text}` (the id is the row's ID in
+        this document, the item a `changes` row is about for an applied one) and no input; ONE gap for a person while at least one still waits. Made
+        afresh for every document; nothing is chosen between the rows."""
+        by_item, waiting = {}, {r["id"] for r in self.waiting()}
         for row in [*self.waiting(), *self.applied]:
             causes = [c for c in [row.get("cause"), *(row.get("also") or [])] if isinstance(c, dict)]
             cause = next((c for c in causes if c.get("kind") in ("lesson", "proposal")), None)
             if cause is None:
                 continue
-            item_id = row["item"]
-            if item_id is None:
-                lesson = next((s["item"] for s in self.lesson_state.values() if s["mark"]["id"] == cause.get("id")), None)
-                item_id = next((e.partition(":")[2] for e in (lesson or {}).get("concerns") or []
-                                if isinstance(e, str) and e.partition(":")[0] == TOKEN and e.partition(":")[2] in self.items), None)
-            if item_id in self.items:
-                by_item.setdefault(item_id, {})[row["id"]] = (row, cause)
-        held, named = self.loaded.ids_by_hash(), []
+            lesson = next((st["item"] for st in self.lesson_state.values() if st["mark"]["id"] == cause.get("id")), None) \
+                if cause["kind"] == "lesson" else None
+            about = phasedoc.lesson_concerns(lesson, TOKEN, set(self.items)) if lesson else []
+            about = about or ([row["item"]] if row["item"] in self.items else [])
+            ident = row["id"] if row["id"] in waiting else (row["item"] or row["id"])
+            for item_id in about:
+                by_item.setdefault(item_id, {})[ident] = row
+        named, open_ = set(), False
         for item_id, rows in sorted(by_item.items()):
             if len(rows) < 2:
                 continue
-            for rid, (row, cause) in sorted(rows.items()):
-                found = cause["input"] if cause.get("input") in held else (self.old_input.sha256 if self.old_input else None)
-                if found is None:
-                    continue
-                said = {"label": "Also about this item", "text": one_line(f"{rid}: {row['text']}", 400)[0], "input": found,
-                        **({"id": cause["id"]} if cause.get("input") == found and cause.get("id") in held[found] else {})}
-                self.beside.setdefault(item_id, []).append(said)
-                named.append(rid)
-        if named:
+            for ident, row in sorted(rows.items()):
+                self.beside.setdefault(item_id, []).append({"label": "Also about this item", "id": ident,
+                                                            "text": one_line(row["text"], 400)[0]})
+                named.add(ident)
+                open_ = open_ or ident in waiting
+        if open_:
             self.gap("GAP-same-item", "these concern the same item and may not all be wanted", "a person decides which of them is wanted; "
                      "deciding one does not decide the others", "person", sorted(named))
 
