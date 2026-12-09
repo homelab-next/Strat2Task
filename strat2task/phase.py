@@ -17,6 +17,7 @@ from .spine.text import TOKEN as TOKEN_RE, one_line, safe_id
 TOKEN = "s2t"
 RECORD = phase_input.RECORD
 HANDLED = (records.PROPOSAL, records.DECISION, records.OUTCOME, records.ISSUE)
+LESSON_DETAIL = "lesson "          # the `detail` of an item made from a lesson: which lesson, and the lesson item's own hash
 LEGEND_ID = "WORD-read"
 LEGEND_TEXT = ("An arrow marks what sits under the item above it: objectives under the strategy, effects under an objective, tasks "
                "under an effect. A record that says proposed has not been confirmed by a person: it waits under Needs a person and is "
@@ -24,6 +25,7 @@ LEGEND_TEXT = ("An arrow marks what sits under the item above it: objectives und
 UP = {"task": ("effect", "objective"), "effect": ("objective",), "objective": ("objective", "strategy"), "strategy": ()}
 KIND_WORD = {"strategy": "strategies", "objective": "objectives", "effect": "effects", "task": "tasks"}
 MENTION = re.compile(r"(?<![A-Za-z0-9])([SOET]-[0-9]{2,})(?![A-Za-z0-9])")
+RETIRE = re.compile(r"retire\s+([A-Z]-[0-9]{2,}(?:\s*(?:,|and)\s*[A-Z]-[0-9]{2,})*)(?![A-Za-z0-9-])", re.IGNORECASE)
 TARGET_OP = {"at least": "at-least", ">=": "at-least", "at most": "at-most", "<=": "at-most", "equals": "equals", "equal": "equals",
              "=": "equals"}
 
@@ -60,13 +62,18 @@ class Phase:
         self.beside = {}
         self.fresh, self.members, self.old_items, self.ups, self.content = {}, {}, {}, {}, {}
         self.dropped = set()
+        self.together, self.lesson_for, self.lesson_state = {}, {}, {}
 
     # ------------------------------------------------------------ small things
     def note(self, inp, why, fault=False):
         self.unused.append({"name": inp.name, "why": why, "fault": fault})
 
-    def gap(self, ident, text, closes, for_="person"):
-        self.gaps.append({"id": ident[:100], "text": text, "closes": closes, "for": for_})
+    def gap(self, ident, text, closes, for_="person", items=None):
+        self.gaps.append({"id": ident[:100], "text": text, "closes": closes, "for": for_, **({"items": items} if items else {})})
+
+    def said(self, ident, text, closes, item, for_="person"):
+        """A gap that says the same thing of several items is one gap that lists them (E5): collected here, made once the chain is read."""
+        self.together.setdefault((ident, text, closes, for_), set()).add(item)
 
     def because(self, rid, cause):
         """A cause of a change of item `rid`: the first is the row's `cause`, a further one goes in its `also` (C3)."""
@@ -180,12 +187,15 @@ class Phase:
             if before is not None and any(r["id"].startswith("ln-") for r in before["rests_on"]):
                 self.note(inp, "its ID is held by an item made from a line of the owner's text: the record is not used")
                 continue
-            self.fresh[rec["id"]] = (self.record_item(rec, holder, ids, inp.sha256 if holder is not inp else None), inp)
+            if before is not None and self.is_lesson_item(before):
+                self.note(inp, "its ID is held by an item made from a lesson: the record is not used")
+                continue
+            self.fresh[rec["id"]] = (self.record_item(rec, holder, ids, phase_input.member_of(inp) if holder is not inp else None), inp)
 
     # ------------------------------------------------------------ merging what the records say with what the earlier document held
     def merge_records(self):
         for rid, (item, inp) in sorted(self.fresh.items(), key=lambda p: phase_input.sort_key(p[0])):
-            cause = {"kind": "record", "input": inp.sha256, "id": rid, "name": inp.name}
+            cause = {"kind": "record", "input": phase_input.member_of(inp), "id": rid, "name": inp.rel.rsplit("/", 1)[-1]}
             before = self.items.get(rid)
             if before is None:
                 self.items[rid] = item
@@ -327,8 +337,8 @@ class Phase:
             if not now:
                 unreached.append(ident)
             elif not any(ident in held.get(i.sha256, set()) for i in now):
-                self.gap(f"GAP-gone-{ident}", f"{ident} is no longer in {now[0].name}, which was handed in again; it is kept.",
-                         f"retire {ident} with a decision, or put its record back")
+                self.said(safe_id(f"GAP-gone-{now[0].name}"), f"Items no longer in {now[0].name}, which was handed in again; they are kept",
+                          "retire each with a decision, or put its record back", ident)
         if unreached:
             self.gap("GAP-recheck", f"{len(unreached)} items rest on an input that was not handed in again, so they could not be "
                      "re-checked: " + ", ".join(unreached[:6]) + (" and more" if len(unreached) > 6 else "") + ".",
@@ -347,7 +357,8 @@ class Phase:
                 self.not_whole(inp, rec)
                 continue
             about = rec["about"]
-            if self.module_of(about["library"]) != TOKEN:
+            lesson = self.lesson_for.get((self.module_of(about["library"]) or about["library"], about["item"]))
+            if lesson is None and self.module_of(about["library"]) != TOKEN:
                 self.note(inp, "a decision about another module")
                 continue
             if rec["id"] in self.twice:
@@ -356,6 +367,9 @@ class Phase:
             if not records.counts(rec)[0]:
                 self.note(inp, "counts for nothing: " + records.counts(rec)[1])
                 self.read.append({**mark, "effect": "counts-for-nothing"})
+                continue
+            if lesson is not None and self.module_of(about["library"]) != TOKEN:
+                self.lesson_decision(inp, rec, lesson, mark)
                 continue
             now, row = self.items.get(about["item"]), self.proposed.get(about.get("proposal"))
             fits = now is not None and (about["item_sha256"] == now["sha256"]
@@ -381,7 +395,8 @@ class Phase:
     def not_whole(self, inp, rec):
         """A decision that is not whole, about this module: it counts for nothing, and is read as that (17.12.8)."""
         about = rec.get("about") if isinstance(rec.get("about"), dict) else {}
-        if about.get("library") != TOKEN or rec.get("id") in self.twice:
+        lesson = isinstance(about.get("library"), str) and (self.module_of(about["library"]) or about["library"], about.get("item")) in self.lesson_for
+        if (about.get("library") != TOKEN and not lesson) or rec.get("id") in self.twice:
             return
         if not records.counts(rec)[0]:
             self.note(inp, "counts for nothing: " + records.counts(rec)[1])
@@ -396,37 +411,127 @@ class Phase:
             self.proposed[row] = {"id": row, "item": item_id, "change": "changed", "text": text, "cause": cause,
                                   **({"carried": True} if carried else {})}
 
+    # ------------------------------------------------------------ a lesson addressed to this module (E1)
+    @staticmethod
+    def is_lesson_item(item):
+        return str(item.get("detail", "")).startswith(LESSON_DETAIL)
+
     def lessons(self):
+        """Every item of a handed-in phase document of another module that carries `for` = this module, whatever its state, becomes this
+        module's own `proposed` row caused by the lesson; nothing is applied here. A LEARN document with nothing for this module has one
+        `read` row that says so."""
+        self.lesson_for, self.lesson_state, seen = {}, {}, set()
         for inp in sorted([i for i in self.loaded._all() if i.kind == "document"], key=lambda i: (i.name, i.sha256)):
+            if inp.sha256 in seen:
+                continue
+            seen.add(inp.sha256)
             token = self.module_of(inp.value.get("library"))
             if token == TOKEN and not inp.is_view():
                 continue
-            if token != "learn":
-                self.note(inp, "a phase document of another module: only this module's own and LEARN's are read")
-                continue
-            for lesson in inp.value.get("items", []):
-                detail = lesson.get("detail") if isinstance(lesson.get("detail"), str) else ""
-                to = detail[len("addressed_to:"):].split(" ")[0] if detail.startswith("addressed_to:") else ""
-                if self.module_of(to) != TOKEN:
-                    continue
-                mark = {"kind": "lesson", "input": inp.sha256, "id": lesson["id"]}
-                if lesson.get("state") == "retired":
-                    # the lesson was retired upstream (C14): a change it proposed no longer waits for a person
-                    for row in [r for r in self.proposed.values() if r["cause"].get("kind") == "upstream-item"
-                                and r["cause"].get("id") == lesson["id"] and r["item"] is not None]:
-                        del self.proposed[row["id"]]
-                        self.read.append({**mark, "effect": "applied"})
-                    continue
-                named = sorted({m for m in MENTION.findall(lesson.get("text", ""))
-                                if m in self.items and self.items[m]["state"] != "retired"})
-                if lesson.get("kind") == "proposal" and named:
-                    for item_id in named:
-                        self.propose_change(item_id, lesson["id"], lesson["text"],
-                                            {"kind": "upstream-item", "input": inp.sha256, "id": lesson["id"], "name": inp.name})
-                elif lesson.get("kind") == "proposal":
-                    self.gap(f"GAP-lesson-{lesson['id']}", f"The proposal {lesson['id']} is addressed to this module but names no "
-                             "record of the chain.", "say which record it concerns, then decide", "person")
-                self.read.append({**mark, "effect": "nothing-to-change"})
+            mine = [i for i in inp.value.get("items", []) if isinstance(i, dict) and isinstance(i.get("id"), str)
+                    and isinstance(i.get("for"), str) and self.module_of(i["for"]) == TOKEN]
+            if token == TOKEN or (not mine and token != "learn"):
+                self.note(inp, "a phase document of another module: only the lessons addressed to this module are read")
+            elif not mine:
+                self.read.append({"kind": "lesson", "input": inp.sha256, "id": inp.name, "effect": "none-for-this-module"})
+            for lesson in mine if token != TOKEN else []:
+                self.lesson(inp, token or str(inp.value.get("library")), lesson)
+
+    def lesson(self, inp, lib, it):
+        lid, sha = it["id"], it.get("sha256") if isinstance(it.get("sha256"), str) else ""
+        mark = {"kind": "lesson", "input": inp.sha256, "id": lid}
+        cause = {**mark, "name": inp.name}
+        detail = f"{LESSON_DETAIL}{lib} {lid} {sha}"
+        state = {"mark": mark, "cause": cause, "sha": sha, "rows": [], "final": None}
+        self.lesson_for[lib, lid] = self.lesson_state[inp.sha256, lid] = state
+        waiting = [r["id"] for r in self.proposed.values() if r["cause"].get("kind") == "lesson" and r["cause"].get("id") == lid]
+        for ident in waiting:
+            self.proposed[ident]["cause"] = cause           # the document that says it now, if LEARN wrote another one
+        note = next((i for i in self.items.values() if i.get("detail") == detail), None)
+        before = next((r["effect"] for r in (self.old or {}).get("read", []) if r.get("kind") == "lesson" and r.get("id") == lid), None)
+        if note is not None and note["state"] == "retired":
+            state["final"] = "rejected"
+        elif waiting and it.get("state") == "retired":
+            for row in [self.proposed[r] for r in waiting if self.proposed[r]["item"] is not None]:
+                del self.proposed[row["id"]]            # withdrawn upstream: a change it proposed to a record no longer waits for a person
+            state["rows"] = [r for r in waiting if r in self.proposed]
+        elif waiting:
+            state["rows"] = waiting
+        elif before in ("applied", "rejected"):
+            state["final"] = before                      # it was decided in an earlier cycle and the lesson has not changed
+        elif it.get("state") == "retired" or note is not None:
+            state["final"] = "nothing-to-change"         # withdrawn upstream: nothing is proposed from it
+        else:
+            state["rows"] = self.lesson_rows(it, cause, detail)
+
+    def lesson_rows(self, it, cause, detail):
+        """The rows a lesson makes: a retirement of the tasks it says to retire, a proposed change to each record it names, or, where it names
+        none, one new proposed item. Returns the IDs of the rows."""
+        text = one_line(it.get("text", ""), 400)[0] or it["id"]
+        named = sorted({m for m in MENTION.findall(it.get("text", "")) if m in self.items and self.items[m]["state"] != "retired"
+                        and not self.is_lesson_item(self.items[m])}, key=phase_input.sort_key)
+        rows = []
+        if named:
+            said = RETIRE.match(text)                  # "Retire T-04" or "Retire T-04 and T-05": the tasks it opens with, nothing else it mentions
+            retire = [m for m in MENTION.findall(said[1]) if m in named and self.items[m]["kind"] == "task"] if said else []
+            named = retire or named
+            for item_id in named:
+                row = safe_id(f"P-{item_id}-{it['id']}")
+                self.proposed[row] = {"id": row, "item": item_id, "change": "retired" if retire else "changed", "text": text,
+                                      "cause": cause, "carried": True}
+                rows.append(row)
+        else:
+            ident = self.next_id("task")
+            item = phasedoc.new_item(ident, "task", text, state="proposed", detail=detail, carried=True)
+            item["sha256"] = phasedoc.item_sha256(item)
+            self.items[ident] = item
+            self.proposed[ident] = {"id": ident, "item": None, "change": "added", "text": text, "cause": cause, "carried": True}
+            rows.append(ident)
+        return rows
+
+    def lesson_decision(self, inp, rec, state, mark):
+        """A person's decision about a lesson item: reject removes what the lesson made; accept applies a retirement and nothing else (the
+        chain's own records are a person's to edit): a change the module cannot apply stays waiting and says so."""
+        decided = {**mark, "name": inp.name}
+        rows = [self.proposed[r] for r in state["rows"] if r in self.proposed]
+        if rec["about"]["item_sha256"] != state["sha"]:
+            self.read.append({**mark, "effect": "stale"})
+            return
+        if not rows:                                    # nothing waits: a decision handed in again that an earlier cycle applied changes nothing
+            said = state["final"] == ("rejected" if rec["decision"] == "reject" else "applied")
+            self.read.append({**mark, "effect": "nothing-to-change" if said else "stale"})
+            return
+        applied = 0
+        for row in rows:
+            made = row["item"] is None and self.items.get(row["id"])
+            if rec["decision"] == "reject":
+                del self.proposed[row["id"]]
+                if made and made["state"] != "retired":
+                    self.items[row["id"]] = {**made, "state": "retired"}
+                    self.because(row["id"], decided)
+                    self.because(row["id"], state["cause"])
+            elif row["change"] == "retired" and row["item"] in self.items and self.items[row["item"]]["state"] != "retired":
+                self.items[row["item"]] = {**self.items[row["item"]], "state": "retired"}
+                del self.proposed[row["id"]]
+                self.because(row["item"], decided)
+                self.because(row["item"], state["cause"])
+                applied += 1
+            elif not row["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED):
+                said = phasedoc.ACCEPTED_NOT_APPLIED + ": "
+                row["text"] = said + one_line(row["text"], 400 - len(said))[0]
+        done = rec["decision"] == "reject" or applied == len(rows)
+        state["final"] = ("rejected" if rec["decision"] == "reject" else "applied") if done else "nothing-to-change"
+        self.read.append({**mark, "effect": "applied" if done else "nothing-to-change"})
+
+    def settle_lessons(self):
+        """One `read` row for each lesson addressed to this module, whatever happened to it."""
+        for state in self.lesson_state.values():
+            effect = state["final"]
+            if effect is None:
+                waiting = [self.proposed[r] for r in state["rows"] if r in self.proposed]
+                accepted = bool(waiting) and all(r["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED) for r in waiting)
+                effect = "nothing-to-change" if accepted or not waiting else "proposed"
+            self.read.append({**state["mark"], "effect": effect})
 
     def issues(self):
         for inp, rec in self.loaded.records(records.ISSUE):
@@ -502,8 +607,12 @@ class Phase:
         for inp in self.loaded._all():
             if inp.kind != "catalogue":
                 continue
-            if catalogue.problems(inp.value):
-                self.note(inp, "a catalogue snapshot that fails Strat2Task's check", True)
+            wrong = catalogue.problems(inp.value)
+            if wrong:
+                if wrong[0].endswith("(it is not the hash of this snapshot)"):          # whole in everything else, and its hash is not its own: changed by hand
+                    self.note(inp, "a catalogue snapshot that fails Strat2Task's check", True)
+                else:
+                    self.note(inp, "a catalogue that is not a snapshot this module can check concerns against: its entries are kept as written")
                 continue
             token = self.module_of(inp.value["library"])
             found.setdefault(token, set()).update(i["id"] for i in inp.value["items"])
@@ -521,8 +630,8 @@ class Phase:
                     continue
                 library = self.module_of(match[1]) or match[1]
                 if library in held and match[2] not in held[library]:
-                    self.gap(f"GAP-concern-{rid}-{library}", f"{rid} concerns {entry}, which the {library} catalogue handed in does not hold.",
-                             "correct the entry or hand in a newer catalogue")
+                    self.said(safe_id(f"GAP-concern-{library}-{match[2]}"), f"Records that concern {entry}, which the {library} catalogue handed in "
+                              "does not hold", "correct the entry or hand in a newer catalogue", rid)
                 elif library not in held and rid in self.fresh:        # an entry is noted when it comes in, not again every cycle
                     unchecked.setdefault(library, set()).add(entry)
         for library, entries in sorted(unchecked.items()):
@@ -543,7 +652,7 @@ class Phase:
     # ------------------------------------------------------------ gaps: what no input closed
     def gaps_of_the_chain(self):
         self.gaps_of_the_text()
-        live = {i: it for i, it in self.items.items() if it["state"] != "retired" and it["kind"] in KINDS}
+        live = {i: it for i, it in self.items.items() if it["state"] != "retired" and it["kind"] in KINDS and not self.is_lesson_item(it)}
         if not live:
             self.gap("GAP-input", "Nothing usable was handed in, so there is no chain to link.",
                      "hand in a strategy folder, or the owner's text with the proposals a person took", "hub")
@@ -557,26 +666,30 @@ class Phase:
         for rid, it in sorted(live.items(), key=lambda p: phase_input.sort_key(p[0])):
             kind, measure = it["kind"], it.get("measure")
             if kind == "effect" and not measure:
-                self.gap(f"GAP-moe-{rid}", f"{rid} has no measure of effectiveness.", "add a measure of effectiveness to the effect")
+                self.said("GAP-moe", "Effects with no measure of effectiveness", "add a measure of effectiveness to each effect", rid)
             if kind == "task" and not measure:
-                self.gap(f"GAP-mop-{rid}", f"{rid} has no measure of performance.", "add a measure of performance to the task")
+                self.said("GAP-mop", "Tasks with no measure of performance", "add a measure of performance to each task", rid)
             if kind == "task" and not any(s["label"] == "Role" for s in it.get("shown", [])):
-                self.gap(f"GAP-role-{rid}", f"{rid} has no role: it is not given one.", "name the role that does the task")
+                self.said("GAP-role", "Tasks with no role (none is given)", "name the role that does each task", rid)
             if measure and measure["kind"] is None:
-                self.gap(f"GAP-kind-{rid}", f"measure {measure['id']} does not say whether it measures performance or effectiveness.",
-                         "say whether the measure is a measure of performance or of effectiveness")
+                self.said(safe_id(f"GAP-kind-{measure['id']}"), f"measure {measure['id']} does not say whether it measures performance or effectiveness",
+                          "say whether the measure is a measure of performance or of effectiveness", rid)
             if measure and measure["target"] is None and not measure["target_in_words"]:
-                self.gap(f"GAP-target-{rid}", f"The measure {measure['id']} of {rid} has no target.", "a person states the target")
+                self.said("GAP-target", "Records whose measure has no target", "a person states each target", rid)
             if kind in ("effect", "task") and not self.concerns_of(it):
-                self.gap(f"GAP-concerns-{rid}", f"{rid} says nothing about what it concerns: a later plan cannot match it to a library item.",
-                         "name it: <library>:<id> of a catalogue, or a plain word")
+                self.said("GAP-concerns", "Records that say nothing about what they concern: a later plan cannot match them to a library item",
+                          "name it: <library>:<id> of a catalogue, or a plain word", rid)
             wanted = {"effect": "objective", "task": "effect", "objective": "strategy"}.get(kind)
             above = [u for u in self.up_of(it) if u in live]
             if wanted and not any(live[u]["kind"] == wanted for u in above) and not (kind == "task" and above):
-                self.gap(f"GAP-parent-{rid}", f"{rid} has no {wanted} above it: nothing says what it serves.", f"link {rid} to {'an' if wanted[0] in 'aeiou' else 'a'} {wanted}")
+                self.said(f"GAP-parent-{wanted}", f"Records with no {wanted} above them: nothing says what they serve",
+                          f"link each to {'an' if wanted[0] in 'aeiou' else 'a'} {wanted}", rid)
         for rid in sorted((i for i, it in live.items() if it["kind"] == "objective"), key=phase_input.sort_key):
             if not self.served(rid, live):
-                self.gap(f"GAP-serve-{rid}", f"No task serves the objective {rid}.", "add a task that serves it, or an effect with one")
+                self.said("GAP-serve", "Objectives that no task serves", "add a task that serves each, or an effect with one", rid)
+        for (ident, text, closes, for_), found in sorted(self.together.items()):
+            self.gap(ident, text, closes, for_, sorted(found, key=phase_input.sort_key))
+
     def gaps_of_the_text(self):
         rested = {r["id"] for it in self.items.values() for r in it.get("rests_on", [])}
         for text in self.loaded.texts():
@@ -625,8 +738,9 @@ class Phase:
         self.merge_records()
         self.read_proposals()
         self.recheck()
-        self.decisions()
         self.lessons()
+        self.decisions()
+        self.settle_lessons()
         self.issues()
         self.outcomes()
         self.break_cycles()
@@ -645,7 +759,7 @@ class Phase:
                           key=lambda p: p["id"])
         order = sorted(self.items.values(), key=lambda i: (KINDS.index(i["kind"]) if i["kind"] in KINDS else 9,
                                                            phase_input.sort_key(i["id"])))
-        count = {k: len([i for i in order if i["kind"] == k and i["state"] != "retired"]) for k in KINDS}
+        count = {k: len([i for i in order if i["kind"] == k and i["state"] != "retired" and not self.is_lesson_item(i)]) for k in KINDS}
         say = ", ".join(f"{count[k]} {k if count[k] == 1 else KIND_WORD[k]}" for k in KINDS)
         headline = (f"A chain of {say}; {len(self.gaps)} {'gap' if len(self.gaps) == 1 else 'gaps'}, "
                     f"{len(proposed)} {'proposal waits' if len(proposed) == 1 else 'proposals wait'} for a person.") \
@@ -695,7 +809,7 @@ class Phase:
         found = list(self.cause.get(rid, []))
         if not found and rid in self.fresh:
             inp = self.fresh[rid][1]
-            found = [{"kind": "record", "input": inp.sha256, "id": rid, "name": inp.name}]
+            found = [{"kind": "record", "input": phase_input.member_of(inp), "id": rid, "name": inp.rel.rsplit("/", 1)[-1]}]
         if not found:
             found = [{"kind": "record", "input": "0" * 64, "id": rid}]
         return {"cause": found[0], **({"also": found[1:]} if found[1:] else {})}

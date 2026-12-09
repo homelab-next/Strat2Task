@@ -70,18 +70,22 @@ class Complete(Case):
                 self.assertIn(one["group"], one["under"])
 
     def test_it_reads_a_strategy_folder_and_its_records_the_same(self):
+        """The items, the gaps and the headline are the same; the inputs are not: a strategy folder is every file under it."""
         flat_folder = s.exported(self, self.folder)
-        self.assertEqual(s.inproc(self.folder, "--made-at", s.T1), s.inproc(flat_folder, "--made-at", s.T1))
+        mine, theirs = data(self.folder), data(flat_folder)
+        bare = lambda doc: [{k: v for k, v in i.items() if k != "rests_on"} for i in doc["items"]]
+        self.assertEqual((bare(mine), mine["gaps"], mine["headline"]), (bare(theirs), theirs["gaps"], theirs["headline"]))
+        self.assertNotEqual(mine["built_from"], theirs["built_from"])
 
     def test_the_chain_of_about_ten_records_fits_two_screens(self):
         path, made = s.document(self, [self.folder])
         text = path.read_text(encoding="utf-8")
         self.assertLessEqual(phasedoc.screens(text), 2)
-        self.assertEqual(s.lint(path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.folder)[:2], ([], []))
 
     def test_a_longer_chain_is_a_note_not_a_problem(self):
         recs = [rec("S-01", "strategy", "Keep the lights on.")]
-        for n in range(1, 31):
+        for n in range(1, 61):
             recs.append(rec(f"O-{n:02d}", "objective", f"Room {n} is lit.", ["S-01"]))
         path, made = s.document(self, [flat(self, recs)])
         self.assertGreater(phasedoc.screens(path.read_text(encoding="utf-8")), 2)
@@ -124,8 +128,8 @@ class Gaps(Case):
         recs = whole_chain()
         recs[2]["measure"] = []
         doc = self.one(recs)
-        self.assertEqual(gap_ids(doc), ["GAP-moe-E-01"])
-        self.assertEqual(doc["gaps"][0]["text"], "E-01 has no measure of effectiveness.")
+        self.assertEqual(gap_ids(doc), ["GAP-moe"])
+        self.assertEqual((doc["gaps"][0]["text"], doc["gaps"][0]["items"]), ("Effects with no measure of effectiveness", ["E-01"]))
         self.assertEqual(doc["gaps"][0]["for"], "person")
 
     def test_a_task_with_no_measure_of_performance_and_a_task_with_no_role(self):
@@ -133,49 +137,50 @@ class Gaps(Case):
         recs[3]["measure"] = []
         del recs[3]["role"], recs[3]["role_title"]
         doc = self.one(recs)
-        self.assertEqual(gap_ids(doc), ["GAP-mop-T-01", "GAP-role-T-01"])
-        self.assertEqual({g["id"]: g["text"] for g in doc["gaps"]}["GAP-role-T-01"], "T-01 has no role: it is not given one.")
+        self.assertEqual(gap_ids(doc), ["GAP-mop", "GAP-role"])
+        self.assertEqual({g["id"]: (g["text"], g["items"]) for g in doc["gaps"]}["GAP-role"], ("Tasks with no role (none is given)", ["T-01"]))
         self.assertFalse([r for r in item(doc, "T-01").get("shown", []) if r["label"] == "Role"])
 
     def test_a_measure_with_no_target(self):
         recs = whole_chain()
         recs[3]["measure"] = [s.mop()]
         doc = self.one(recs)
-        self.assertEqual(gap_ids(doc), ["GAP-target-T-01"])
-        self.assertEqual(doc["gaps"][0]["text"], "The measure m1 of T-01 has no target.")
+        self.assertEqual(gap_ids(doc), ["GAP-target"])
+        self.assertEqual((doc["gaps"][0]["text"], doc["gaps"][0]["items"]), ("Records whose measure has no target", ["T-01"]))
         self.assertIsNone(item(doc, "T-01")["measure"]["target"])
         self.assertFalse([r for r in item(doc, "T-01")["shown"] if r["label"] == "Success"])
 
     def test_a_target_a_model_suggested_is_no_target(self):
         recs = whole_chain()
         recs[3]["measure"] = [{**s.mop(target="3"), "target_by": "model:drafter"}]
-        self.assertEqual(gap_ids(self.one(recs)), ["GAP-target-T-01"])
+        self.assertEqual(gap_ids(self.one(recs)), ["GAP-target"])
 
     def test_a_task_or_effect_that_says_nothing_about_what_it_concerns(self):
         recs = whole_chain()
         del recs[2]["concerns"], recs[3]["concerns"]
         doc = self.one(recs)
-        self.assertEqual(gap_ids(doc), ["GAP-concerns-E-01", "GAP-concerns-T-01"])
-        for g in doc["gaps"]:
-            self.assertIn("says nothing about what it concerns: a later plan cannot match it to a library item", g["text"])
+        self.assertEqual(gap_ids(doc), ["GAP-concerns"])           # the same words about two records: one gap that lists both
+        self.assertEqual(doc["gaps"][0]["items"], ["E-01", "T-01"])
+        self.assertIn("say nothing about what they concern: a later plan cannot match them to a library item", doc["gaps"][0]["text"])
 
     def test_an_objective_no_task_serves(self):
         recs = [*whole_chain(), rec("O-02", "objective", "A second result.", ["S-01"])]
-        self.assertEqual(gap_ids(self.one(recs)), ["GAP-serve-O-02"])
+        doc = self.one(recs)
+        self.assertEqual((gap_ids(doc), doc["gaps"][0]["items"]), (["GAP-serve"], ["O-02"]))
 
     def test_a_record_with_nothing_above_it(self):
         recs = whole_chain()
         recs[3]["up"] = []
         doc = self.one(recs)
-        self.assertEqual(gap_ids(doc), ["GAP-parent-T-01", "GAP-serve-O-01"])           # and no task serves the objective now
-        self.assertEqual(doc["gaps"][0]["text"], "T-01 has no effect above it: nothing says what it serves.")
-        self.assertEqual(doc["gaps"][0]["closes"], "link T-01 to an effect")
+        self.assertEqual(gap_ids(doc), ["GAP-parent-effect", "GAP-serve"])           # and no task serves the objective now
+        self.assertEqual((doc["gaps"][0]["text"], doc["gaps"][0]["items"]), ("Records with no effect above them: nothing says what they serve", ["T-01"]))
+        self.assertEqual(doc["gaps"][0]["closes"], "link each to an effect")
 
     def test_a_gap_a_person_could_close_is_under_needs_a_person_and_a_hub_gap_is_not(self):
         recs = whole_chain()
         recs[3]["measure"] = []
         doc = self.one(recs)
-        self.assertEqual([r["id"] for r in doc["for_a_person"]], ["GAP-mop-T-01"])
+        self.assertEqual([(r["id"], r["items"]) for r in doc["for_a_person"]], [("GAP-mop", ["T-01"])])
         nothing = data()
         self.assertEqual((gap_ids(nothing), nothing["gaps"][0]["for"], nothing["for_a_person"]), (["GAP-input"], "hub", []))
 

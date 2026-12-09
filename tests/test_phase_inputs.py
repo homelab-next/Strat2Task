@@ -54,10 +54,9 @@ class Plug(Case):
         text = write(folder, "guidance.txt", LINES[2] + "\n")
         proposal(folder, "1", "guidance.txt", LINES[2], "task", "Look at servers every week.")
         doc = data(text, folder / "proposal-1.toml")
-        self.assertIn("GAP-role-T-01", gap_ids(doc))
-        self.assertIn("GAP-mop-T-01", gap_ids(doc))
-        self.assertIn("GAP-concerns-T-01", gap_ids(doc))
-        self.assertIn("GAP-parent-T-01", gap_ids(doc))
+        for ident in ("GAP-role", "GAP-mop", "GAP-concerns", "GAP-parent-effect"):
+            self.assertIn(ident, gap_ids(doc))
+            self.assertEqual(next(g for g in doc["gaps"] if g["id"] == ident)["items"], ["T-01"])
         self.assertIn("GAP-level-strategy", gap_ids(doc))
 
     def test_a_proposal_whose_text_and_file_are_not_handed_in_is_not_used_and_is_no_fault(self):
@@ -78,7 +77,7 @@ class Plug(Case):
 
 
 class Other(Case):
-    def test_lessons_addressed_to_it_are_a_proposed_row_a_lead_is_one_line_and_another_module_is_left_alone(self):
+    def test_lessons_addressed_to_it_are_a_proposed_row_whatever_their_state_and_another_module_is_left_alone(self):
         folder, learn = complete(self, "all"), self.tmp()
         first = data(folder)
         path = learn_document(learn, [("LED-0001", "lead", "Look again at the weekly hunt.", "s2t"),
@@ -87,16 +86,124 @@ class Other(Case):
                                       ("PRP-0003", "proposal", "Change the second approver.", "plans"),
                                       ("PRP-0004", "proposal", "Something about nothing in particular.", "s2t")])
         doc = data(folder, path)
-        rows = {p["id"]: (p["item"], p["change"], p["cause"]["kind"]) for p in doc["proposed"]}
-        self.assertEqual(rows, {"P-E-01-PRP-0001": ("E-01", "changed", "upstream-item"), "P-T-02-PRP-0002": ("T-02", "changed", "upstream-item"),
-                                "P-T-03-PRP-0002": ("T-03", "changed", "upstream-item")})
-        self.assertEqual([i for i in doc["items"] if i["id"] != "WORD-read"], [i for i in first["items"] if i["id"] != "WORD-read"])
+        learned = phasedoc.parse(path)[0]
+        rows = {p["id"]: (p["item"], p["change"], p["cause"]["kind"], p["cause"]["input"], p["cause"]["id"]) for p in doc["proposed"]}
+        sha = learned["sha256"]
+        self.assertEqual(rows, {"P-E-01-PRP-0001": ("E-01", "changed", "lesson", sha, "PRP-0001"), "P-T-02-PRP-0002": ("T-02", "changed", "lesson", sha, "PRP-0002"),
+                                "P-T-03-PRP-0002": ("T-03", "changed", "lesson", sha, "PRP-0002"), "T-06": (None, "added", "lesson", sha, "LED-0001"),
+                                "T-07": (None, "added", "lesson", sha, "PRP-0004")})
+        self.assertEqual([i for i in doc["items"] if i["id"] not in ("WORD-read", "T-06", "T-07")], [i for i in first["items"] if i["id"] != "WORD-read"])
+        self.assertEqual({i["id"]: i["state"] for i in doc["items"] if i["id"] in ("T-06", "T-07")}, {"T-06": "proposed", "T-07": "proposed"})
         self.assertEqual(doc["changes"], [])
         self.assertEqual({(r["id"], r["effect"]) for r in doc["read"]},
-                         {("LED-0001", "nothing-to-change"), ("PRP-0001", "nothing-to-change"), ("PRP-0002", "nothing-to-change"),
-                          ("PRP-0004", "nothing-to-change")})
-        self.assertIn("GAP-lesson-PRP-0004", gap_ids(doc))
-        self.assertEqual(s.lint(s.document(self, [folder, path])[0], s.exported(self, folder), path)[:2], ([], []))
+                         {("LED-0001", "proposed"), ("PRP-0001", "proposed"), ("PRP-0002", "proposed"), ("PRP-0004", "proposed")})
+        self.assertFalse([g for g in doc["gaps"] if "lesson" in g["id"] or g["id"] in ("GAP-mop", "GAP-role", "GAP-concerns")])    # a lesson's task is no gap of the chain
+        self.assertEqual(s.lint_native(s.document(self, [folder, path])[0], folder, path)[:2], ([], []))
+
+    def test_a_lesson_is_read_whatever_its_state_a_withdrawn_one_proposes_nothing_and_every_item_for_it_is_read(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        for state, effect in (("proposed", "proposed"), ("current", "proposed"), ("retired", "nothing-to-change")):
+            with self.subTest(state):
+                item_ = phasedoc.new_item("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", state=state, carried=True, for_="s2t")
+                new, _ = phasedoc.prepare({"library": "learn", "version": "0.1.0", "case": "C-1", "made_at": s.T2, "items": [item_], "built_from": [],
+                                           "headline": "A lesson.", "revised_from": None})
+                path = write(self.tmp(), phasedoc.file_name("learn", s.T2), phasedoc.render(new))
+                doc = data(folder, path)
+                self.assertEqual([(r["id"], r["effect"]) for r in doc["read"]], [("PRP-0001", effect)])
+                self.assertEqual(len(doc["proposed"]), 0 if state == "retired" else 1)
+
+    def test_a_learn_document_with_nothing_for_this_module_has_one_row_that_says_so(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        path = learn_document(learn, [("PRP-0001", "proposal", "Change the second approver.", "plans"), ("PRP-0002", "lead", "Look again.", "hunt")])
+        doc = data(folder, path)
+        self.assertEqual(doc["read"], [{"kind": "lesson", "input": phasedoc.parse(path)[0]["sha256"], "id": path.name, "effect": "none-for-this-module"}])
+        self.assertEqual((doc["proposed"], doc["unused"]), ([], []))
+        self.assertEqual(data(folder, path, path)["read"], doc["read"])           # the same document twice is still one row
+        self.assertEqual(s.lint_native(s.document(self, [folder, path])[0], folder, path)[:2], ([], []))
+
+    def test_a_person_accept_of_a_lesson_retires_a_task_and_applies_nothing_else(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        path = learn_document(learn, [("PRP-0001", "proposal", "Retire T-04: the hunt repeats T-03.", "s2t"),
+                                      ("PRP-0002", "proposal", "Reword E-01 to say which groups it covers.", "s2t"),
+                                      ("PRP-0003", "proposal", "Look again at the weekly hunt.", "s2t")])
+        first_path, first = s.document(self, [folder, path])
+        lessons = {i["id"]: i for i in phasedoc.parse(path)[0]["items"]}
+        made = {}
+        for number, name in (("PRP-0001", "retire"), ("PRP-0002", "reword"), ("PRP-0003", "look")):
+            form = records.form("decision", library="learn", id=number, sha256=lessons[number]["sha256"])
+            form = form.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in', f'id = "dec-{name}"')
+            form = form.replace('decision = ""', 'decision = "accept"').replace('by = "person:"', 'by = "person:a.rivera"').replace('made_at = ""', f'made_at = "{s.T2}"')
+            made[name] = write(self.tmp(), f"{name}.toml", form)
+        second_path, second = s.document(self, [first_path, path, *made.values(), folder], made_at=s.T2)
+        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"], c["cause"]["id"], c["also"][0]["kind"], c["also"][0]["id"]) for c in second["changes"]],
+                         [("T-04", "retired", "decision", "dec-retire", "lesson", "PRP-0001")])
+        self.assertEqual({i["id"]: i["state"] for i in second["items"] if i["id"] in ("T-04", "T-03")}, {"T-04": "retired", "T-03": "current"})
+        waiting = {p["id"]: p["text"] for p in second["proposed"]}
+        self.assertEqual(sorted(waiting), ["P-E-01-PRP-0002", "T-06"])
+        self.assertTrue(waiting["P-E-01-PRP-0002"].startswith(phasedoc.ACCEPTED_NOT_APPLIED))
+        self.assertTrue(waiting["T-06"].startswith(phasedoc.ACCEPTED_NOT_APPLIED))
+        self.assertEqual({(r["kind"], r["id"], r["effect"]) for r in second["read"]},
+                         {("lesson", "PRP-0001", "applied"), ("lesson", "PRP-0002", "nothing-to-change"), ("lesson", "PRP-0003", "nothing-to-change"),
+                          ("decision", "dec-retire", "applied"), ("decision", "dec-reword", "nothing-to-change"), ("decision", "dec-look", "nothing-to-change")})
+        self.assertEqual(s.lint_native(second_path, first_path, path, *made.values(), folder)[:2], ([], []))
+        third_path, third = s.document(self, [second_path, path, *made.values(), folder], made_at=s.T3)           # handed in again: nothing moves
+        again = {(r["kind"], r["id"]): r["effect"] for r in third["read"]}
+        self.assertEqual((third["changes"], third["proposed"]), ([], second["proposed"]))
+        self.assertEqual((again["decision", "dec-retire"], again["lesson", "PRP-0001"]), ("nothing-to-change", "applied"))      # decided before: it stays decided
+        self.assertEqual(s.lint_native(third_path, second_path, path, *made.values(), folder)[:2], ([], []))
+
+    def test_a_person_reject_of_a_lesson_removes_what_it_made_and_it_is_not_proposed_again(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        path = learn_document(learn, [("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", "s2t"),
+                                      ("PRP-0002", "proposal", "Look again at the weekly hunt.", "s2t")])
+        lessons = {i["id"]: i for i in phasedoc.parse(path)[0]["items"]}
+        rejects = []
+        for number in ("PRP-0001", "PRP-0002"):
+            form = records.form("decision", library="learn", id=number, sha256=lessons[number]["sha256"])
+            form = form.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in', f'id = "dec-{number}"')
+            form = form.replace('decision = ""', 'decision = "reject"').replace('reason = ""', 'reason = "not now"')
+            form = form.replace('by = "person:"', 'by = "person:a.rivera"').replace('made_at = ""', f'made_at = "{s.T2}"')
+            rejects.append(write(self.tmp(), f"{number}.toml", form))
+        first_path, first = s.document(self, [folder, path])
+        second_path, second = s.document(self, [first_path, path, *rejects, folder], made_at=s.T2)
+        self.assertEqual(second["proposed"], [])
+        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"], c["also"][0]["kind"]) for c in second["changes"]], [("T-06", "retired", "decision", "lesson")])
+        self.assertEqual({(r["id"], r["effect"]) for r in second["read"] if r["id"].startswith("PRP")}, {("PRP-0001", "rejected"), ("PRP-0002", "rejected")})
+        self.assertEqual(s.lint_native(second_path, first_path, path, *rejects, folder)[:2], ([], []))
+        third_path, third = s.document(self, [second_path, path, folder], made_at=s.T3)       # the decisions are not handed in again: still not proposed again
+        self.assertEqual((third["proposed"], sorted((r["id"], r["effect"]) for r in third["read"])), ([], [("PRP-0001", "rejected"), ("PRP-0002", "rejected")]))
+        self.assertEqual(s.lint_native(third_path, second_path, path, folder)[:2], ([], []))
+
+    def test_a_decision_by_a_model_or_a_persona_about_a_lesson_counts_for_nothing(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        path = learn_document(learn, [("PRP-0001", "proposal", "Retire T-04.", "s2t")])
+        sha = phasedoc.parse(path)[0]["items"][0]["sha256"]
+        first_path, first = s.document(self, [folder, path])
+        for who in ("model:drafter", "persona:analyst"):
+            with self.subTest(who):
+                form = records.form("decision", library="learn", id="PRP-0001", sha256=sha)
+                form = form.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in', 'id = "dec-1"')
+                form = form.replace('decision = ""', 'decision = "accept"').replace('by = "person:"', f'by = "{who}"').replace('made_at = ""', f'made_at = "{s.T2}"')
+                made = write(self.tmp(), "dec.toml", form)
+                second_path, second = s.document(self, [first_path, path, made, folder], made_at=s.T2)
+                self.assertEqual(second["changes"], [])
+                self.assertEqual(len(second["proposed"]), 1)
+                self.assertEqual({(r["kind"], r["id"], r["effect"]) for r in second["read"]},
+                                 {("lesson", "PRP-0001", "proposed"), ("decision", "dec-1", "counts-for-nothing")})
+                self.assertEqual([(r["name"], r["fault"]) for r in second["unused"]], [("dec.toml", False)])
+                self.assertEqual(s.lint_native(second_path, first_path, path, made, folder)[:2], ([], []))
+
+    def test_a_decision_naming_an_old_version_of_a_lesson_is_stale(self):
+        folder, learn = complete(self, "all"), self.tmp()
+        path = learn_document(learn, [("PRP-0001", "proposal", "Retire T-04.", "s2t")])
+        form = records.form("decision", library="learn", id="PRP-0001", sha256="a" * 64)
+        form = form.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in', 'id = "dec-1"')
+        form = form.replace('decision = ""', 'decision = "accept"').replace('by = "person:"', 'by = "person:a.rivera"').replace('made_at = ""', f'made_at = "{s.T2}"')
+        made = write(self.tmp(), "dec.toml", form)
+        doc = data(folder, path, made)
+        self.assertEqual(doc["changes"], [])
+        self.assertEqual({(r["kind"], r["id"], r["effect"]) for r in doc["read"]}, {("lesson", "PRP-0001", "proposed"), ("decision", "dec-1", "stale")})
+        self.assertIn(("decision", "dec-1"), {(r["kind"], r["id"]) for r in doc["for_a_person"]})
 
     def test_an_eval_ledger_and_an_outcome_edit_no_item_they_are_beside_it(self):
         folder, extra = complete(self, "all"), self.tmp()
@@ -128,7 +235,7 @@ class Other(Case):
         doc = data(folder, extra / "issue.toml")
         self.assertEqual(doc["items"], base["items"])
         self.assertEqual([(p["item"], p["change"], p["cause"]["kind"]) for p in doc["proposed"]], [("T-02", "changed", "lesson")])
-        self.assertEqual(s.lint(s.document(self, [folder, extra / "issue.toml"])[0], s.exported(self, folder), extra / "issue.toml")[:2], ([], []))
+        self.assertEqual(s.lint_native(s.document(self, [folder, extra / "issue.toml"])[0], folder, extra / "issue.toml")[:2], ([], []))
 
 
 class Decisions(Case):

@@ -37,7 +37,7 @@ class Beside(Case):
         self.assertEqual(row["input"], next(b["sha256"] for b in doc["built_from"] if b["name"] == "outcome.json"))
         self.assertNotIn("id", row)                                   # an s2t-outcome/1 has no ID of its own
         self.assertIn("T-01: Outcome: run run-1 on 2026-12-14: hunt runs per week = 1", path.read_text(encoding="utf-8"))
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder), outcome)[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder, outcome)[:2], ([], []))
 
     def test_an_outcome_of_the_family_and_an_eval_ledger_row_are_beside_with_their_ids(self):
         sha = item(self.first, "T-02")["sha256"]
@@ -112,14 +112,14 @@ class Keys(Case):
         folder = flat(self, recs)
         doc = data(folder)
         self.assertIsNone(item(doc, "T-01")["measure"]["kind"])
-        gap = next(g for g in doc["gaps"] if g["id"] == "GAP-kind-T-01")
-        self.assertEqual(gap["text"], "measure m1 does not say whether it measures performance or effectiveness.")
+        gap = next(g for g in doc["gaps"] if g["id"] == "GAP-kind-m1")
+        self.assertEqual((gap["text"], gap["items"]), ("measure m1 does not say whether it measures performance or effectiveness", ["T-01"]))
         self.assertEqual(s.lint(s.document(self, [folder])[0], folder)[:2], ([], []))
 
     def test_an_effects_measure_is_moe_and_a_tasks_is_mop_where_the_record_says_so(self):
         doc = data(flat(self, whole_chain()))
         self.assertEqual((item(doc, "E-01")["measure"]["kind"], item(doc, "T-01")["measure"]["kind"]), ("moe", "mop"))
-        self.assertNotIn("GAP-kind-E-01", gap_ids(doc))
+        self.assertFalse([g for g in gap_ids(doc) if g.startswith("GAP-kind")])
 
     def person_decision(self, ident, doc, decision="reject", item_id=None):
         got = item(doc, item_id or ident)

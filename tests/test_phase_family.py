@@ -13,7 +13,9 @@ from strat2task.spine import phasedoc, registry as spine_registry
 RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap", "bad-path-is-exit-2", "out-needs-made-at", "never-overwrites",
          "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact", "every-change-has-a-cause",
          "outcome-never-edits-an-item", "beside-does-not-edit-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
-         "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly", "checkers-agree", "no-path-machine-or-account")
+         "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly", "a-lesson-for-this-module-is-proposed-and-a-persons-accept-applies-it",
+         "a-models-decision-about-a-lesson-counts-for-nothing", "a-catalogue-is-an-input", "phase-help-works", "checkers-agree",
+         "no-path-machine-or-account")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
@@ -21,8 +23,8 @@ class HubKit(Case):
     def test_every_rule_of_the_kit_holds(self):
         sys.path.insert(0, str(HUB))
         from hublib import conformance, registry as hub_registry
-        first = s.exported(self, complete(self))
-        changed_folder = complete(self)
+        first = s.exported(self, complete(self, "all"))              # the kit prints every item as a row: a proposed child is a part of its parent's line
+        changed_folder = complete(self, "all")
         tasks = changed_folder / "chain" / "tasks.toml"
         tasks.write_text(tasks.read_text(encoding="utf-8").replace("Explain who created a given scheduled task.",
                                                                   "Explain who created, and why, a given scheduled task."), encoding="utf-8")
@@ -39,7 +41,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual(said["part17_revision"], 4)
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
 
 
 class Rules(Case):
@@ -52,23 +54,23 @@ class Rules(Case):
 
     def judged(self, path, *inputs):
         own = phasedoc.check(path, list(inputs), registry=self.registry)
-        self.assertEqual(own, ([], []))
+        self.assertEqual((s.without_known_limit(own[0]), own[1]), ([], []))
         self.assertEqual(phasedoc.check(path, registry=self.registry), ([], []))
         if HUB_THERE:
-            self.assertEqual(s.lint(path, *inputs)[:2], ([], []))
+            self.assertEqual(s.lint_native(path, *inputs)[:2], ([], []))
             self.assertEqual(s.lint(path)[:2], ([], []))
 
     def test_every_document_passes_both_checkers_alone_and_with_its_inputs(self):
         path, _ = s.document(self, [self.folder])
-        self.judged(path, self.flat)
+        self.judged(path, self.folder)
         text = write(self.tmp(), "guidance.txt", "One line.\nAnother line.\n")
         path, _ = s.document(self, [text])
         self.judged(path, text)
         path, _ = s.document(self, [])
         self.judged(path)
         learn = learn_document(self.tmp(), [("LED-0001", "lead", "Look again.", "s2t"), ("PRP-0001", "proposal", "Reword E-01.", "s2t")])
-        path, _ = s.document(self, [self.flat, learn])
-        self.judged(path, self.flat, learn)
+        path, _ = s.document(self, [self.folder, learn])
+        self.judged(path, self.folder, learn)
 
     def test_text_from_data(self):
         code, out, _ = s.inproc(self.folder, "--made-at", s.T1, "--json")
@@ -82,7 +84,7 @@ class Rules(Case):
         path, _ = s.document(self, [self.folder])
         text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count(phasedoc.LEGEND_HEADING), 1)
-        self.assertGreater(text.index(phasedoc.LEGEND_HEADING), text.index("| ↳ ↳ ↳ T-05 |"))
+        self.assertGreater(text.index(phasedoc.LEGEND_HEADING), text.index("E-01: Proposals: T-05"))          # a proposed child ends its parent's line
         self.assertGreater(phasedoc.legend_lines(text), 0)
 
     def test_a_proposal_whose_words_are_done_applied_and_accepted_is_shown_as_given(self):

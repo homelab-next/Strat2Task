@@ -91,8 +91,9 @@ class Checked(Case):
         folder = self.chain(["hunt:T9999"])
         snap = write(self.tmp(), "hunt.json", snapshot("hunt", ["T1053.005"]))
         doc = data(folder, snap)
-        self.assertEqual(gap_ids(doc), ["GAP-concern-E-01-hunt", "GAP-concern-T-01-hunt"])
-        self.assertEqual(doc["gaps"][0]["text"], "E-01 concerns hunt:T9999, which the hunt catalogue handed in does not hold.")
+        self.assertEqual(gap_ids(doc), ["GAP-concern-hunt-T9999"])             # the same words about two records: one gap that lists both
+        self.assertEqual(doc["gaps"][0]["items"], ["E-01", "T-01"])
+        self.assertEqual(doc["gaps"][0]["text"], "Records that concern hunt:T9999, which the hunt catalogue handed in does not hold")
         self.assertEqual(doc["gaps"][0]["for"], "person")
         self.assertEqual(item(doc, "E-01")["concerns"], ["hunt:T9999"])       # kept as written
 
@@ -115,7 +116,8 @@ class Checked(Case):
         snaps = [write(self.tmp(), "a.json", snapshot("detect", ["det.lsass-reads@3"])),
                  write(self.tmp(), "b.json", snapshot("loadout", ["loop.other@1"]))]
         doc = data(folder, *snaps)
-        self.assertEqual(gap_ids(doc), ["GAP-concern-E-01-loadout", "GAP-concern-T-01-loadout"])
+        self.assertEqual(gap_ids(doc), ["GAP-concern-loadout-loop.weekly@1"])
+        self.assertEqual(doc["gaps"][0]["items"], ["E-01", "T-01"])
 
     def test_a_snapshot_that_fails_the_check_is_not_used_and_is_a_fault(self):
         snap = write(self.tmp(), "hunt.json", {**snapshot("hunt", ["T1"]), "content_sha256": "0" * 64})

@@ -27,7 +27,7 @@ class Cycles(Case):
     def test_handed_the_folder_again_unchanged_it_changes_nothing_and_has_no_gap(self):
         path, doc = self.second(self.folder)
         self.assertEqual((doc["items"], doc["changes"], doc["gaps"]), (self.first["items"], [], []))
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder)[:2], ([], []))
 
     def test_a_changed_record_is_a_changes_row_whose_cause_is_the_record(self):
         extra = self.folder / "chain" / "tasks.toml"
@@ -39,7 +39,7 @@ class Cycles(Case):
         self.assertEqual([(c["item"], c["change"], c["cause"]["kind"], c["cause"]["id"]) for c in doc["changes"]],
                          [("T-01", "changed", "record", "T-01")])
         self.assertEqual(item(doc, "T-01")["text"], "Hunt for scheduled-task persistence on every workstation.")
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder)[:2], ([], []))
 
     def test_an_edit_no_person_has_confirmed_waits_and_is_no_change(self):
         extra = self.folder / "chain" / "tasks.toml"
@@ -50,7 +50,7 @@ class Cycles(Case):
         self.assertEqual(item(doc, "T-01"), item(self.first, "T-01"))
         self.assertEqual([(r["item"], r["change"], r["cause"]["kind"]) for r in doc["proposed"] if r["item"]], [("T-01", "changed", "record")])
         self.assertEqual(len(doc["for_a_person"]), 2)                       # T-05, and the edit of T-01
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder)[:2], ([], []))
 
     def test_confirming_a_record_makes_it_current_and_changes_is_exactly_the_difference(self):
         from strat2task import confirm
@@ -61,7 +61,7 @@ class Cycles(Case):
         self.assertEqual(doc["proposed"], [])
         self.assertEqual([{k: c[k] for k in ("item", "change")} for c in doc["changes"]], phasedoc.diff(self.first, doc))
         self.assertEqual(phasedoc.verify_changes(self.first, doc, doc["changes"]), [])
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder)[:2], ([], []))
 
     def test_a_new_record_is_added_and_the_others_keep_their_hash(self):
         extra = self.folder / "chain" / "tasks.toml"
@@ -89,14 +89,15 @@ target_by = "person:a.rivera"
         path, doc = self.second(self.folder)
         self.assertEqual([(c["item"], c["change"]) for c in doc["changes"]], [("T-06", "added")])
         self.assertEqual({i["id"]: i["sha256"] for i in doc["items"] if i["id"] != "T-06"}, {i["id"]: i["sha256"] for i in self.first["items"]})
-        self.assertEqual(s.lint(path, self.path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(path, self.path, self.folder)[:2], ([], []))
 
     def test_a_record_gone_from_a_folder_handed_in_again_is_kept_and_a_gap_says_so(self):
         flat = s.exported(self, self.folder)
         (flat / "T-05.json").unlink()
         path, doc = self.second(flat)
         self.assertEqual((item(doc, "T-05")["state"], doc["changes"]), ("proposed", []))
-        self.assertIn("GAP-gone-T-05", gap_ids(doc))
+        self.assertIn("GAP-gone-strategy", gap_ids(doc))
+        self.assertEqual(next(g for g in doc["gaps"] if g["id"] == "GAP-gone-strategy")["items"], ["T-05"])
         self.assertEqual(s.lint(path, self.path, flat)[:2], ([], []))
 
     def test_a_line_the_owners_file_no_longer_holds_retires_its_item(self):
@@ -126,7 +127,7 @@ target_by = "person:a.rivera"
         third_path, third = s.document(self, [self.path, second_path, self.folder], made_at=s.T3)
         self.assertEqual(third["revised_from"]["name"], second_path.name)
         self.assertEqual([(r["name"], r["role"], r["fault"]) for r in third["unused"] if r.get("role")], [(self.path.name, "earlier", False)])
-        self.assertEqual(s.lint(third_path, self.path, second_path, s.exported(self, self.folder))[:2], ([], []))
+        self.assertEqual(s.lint_native(third_path, self.path, second_path, self.folder)[:2], ([], []))
 
     def test_what_a_decision_or_a_taken_proposal_set_stays_set_in_the_next_cycle(self):
         decision = write(self.tmp(), "decision.toml", self.person_decision("dec-1", self.first, item_id="T-05"))
