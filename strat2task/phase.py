@@ -417,8 +417,9 @@ class Phase:
         return str(item.get("detail", "")).startswith(LESSON_DETAIL)
 
     def lessons(self):
-        """Every item of a handed-in phase document of another module that carries `for` = this module, whatever its state, becomes this
-        module's own `proposed` row caused by the lesson; nothing is applied here. A LEARN document with nothing for this module has one
+        """Every item of a handed-in phase document of another module that carries `for` = this module, whatever its state, is read once.
+        One that asks `change` becomes this module's own `proposed` row caused by the lesson; nothing is applied here. One that asks for
+        attention, or says nothing of what it asks, makes no row and no record: one `read` row `noted` with `from` and `text`. A LEARN document with nothing for this module has one
         `read` row that says so."""
         self.lesson_for, self.lesson_state, seen = {}, {}, set()
         for inp in sorted([i for i in self.loaded._all() if i.kind == "document"], key=lambda i: (i.name, i.sha256)):
@@ -444,6 +445,12 @@ class Phase:
         detail = f"{LESSON_DETAIL}{lib} {lid} {sha}"
         state = {"mark": mark, "cause": cause, "sha": sha, "rows": [], "final": None}
         self.lesson_for[lib, lid] = self.lesson_state[inp.sha256, lid] = state
+        if phasedoc.asks_of(it) == "attention":          # 5.2 H1: read once as noted; no row is put up for a decision, no record is made
+            state["final"], state["attention"] = "noted", {"from": lib, "text": it.get("text", "")}
+            if "asks" not in it and not any(a.get("stands_for") == phasedoc.NO_ASKS for a in self.assumptions):
+                self.assumptions.append({"id": "ASM-asks", "stands_for": phasedoc.NO_ASKS,
+                                         "text": "An item addressed to this module that does not say what it asks is read as asking for attention."})
+            return
         waiting = [r["id"] for r in self.proposed.values() if r["cause"].get("kind") == "lesson" and r["cause"].get("id") == lid]
         for ident in waiting:
             self.proposed[ident]["cause"] = cause           # the document that says it now, if LEARN wrote another one
@@ -497,6 +504,9 @@ class Phase:
         if rec["about"]["item_sha256"] != state["sha"]:
             self.read.append({**mark, "effect": "stale"})
             return
+        if "attention" in state:                        # 5.2 H1: an item that asks for attention is no decision
+            self.read.append({**mark, "effect": "nothing-to-change"})
+            return
         if not rows:                                    # nothing waits: a decision handed in again that an earlier cycle applied changes nothing
             said = state["final"] == ("rejected" if rec["decision"] == "reject" else "applied")
             self.read.append({**mark, "effect": "nothing-to-change" if said else "stale"})
@@ -531,7 +541,7 @@ class Phase:
                 waiting = [self.proposed[r] for r in state["rows"] if r in self.proposed]
                 accepted = bool(waiting) and all(r["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED) for r in waiting)
                 effect = "nothing-to-change" if accepted or not waiting else "proposed"
-            self.read.append({**state["mark"], "effect": effect})
+            self.read.append({**state["mark"], "effect": effect, **state.get("attention", {})})
 
     def issues(self):
         for inp, rec in self.loaded.records(records.ISSUE):

@@ -104,7 +104,7 @@ class Other(Case):
         folder, learn = complete(self, "all"), self.tmp()
         for state, effect in (("proposed", "proposed"), ("current", "proposed"), ("retired", "nothing-to-change")):
             with self.subTest(state):
-                item_ = phasedoc.new_item("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", state=state, carried=True, for_="s2t")
+                item_ = phasedoc.new_item("PRP-0001", "proposal", "Reword E-01 to say which groups it covers.", state=state, carried=True, for_="s2t", asks="change")
                 new, _ = phasedoc.prepare({"library": "learn", "version": "0.1.0", "case": "C-1", "made_at": s.T2, "items": [item_], "built_from": [],
                                            "headline": "A lesson.", "revised_from": None})
                 path = write(self.tmp(), phasedoc.file_name("learn", s.T2), phasedoc.render(new))

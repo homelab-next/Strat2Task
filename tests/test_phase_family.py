@@ -14,7 +14,7 @@ RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap"
          "exit-codes", "document-passes-check", "second-call-changes-nothing", "changes-are-exact", "every-change-has-a-cause",
          "outcome-never-edits-an-item", "beside-does-not-edit-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
          "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly", "a-lesson-for-this-module-is-proposed-and-a-persons-accept-applies-it",
-         "a-models-decision-about-a-lesson-counts-for-nothing", "a-catalogue-is-an-input", "phase-help-works", "checkers-agree",
+         "a-models-decision-about-a-lesson-counts-for-nothing", "an-item-for-attention-is-not-a-decision", "a-catalogue-is-an-input", "phase-help-works", "checkers-agree",
          "no-path-machine-or-account")
 
 
@@ -23,8 +23,8 @@ class HubKit(Case):
     def test_every_rule_of_the_kit_holds(self):
         sys.path.insert(0, str(HUB))
         from hublib import conformance, registry as hub_registry
-        first = s.exported(self, complete(self, "all"))              # the kit prints every item as a row: a proposed child is a part of its parent's line
-        changed_folder = complete(self, "all")
+        first = s.exported(self, complete(self))                     # T-05 is proposed: a proposed child ends its parent's line (5.2 H3)
+        changed_folder = complete(self)
         tasks = changed_folder / "chain" / "tasks.toml"
         tasks.write_text(tasks.read_text(encoding="utf-8").replace("Explain who created a given scheduled task.",
                                                                   "Explain who created, and why, a given scheduled task."), encoding="utf-8")
@@ -41,7 +41,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 2))
 
 
 class Rules(Case):
@@ -54,7 +54,7 @@ class Rules(Case):
 
     def judged(self, path, *inputs):
         own = phasedoc.check(path, list(inputs), registry=self.registry)
-        self.assertEqual((s.without_known_limit(own[0]), own[1]), ([], []))
+        self.assertEqual((own[0], s.opaque(own[1])), ([], []))
         self.assertEqual(phasedoc.check(path, registry=self.registry), ([], []))
         if HUB_THERE:
             self.assertEqual(s.lint_native(path, *inputs)[:2], ([], []))
