@@ -65,36 +65,39 @@ class Documents(Case):
         doc = self.doc("guidance")
         self.assertEqual({i["id"]: i["state"] for i in doc["items"] if i["kind"] != "word"},
                          {"S-01": "current", "O-01": "current", "E-01": "proposed", "T-02": "current", "T-03": "proposed"})
-        self.assertEqual({"GAP-lines-guidance.txt", "GAP-role-T-02", "GAP-mop-T-02", "GAP-concerns-T-02", "GAP-level-effect"} - {g["id"] for g in doc["gaps"]}, set())
+        self.assertEqual({"GAP-lines-guidance.txt", "GAP-role", "GAP-mop", "GAP-concerns", "GAP-level-effect"} - {g["id"] for g in doc["gaps"]}, set())
         self.assertEqual([(r["kind"], r["id"]) for r in doc["for_a_person"] if r["kind"] == "proposal"], [("proposal", "E-01"), ("proposal", "T-03")])
         self.assertEqual(doc["changes"], [])
 
     def test_cycle_2_changes_almost_nothing(self):
         first, second = self.doc("cycle1"), self.doc("cycle2")
         same = [i["id"] for i in second["items"] if i["id"] in {j["id"]: j for j in first["items"]} and i["sha256"] == {j["id"]: j for j in first["items"]}[i["id"]]["sha256"]]
-        self.assertEqual(len(same), len(first["items"]))             # every item keeps its hash: one is retired, which the hash does not cover
-        self.assertEqual({i["id"] for i in second["items"] if i["state"] != "current"}, {"T-05"})
-        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in second["changes"]], [("T-05", "retired", "decision")])
-        self.assertEqual([(p["id"], p["item"]) for p in second["proposed"]], [("P-E-01-PRP-0001", "E-01")])
+        self.assertEqual(len(same), len(first["items"]))             # every item keeps its hash: two are retired, which the hash does not cover
+        self.assertEqual({i["id"] for i in second["items"] if i["state"] == "retired"}, {"T-04", "T-05"})
+        self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in second["changes"]], [("T-04", "retired", "decision"), ("T-05", "retired", "decision")])
+        self.assertEqual([c["also"][0]["kind"] for c in second["changes"] if "also" in c], ["lesson"])        # T-04: a person accepted LEARN's lesson
+        self.assertEqual([(p["id"], p["item"]) for p in second["proposed"]], [("P-E-01-PRP-0001", "E-01"), ("T-06", None)])
+        self.assertTrue(second["proposed"][0]["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED))        # the reword is a person's edit of the input
+        self.assertEqual({(r["kind"], r["id"], r["effect"]) for r in second["read"] if r["kind"] == "lesson"},
+                         {("lesson", "LED-0001", "proposed"), ("lesson", "PRP-0001", "nothing-to-change"), ("lesson", "PRP-0003", "applied")})
         self.assertEqual(second["revised_from"]["sha256"], first["sha256"])
         self.assertEqual([r["name"] for r in second["unused"]], [])
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
     def test_every_example_passes_the_independent_checker_alone_and_with_its_inputs(self):
         cycle1, guidance, cycle2 = (EXAMPLES / n for n in ("cycle1", "guidance", "cycle2"))
-        flat = s.exported(self, cycle1 / "strategy")
-        checks = [(cycle1 / DOCS["cycle1"], [flat]), (guidance / DOCS["guidance"], [guidance / "guidance.txt", guidance / "proposals"]),
+        checks = [(cycle1 / DOCS["cycle1"], [cycle1 / "strategy"]), (guidance / DOCS["guidance"], [guidance / "guidance.txt", guidance / "proposals"]),
                   (cycle2 / DOCS["cycle2"], [cycle1 / DOCS["cycle1"], cycle2 / "LEARN_20261216T090000Z.md", cycle2 / "decision.toml",
-                              cycle2 / "outcome.json", cycle2 / "ledger.toml"])]
+                              cycle2 / "decision-lesson-retire.toml", cycle2 / "decision-lesson-reword.toml", cycle2 / "outcome.json", cycle2 / "ledger.toml"])]
         for path, inputs in checks:
             with self.subTest(path.name):
-                for found in (s.lint(path), s.lint(path, *inputs)):
+                for found in (s.lint(path), s.lint_native(path, *inputs)):
                     self.assertEqual(found[0], [], found[2])
                     self.assertEqual(found[1], [], found[2])      # no note: section 5 holds only what is not for a person, so it is short
 
     def test_the_line_counts_of_the_documents(self):
         counts = {part: len((EXAMPLES / part / DOCS[part]).read_text(encoding="utf-8").splitlines()) for part in DOCS}
-        self.assertEqual(counts, {"cycle1": 62, "guidance": 98, "cycle2": 93})
+        self.assertEqual(counts, {"cycle1": 62, "guidance": 93, "cycle2": 107})
 
 
 if __name__ == "__main__":

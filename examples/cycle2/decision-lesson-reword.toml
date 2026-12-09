@@ -1,0 +1,13 @@
+# phase-decision/1: a person's decision about one item, until part 19 defines the hub's own. It names the item, not the document it was read in.
+schema = "phase-decision/1"
+id = "dec-lesson-reword"
+decision = "accept"   # accept, reject
+reason = ""   # one line; required for reject
+by = "person:a.rivera"   # a model's decision counts for nothing
+made_at = "2026-12-16T09:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+
+[about]
+library = "learn"
+item = "PRP-0001"
+item_sha256 = "438f4b41803292c27170cfff2bed30350707dac31acb609536883964e2a6c5dd"
+# proposal = ""   # the ID of the proposed row this accepts or rejects

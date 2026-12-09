@@ -125,7 +125,7 @@ failed check; 2 input it does not know.
 ## Strat2Task as a phase of the family
 
 `s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
-handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 4, held in
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 5 patch 1, held in
 `docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`; what it hands the next module, key by key, is in
 `docs/phase-document.md`). It is first in the owner's loop: guidance, a mission, long-term
 goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then
@@ -136,11 +136,29 @@ PLANS. On a later cycle it is handed its own earlier document with lessons, and 
   effectiveness and a task's measure of performance as `measure`, its parents as `under` (and `group`, the nearest), what it concerns as
   `concerns`, and `Role` and `Success` as shown columns. Each `rests_on` row of such an item names the record's own hash as `member`. A record no person has confirmed is `proposed`, not `current`. A level with nothing in it, an effect with no measure, a task with no measure or role, a measure with no target, a task or
   effect that says nothing about what it concerns, an objective no task serves and guidance lines nobody turned into anything are each a
-  gap, with what would close it. A missing level is never filled; a model's suggestion is a `proposed` row under "Needs a person".
+  gap, with what would close it (one gap, with `items`, for all the records that have the same thing wrong). A missing level is never filled; a model's suggestion is a `proposed` row under "Needs a person".
+- **A strategy folder is every file under it.** `built_from` names the folder as the family's reader does (revision 5.1): every regular file under it
+  to depth 4 (at most 1000, links not followed, names that start with `.` and `__pycache__` skipped), each by its path with `/` and its hash (the
+  canonical JSON hash for a family record, else the SHA-256 of its bytes), `members` the number of files. An item rests on the folder and, as `member`,
+  on the hash of the file its record lives in (`chain/tasks.toml`). The vendored `inputs` code does the reading; nothing else hashes a folder here.
+  HUB's checker, given the folder, finds the row and every hash; it cannot read an ID out of `chain/*.toml` (the registry does not list that schema), so
+  it says of each record that its input does not hold it. That is HUB's to settle (`docs/notes.md`, "Following revision 5").
 - **What else it reads.** The owner's guidance text (a line becomes an item only through a `phase-proposal/1` a person took), LEARN's
-  document (only what is addressed to `s2t`; a lesson that suggests changing an item is a `proposed` row, never applied), decisions and
-  issues, catalogue snapshots of the family's libraries (to check `concerns`), and its own earlier document. An EVAL ledger and an outcome
+  document, decisions and issues, catalogue snapshots of the family's libraries (to check `concerns`; handed in as a path like any input, or
+  with `--catalogue FILE`), and its own earlier document. An EVAL ledger and an outcome
   are shown beside the task they are about (`beside`, labels `Outcome` and `Scored`): they edit no item and are never a change.
+- **A lesson is said, not done.** Every item of a handed-in document of another module (LEARN's) that carries `for` = `s2t` (or `strat2task`), whatever its
+  state there, becomes this module's own `proposed` row, caused by `{kind: lesson, input, id}`: a proposed change to each record the lesson names, a
+  retirement where it opens with "Retire T-04", else one new proposed task made of its words. Nothing is applied. A `person:` decision whose `about` names
+  the lesson item (library `learn`, its ID and its hash) accepts or rejects it here: accept applies only a retirement of a task; anything else (a
+  reworded record is a person's edit of the strategy folder) leaves the row waiting and says `accepted, and this module does not know how to apply it: a
+  person edits the input`; reject removes the row, and it is not proposed again. A `model:` or `persona:` decision counts for nothing. Every lesson has a
+  `read` row with its effect, and a LEARN document with nothing for this module has the one row `none-for-this-module`.
+- **A person's confirmation, carried by a hub.** `s2t confirm` refuses to run unless a person is at a terminal, and it still does. A hub that is an
+  operator's cannot sit at one, so `phase` also reads a `phase-decision/1` made by a `person:` principal: an `accept` about a record of the chain
+  (library `s2t`, the record's ID and its item hash) makes that record `current` in the document, with the decision as the cause of the change. A `model:`
+  or `persona:` decision counts for nothing. It is a stated claim like any typed name: the chain's own `records/confirm.toml` is not written, and no
+  check here knows who the person is.
 - **`concerns`.** An effect and a task may carry `concerns = ["hunt:T1053.005", "scheduled tasks"]`: a `<library>:<id>` reference to an
   item of another library's catalogue, or a plain subject word. It is what lets a later module match a goal to the library items that
   could serve it. Each entry is one token (spaces in a word become hyphens; an entry that is not a token is left out and said in an assumption). It is checked against a snapshot where one is handed in and noted where none is, never refused.
@@ -152,7 +170,7 @@ PLANS. On a later cycle it is handed its own earlier document with lessons, and 
 - **Also.** `s2t catalogue --json` prints the chain's records as a `library-catalogue/1` (each item with `kind`, `status`, `state` and a
   `sha256` of its content only, so confirming a record makes no pointer to it stale). `s2t issue new [DOCUMENT] [ITEM]` prints the family's
   issue form; `s2t outcome check` also reads a `phase-outcome/1`. Exit codes of `phase`: 0 a document, 3 a document made with an input
-  that could not be used, 1 a failed check or a file that exists, 2 a bad argument or a path that does not exist.
+  that could not be used, 1 a failed check or a file that exists, 2 a bad argument or a path that does not exist. `s2t phase --help` prints usage and exits 0.
 
 `examples/make.py` makes the invented examples by running the library: a strategy folder of ten records into the first document, the
 owner's guidance and some proposals into a document that shows the degraded path, and the second cycle. A test makes them again and

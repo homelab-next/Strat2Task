@@ -1,7 +1,7 @@
 # The phase document of Strat2Task: the hand-off for the next module
 
 For the authors of GOALS and PLANS (and anything else that reads `S2T_<time>.md`). It says what `s2t phase` hands back: every item kind, its ID
-shape, and the keys each carries. The contract is `contract-17.md` (revision 4); `phase-spec.md` says what the module does; this says what you can
+shape, and the keys each carries. The contract is `contract-17.md` (revision 5, patch 1); `phase-spec.md` says what the module does; this says what you can
 rely on when you read the data block (the last section of the document, a `phase-document/1`). Read the data, never the text above it. A decimal
 or a model's words are never a number here: where a field is null, say so.
 
@@ -17,9 +17,15 @@ One `items` row for each record of a strategy folder (or each taken proposal), a
 | `task` | `T-` and digits | work that serves an effect | `group`, `under`, `concerns`, `measure` (a `mop`), `shown` `Role` |
 | `word` | `WORD-read` | the legend: how to read the document (`legend: true`) | none; skip it |
 
+`describe --json` says which of these an operator can do (revision 5, E2): `phase.kinds` is `[{kind, acts}]` and only `task` has `acts: true`; the registry says the same.
+A `task` that a lesson made (below) has `detail` `lesson <library> <lesson ID> <the lesson item's hash>`, no `rests_on`, no `measure`, `group` or `concerns`,
+and no gap of the chain is raised for it: it is a proposed task made of the lesson's words, waiting for a person.
+
 The common keys are `id`, `kind`, `text` (one line, the record's own words, `carried: true`), `state`, `rests_on` and `sha256`. An item made from a record of a
-strategy folder has a `rests_on` row `{input, id, member}`: `input` is the folder's hash, `id` the record's ID and `member` the hash of that one record, so a
-change to one record shows as a change of that one item's `member` and no other's (`member` is not in the item hash). A record handed in alone has no `member`. An item that came from
+strategy folder has a `rests_on` row `{input, id, member}`: `input` is the folder's hash (the folder is every regular file under it: `built_from` names it
+with `members`, the number of files), `id` the record's ID and `member` the hash of the FILE the record lives in (`chain/tasks.toml`, hashed by its bytes), so
+a change to a file shows as a change of the `member` of every item whose record is in it and of no other (`member` is not in the item hash). A record of a
+folder of `s2t-record/1` files has the hash of its own file as `member`. A record handed in alone has no `member`. An item that came from
 a line of the owner's text through a proposal a person took has only those, with `rests_on` the line (`ln-` and 12 hex digits): no `group`, `under`,
 `concerns` or `measure`. Read it as an item whose level is known and whose place in the chain is not.
 
@@ -37,7 +43,7 @@ you must not rely on it) or `retired` (kept, never returned to). A proposed item
   word, a module token the family does not use) is left out, and the assumption `ASM-concerns-dropped` says how many; the record is not changed. In the hash. This is what a plan uses to find the library items that could serve the goal.
   An entry was checked against a catalogue snapshot only if one was handed in (see the assumptions `ASM-concerns-<library>`).
 - **`measure`** (effects and tasks): `{id, kind, indicator, target, target_in_words}`. `kind` is `moe` on an effect and `mop` on a task, or `null`
-  where the record's measure did not say (then a gap `GAP-kind-<ID>` says so; never read null as `mop`). `target` is a whole number, a boolean,
+  where the record's measure did not say (then a gap `GAP-kind-<measure ID>` says so; never read null as `mop`). `target` is a whole number, a boolean,
   `{op, value}` or null; a target that is only words has `target_in_words`; a target a model wrote is null and a gap asks a person.
 - **`shown`** (printed as columns, at most four labels; for the reader, not the program; this module writes three, so none is printed on the line under the table): labels `Role` (a task's role, by title), `Success` (the indicator and its target,
   only where something is said) and `More measures` (a count, where the record holds more than one measure of its kind; the first by ID is `measure`).
@@ -61,11 +67,19 @@ An effect and a task of the second invented cycle (`examples/cycle2`), the task 
 
 ## The rest of the document, as it matters to a reader
 
-- **`proposed`**: a record nobody confirmed (a new item, `item: null`, the ID of the item), a change a lesson or an issue suggests (`item` is the item), or
-  a proposal nobody took. None is applied. **`for_a_person`** lists them with every gap whose `for` is `person`.
-- **`gaps`**: `GAP-level-<kind>` (a level nothing fills), `GAP-moe-` and `GAP-mop-<ID>`, `GAP-role-<ID>`, `GAP-target-<ID>`, `GAP-kind-<ID>`, `GAP-concerns-<ID>`
-  (says nothing about what it concerns), `GAP-parent-<ID>`, `GAP-serve-<ID>` (an objective no task serves), `GAP-concern-<ID>-<library>` (an entry a
-  catalogue does not hold), `GAP-lines-<file>`, `GAP-gone-<ID>`, `GAP-recheck`, `GAP-input`. A gap for a person is shown once, under "Needs a person".
+- **`proposed`**: a record nobody confirmed (a new item, `item: null`, the ID of the item), a change a lesson or an issue suggests (`item` is the item),
+  a task a lesson made of its words (`item: null`), or a proposal nobody took. None is applied. **`for_a_person`** lists them with every gap whose `for` is `person`.
+  A row made from a lesson has the cause `{kind: lesson, input: the LEARN document's hash, id: the lesson item's ID}`; a row for a lesson a person accepted and
+  this module cannot apply starts `accepted, and this module does not know how to apply it: a person edits the input`.
+- **`read`**: one `{kind: lesson, input, id, effect}` row for every item of another module's document that is `for` this module (effect `proposed`, `applied`,
+  `rejected`, `nothing-to-change`, `stale` or `counts-for-nothing`), and for a LEARN document with nothing for it the one row `{kind: lesson, input: its hash,
+  id: its name, effect: none-for-this-module}`; and one `{kind: decision, ...}` row for each decision about this module or about one of its lessons. A person's
+  `accept` about a record of the chain (library `s2t`, the ID and the item hash) makes that record `current`: the change is `added` with the decision as its cause.
+- **`gaps`**: rows that say the same thing are one gap whose `items` lists the IDs it is about (the text is printed `<text>: E-01, E-02`). `GAP-level-<kind>` (a
+  level nothing fills), `GAP-moe`, `GAP-mop`, `GAP-role`, `GAP-target`, `GAP-concerns` (say nothing about what they concern), `GAP-parent-<kind>` (no objective, effect
+  or strategy above them), `GAP-serve` (objectives no task serves), `GAP-kind-<measure ID>` (a measure that does not say what it measures),
+  `GAP-concern-<library>-<ID>` (the records that name an entry a catalogue does not hold), `GAP-lines-<file>`, `GAP-gone-<input name>` (records no longer in an
+  input handed in again), `GAP-recheck`, `GAP-input`. A gap for a person is shown once, under "Needs a person".
 - **`changes`**: exactly the items whose hash or state differ from the earlier document, each with a `cause` (`record`, `proposal`, `decision`,
   `owner-line`, `upstream-item`) and, where more than one input caused it, `also`. A proposed item is never in it.
 - **`assumptions`**: `ASM-concerns-<library>` (entries kept unchecked), `ASM-parents` (a record under two items of one level), `ASM-measures`.

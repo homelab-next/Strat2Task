@@ -342,3 +342,62 @@ wording"). New: `test_phase_rev4`.
 
 Still awkward: `own_sha256` makes the exported record say something the chain, not the record, holds; the strategy-folder hash a document names changes
 for every task when the chain hash scheme does. A person who reads "written against an earlier wording" is not told what changed.
+
+## Following revision 5
+
+Revision 5 and its patch 5.1 of part 17 (HUB's `docs/decisions.md`, "Revision 4.1", "Revision 5", "Revision 5.1"; `docs/adopting.md`, section 8; the loop
+walk's `tests/loop/REPORT.md`, misfits 4 and 10 and section (c)). The spine (`phasedoc.py`, `records.py`, `inputs.py`, `registry.py`, `canon.py`, `text.py`,
+`danger.py`), the registry and `contract-17.md` are HUB's again, byte for byte (the equality tests are kept); `describe --json` says `part17_revision: 5`,
+`part17_patch: 1` and `phase.kinds` as `[{kind, acts}]` (`task` true, the rest false), which a test holds equal to the registry. Revision 4.1 comes with the
+spine: a proposed child is part of its parent's line (`E-01: Proposals: T-05`), the line of a row is under its table.
+
+What changed in the hand-off (the full shape is in `phase-document.md`):
+
+- **A folder is every file under it** (5.1; misfit 4). The strategy folder is read by the vendored `inputs.read_folder`, so its name, hash and `members` are
+  the family reader's (and a test compares them with HUB's own reader). Its children are still the `s2t-record/1` records this module's own checks read out of
+  `chain/*.toml`, but each now carries the hash of its file, and that is the `member` of `rests_on` and the `input` of a `record` cause. The folder of
+  exported records `s2t export` writes is a different folder with a different hash, so a document made of one is no longer the document made of the
+  other (their items, gaps and headline are equal: a test says so; it used to say the bytes were).
+- **Gaps with the same wording are one gap with `items`** (E5). One gap for every effect with no measure, every task with no role, and so on; the IDs
+  changed with it (`GAP-moe`, `GAP-mop`, `GAP-role`, `GAP-target`, `GAP-concerns`, `GAP-parent-<kind>`, `GAP-serve`, `GAP-concern-<library>-<ID>`,
+  `GAP-gone-<input>`). `GAP-kind-<measure ID>` keeps the contract's words, so records that share a measure ID share a gap. A long chain is shorter.
+- **A lesson reaches the module it is for** (E1). Read by `for`, not by the `detail` `addressed_to:` (which a LEARN item may keep, and is ignored). What a lesson
+  becomes: a proposed change to each record it names; a retirement of the tasks it opens with ("Retire T-04", "Retire T-04 and T-05"); a new proposed task
+  made of its words where it names no record (`T-06`, with `detail` `lesson <library> <lesson ID> <item hash>` so that it is found again and never proposed
+  twice, no `rests_on`, no gap of the chain raised for it). A person's accept applies only the retirement; reject removes the row (and retires the new
+  task: a `changes` row with the decision as cause and the lesson in `also`). A decision handed in again after it was applied is `nothing-to-change`.
+  Withdrawn upstream (`retired`): a proposed change to a record goes, a task made of the lesson stays for a person to reject. A lesson already decided
+  stays decided while the next LEARN document keeps the item's ID (the earlier document's `read` row says so); it is NOT compared by hash, because the
+  earlier row does not hold it: a lesson that LEARN rewords under the same ID is not proposed again. The old `upstream-item` rows are no longer made.
+- **A person's decision confirms a record** (misfit (c)). The generic reading of a decision already made an `accept` of a proposed item current; this is now
+  its stated purpose, tested (a `person:` accept makes the record current, a `model:` or `persona:` one counts for nothing, a stale one changes
+  nothing) and said in the README: a stated claim like any typed name. `s2t confirm` still refuses without a terminal.
+- **`s2t phase --help`** prints usage and exits 0 (misfit 10); a catalogue handed in as a path is an input (it always was; `--catalogue` is the older spelling and
+  gives the same bytes). A catalogue the family's reader takes but this module cannot check `concerns` against (the kit's is two fields) is set aside with
+  `fault: false`; one whose own hash is wrong stays a fault. The issue form fills its `id` (vendored `records.form`).
+
+What is still awkward, and HUB's:
+
+- **HUB's checkers cannot hold a native store's IDs.** Given the strategy folder as an input, both `hublib.lint` and the vendored `phasedoc.check` find the
+  `built_from` row and every hash right, and then say of each record item that its input, and the member it names, does not hold the ID (and of a proposed
+  record's cause that the file's hash is not among the inputs): a file is read as a record only where the registry lists its schema, and `s2t-chain/1` is
+  not listed. Revision 5.1 says `rests_on.member` may name any file's hash; the checker asks the file to hold the ID. This module does not weaken its rows to
+  please it (an item with no `rests_on` would pass). `tests/phase_support.py` names exactly these lines (`NOT_HELD`) and the tests drop them and nothing else;
+  `test_phase_native_store.py` holds the count and an expected failure that goes the day HUB reads an ID out of a file it does not know, or skips the
+  check for a member that is not a record.
+- **The kit's first document must not hold a proposed child.** Its rule `legend-after-the-work` wants a table row for every item, and revision 4.1
+  prints a proposed child inside its parent's line; so the kit is run on a chain every record of which is confirmed.
+- **A new task from a lesson that names nothing is an invention of a kind**: the module has no other item to hang a "look again" on. It is proposed, never
+  current, and no check of the chain counts it.
+
+Tests edited, because they asserted the old shape: `test_phase_rows` (the gap IDs and texts, one gap with `items`; the longer chain is 60 objectives, as the
+shorter gaps are no longer enough lines; a strategy folder and its exported records give the same items, not the same bytes), `test_phase_concerns` (one gap for
+two records), `test_phase_beside` (`GAP-kind-<measure ID>`; the strategy folder is the input), `test_phase_cycles`, `test_phase_family` (revision 5.1; the four
+new kit rules; a confirmed chain for the kit; the legend test looks for the proposed child in its parent's line), `test_phase_forms` (the describe keys),
+`test_phase_inputs` (lessons are read by `for`, have a `lesson` cause and a read row each), `test_phase_examples` (the cycle 2 changes and the line counts: 62, 93
+and 107). The helper `learn_document` writes `for`, not a `detail`. New: `test_phase_native_store`, and tests in `test_phase_inputs`, `test_phase_forms` and
+`test_phase_spine`.
+
+The examples: `examples/cycle1` 62 lines; `examples/guidance` 93 lines; `examples/cycle2` 107 lines, with LEARN's lead, two proposals for `s2t` (one to retire T-04,
+one to reword E-01) and one for another module, a person's accept of both proposals, and T-05 retired by a decision: T-04 is retired and E-01's reword waits as
+`accepted, and this module does not know how to apply it`.

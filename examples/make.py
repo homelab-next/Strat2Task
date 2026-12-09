@@ -167,41 +167,50 @@ def degraded(root):
 
 
 def learn_document(folder, first):
-    """A small document shaped like LEARN's: a lead and a proposal addressed to s2t, a proposal addressed to another module."""
+    """A small document shaped like LEARN's: a lead and two proposals addressed to s2t (one asks for a task to be retired), a proposal
+    addressed to another module. Its items are `proposed`, as LEARN leaves them until somebody takes them."""
     items = [
         phasedoc.new_item("LED-0001", "lead", "Look again at why the weekly hunt of scheduled tasks was not run in the second week.",
-                          detail="addressed_to:s2t lead-weekly-hunt", carried=True, shown=[{"label": "For", "text": "s2t"}]),
+                          state="proposed", carried=True, for_="s2t"),
         phasedoc.new_item("PRP-0001", "proposal", "Reword E-01 so that it says which workstation groups it covers.",
-                          detail="addressed_to:s2t prop-e-01", carried=True, shown=[{"label": "For", "text": "s2t"}]),
-        phasedoc.new_item("PRP-0002", "proposal", "Add the second approver to the weekly check.",
-                          detail="addressed_to:plans prop-approver", carried=True, shown=[{"label": "For", "text": "plans"}]),
+                          state="proposed", carried=True, for_="s2t"),
+        phasedoc.new_item("PRP-0002", "proposal", "Add the second approver to the weekly check.", state="proposed", carried=True, for_="plans"),
+        phasedoc.new_item("PRP-0003", "proposal", "Retire T-04: the hunt for reads of the credential store repeats T-03.",
+                          state="proposed", carried=True, for_="s2t"),
     ]
     data = {"library": "learn", "version": "0.1.0", "case": "C-EXAMPLE", "made_at": T_LEARN, "items": items, "built_from": [],
-            "headline": "One lead and two proposals; two are for s2t.", "revised_from": None}
+            "headline": "One lead and three proposals; three are for s2t.", "revised_from": None}
     new, _ = phasedoc.prepare(data)
     name = phasedoc.file_name("learn", T_LEARN)
     write(folder / name, phasedoc.render(new))
     return name
 
 
+def decision_of(library, item, ident, decision, reason=""):
+    form = records.form("decision", library=library, id=item["id"], sha256=item["sha256"])
+    form = form.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in', f'id = "{ident}"')
+    form = form.replace('decision = ""', f'decision = "{decision}"').replace('reason = ""', f'reason = "{reason}"')
+    return form.replace('by = "person:"', f'by = "{PERSON}"').replace('made_at = ""', f'made_at = "{T_LEARN}"')
+
+
 def cycle2(root, first):
     folder = root / "cycle2"
-    learn_document(folder, first)
+    learn = learn_document(folder, first)
     data = phasedoc.parse(first)[0]
     t05 = next(i for i in data["items"] if i["id"] == "T-05")
-    decision = records.form("decision", library="s2t", id="T-05", sha256=t05["sha256"])
-    decision = decision.replace('id = ""   # a plain token you choose, used once among the proposals and decisions handed in',
-                                'id = "dec-retire-t05"')
-    decision = decision.replace('decision = ""', 'decision = "reject"').replace('reason = ""', 'reason = "Nobody uses what it produces."')
-    decision = decision.replace('by = "person:"', f'by = "{PERSON}"').replace('made_at = ""', f'made_at = "{T_LEARN}"')
-    write(folder / "decision.toml", decision)
+    write(folder / "decision.toml", decision_of("s2t", t05, "dec-retire-t05", "reject", "Nobody uses what it produces."))
+    # a person's accept of two lessons: the retirement is applied, the rewording is a person's edit of the strategy folder
+    lessons = {i["id"]: i for i in phasedoc.parse(folder / learn)[0]["items"]}
+    write(folder / "decision-lesson-retire.toml", decision_of("learn", lessons["PRP-0003"], "dec-lesson-retire", "accept"))
+    write(folder / "decision-lesson-reword.toml", decision_of("learn", lessons["PRP-0001"], "dec-lesson-reword", "accept"))
     # what a run of T-01 recorded, and what a scorer wrote of T-02: both are shown beside the task, and edit neither
     run = {"schema": "s2t-outcome/1", "library": "s2t", "version": __version__, "tasking": "TK-T-01", "tasking_sha256": "1" * 64,
            "task_sha256": "2" * 64, "executor": "weekly-hunt-runner", "run": "run-1", "date": "2026-12-14",
            "measures": [{"id": "hunts-run", "value": 1}]}
     write(folder / "outcome.json", json.dumps(run, indent=1, sort_keys=True) + "\n")
     write(folder / "ledger.toml", 'schema = "eval-ledger/1"\nguide = "' + "0" * 64 + '"\n\n[[row]]\nrow = "ROW-s2t-T-02"\nitem = "T-02"\nscore = "partly"\n')
-    must("phase", first, folder / phasedoc.file_name("learn", T_LEARN), folder / "decision.toml", folder / "outcome.json",
+    must("phase", first, folder / phasedoc.file_name("learn", T_LEARN), folder / "decision.toml", folder / "decision-lesson-retire.toml",
+         folder / "decision-lesson-reword.toml", folder / "outcome.json",
          folder / "ledger.toml", "--case", "C-EXAMPLE", "--made-at", T2, "--out", folder)
 
 
