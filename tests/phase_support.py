@@ -86,8 +86,12 @@ def proposal(folder, number, source_file, source_text, kind, text, ident="", by=
 
 
 def learn_document(folder, items, made_at=T2, name=None):
-    """A small document shaped like LEARN's: items are (ID, kind, text, addressed to)."""
-    rows = [phasedoc.new_item(i, k, t, carried=True, for_=to) for i, k, t, to in items]
+    """A small document shaped like LEARN's: items are (ID, kind, text, addressed to) or the same and what it asks: "change" (the default),
+    "attention", or None where the item says nothing of what it asks."""
+    rows = []
+    for ident, kind, text, to, *asks in items:
+        ask = asks[0] if asks else "change"
+        rows.append(phasedoc.new_item(ident, kind, text, carried=True, for_=to, **({"asks": ask} if ask else {})))
     new, _ = phasedoc.prepare({"library": "learn", "version": "0.1.0", "case": "C-1", "made_at": made_at, "items": rows, "built_from": [],
                                "headline": "Some leads and proposals.", "revised_from": None})
     return write(folder, name or phasedoc.file_name("learn", made_at), phasedoc.render(new))
@@ -153,22 +157,17 @@ def lint(path, *inputs):
     return [l for l in lines if l.startswith("problem:")], [l for l in lines if l.startswith("note:")], done.stdout.decode("utf-8")
 
 
-# What the family's checkers cannot see: the IDs inside a strategy folder's chain/*.toml. They read a file as a record only where its schema is in
-# the registry (s2t-chain/1 is not), so each says of every item that rests on a record of the folder that its input, and the member it names, does
-# not hold the ID, and that a cause naming the file's hash is not among the inputs. Everything else they check passes; `without_known_limit` is a
-# list of problems less those lines and nothing else, and the test that says so is `test_phase_native_store.py`.
-NOT_HELD = re.compile(r"(?:problem: 17\.[58] )?(?:item '?[^' ]+'? rests on '?[^' ]+'?, which (?:its input|the member it names) does not hold"
-                      r"|the cause of '?[^' ]+'? is not among the inputs)")
-
-
-def without_known_limit(problems):
-    return [p for p in problems if not NOT_HELD.fullmatch(p)]
+def opaque(notes):
+    """The notes less the one note 5.2 H4 allows where a strategy folder is an input: its files are no family record, so the checker only
+    asks that the folder holds a file with the hash the member names, and says so once."""
+    return [n for n in notes if phasedoc.OPAQUE_NOTE not in n]
 
 
 def lint_native(path, *inputs):
-    """`lint` where a strategy folder is among the inputs: the problems less the lines `NOT_HELD` names (see above)."""
+    """`lint` where a strategy folder is among the inputs: the problems as they are, and the notes less that one allowed note."""
     problems, notes, text = lint(path, *inputs)
-    return without_known_limit(problems), notes, text
+    assert len(notes) - len(opaque(notes)) <= 1, text
+    return problems, opaque(notes), text
 
 
 def exported(case, folder):

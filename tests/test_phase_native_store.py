@@ -82,20 +82,18 @@ class WholeTree(Case):
     def test_the_checkers_find_the_built_from_row_and_say_one_thing_only_of_what_the_records_rest_on(self):
         path, _ = s.document(self, [self.folder])
         found = s.lint(path, self.folder)[0]
-        self.assertTrue(found)
-        self.assertEqual(s.without_known_limit(found), [])
-        self.assertEqual(len([p for p in found if "does not hold" in p]), 20)             # ten records, each: its input, and the member it names
+        self.assertEqual(found, [])                       # 5.2 H4: a file that is no family record is not looked into
         own = phasedoc.check(path, [self.folder], registry=registry.default())
-        self.assertEqual(s.without_known_limit(own[0]), [])
+        self.assertEqual(own[0], [])
 
     @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
-    @unittest.expectedFailure
     def test_hubs_check_with_the_inputs_finds_nothing_to_say_of_the_strategy_folder(self):
-        """EXPECTED FAILURE, and HUB's to settle: its checker reads a file as a record only where the registry lists its schema, so it cannot
-        find S-01 inside chain/strategy.toml and says that the member the item names does not hold it. Revision 5.1 says `rests_on.member` may
-        name any file's hash; the checker asks the file to hold the ID."""
+        """5.2 H4: the checker no longer looks inside a `rests_on.member` file it cannot read; it checks that the folder holds a file with that
+        hash, and says so in at most one note."""
         path, _ = s.document(self, [self.folder])
-        self.assertEqual(s.lint(path, self.folder)[:2], ([], []))
+        problems, notes, text = s.lint(path, self.folder)
+        self.assertEqual(problems, [], text)
+        self.assertLessEqual(len(notes), 1, text)
 
 
 class Confirming(Case):

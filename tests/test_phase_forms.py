@@ -169,8 +169,8 @@ class Help(Case):
 class Describe(Case):
     def test_describe_says_the_revision_the_phase_the_new_commands_and_the_schemas(self):
         said = json.loads(run("describe", "--json")[1])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
-        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 1))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 2))
+        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 2))
         self.assertEqual({"phase", "catalogue", "issue new"} - {c["name"] for c in said["commands"]}, set())
         for schema in ("phase-document/1", "library-catalogue/1", "s2t-record/1", "phase-outcome/1", "phase-issue/1", "phase-proposal/1", "phase-decision/1"):
             self.assertIn(schema, said["schemas"])
