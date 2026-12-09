@@ -143,6 +143,7 @@ def _phase():
         "also_takes": "the owner's guidance text with proposals a person took; LEARN's document (only what is addressed to s2t); "
                       "decisions and issues; its own earlier document; library catalogue snapshots (to check `concerns`)",
         "registry_kinds": sorted(kinds),
+        "decisions": "delegable",
         "measure": "an effect carries its measure of effectiveness (moe) and a task its measure of performance (mop) as `measure`",
         "concerns": "the item key `concerns` (the hub shows it as the Concerns column): each entry is <library>:<id> of a catalogue or a plain word",
     }
@@ -165,6 +166,7 @@ def build():
             "action_effect": list(ACTION_EFFECTS),
             "gates": list(GATES),
             "gap_types": list(GAP_TYPES),
+            "decision_origins": list(records.ORIGINS), "action_decisions": list(records.DECIDES), "action_tells": list(records.TELLS),
         },
         "context": {"schema": context.CONTEXT, "parts": [dict(row) for row in CONTEXT_PARTS],
                     "fit": list(context.FITS),

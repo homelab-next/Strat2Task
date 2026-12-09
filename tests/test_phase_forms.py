@@ -169,14 +169,14 @@ class Help(Case):
 class Describe(Case):
     def test_describe_says_the_revision_the_phase_the_new_commands_and_the_schemas(self):
         said = json.loads(run("describe", "--json")[1])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 2))
-        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 2))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (6, 0))
+        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (6, 0))
         self.assertEqual({"phase", "catalogue", "issue new"} - {c["name"] for c in said["commands"]}, set())
         for schema in ("phase-document/1", "library-catalogue/1", "s2t-record/1", "phase-outcome/1", "phase-issue/1", "phase-proposal/1", "phase-decision/1"):
             self.assertIn(schema, said["schemas"])
         self.assertEqual(said["schemas"]["library-catalogue/1"]["hash"], {"field": "content_sha256", "without": ["content_sha256", "taken"]})
         self.assertEqual(set(said["phase"]), {"inputs", "item_kinds", "id_shape", "same_thing", "catalogues", "siblings", "reference_content", "case_work",
-                                              "complete_input", "also_takes", "registry_kinds", "measure", "concerns", "kinds"})
+                                              "complete_input", "also_takes", "registry_kinds", "measure", "concerns", "kinds", "decisions"})
         self.assertEqual(said["phase"]["kinds"], [{"kind": "strategy", "acts": False}, {"kind": "objective", "acts": False},
                                                   {"kind": "effect", "acts": False}, {"kind": "task", "acts": True}, {"kind": "word", "acts": False}])
         self.assertEqual(said["phase"]["siblings"], [])

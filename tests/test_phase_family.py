@@ -15,7 +15,10 @@ RULES = ("same-bytes", "text-from-data", "input-order", "missing-input-is-a-gap"
          "outcome-never-edits-an-item", "beside-does-not-edit-an-item", "describe-says-17-7", "legend-after-the-work", "no-wording-workaround", "a-view-is-not-a-case-document",
          "supersede-lists-what-it-left-out", "a-saved-answer-replays-exactly", "a-lesson-for-this-module-is-proposed-and-a-persons-accept-applies-it",
          "a-models-decision-about-a-lesson-counts-for-nothing", "an-item-for-attention-is-not-a-decision", "a-catalogue-is-an-input", "phase-help-works", "checkers-agree",
-         "no-path-machine-or-account")
+         "no-path-machine-or-account",
+         "a-delegates-decision-counts-under-an-entry-at-the-level-in-force", "a-delegates-decision-below-the-level-counts-for-nothing",
+         "a-restraint-overrides-an-action", "a-list-no-person-issued-counts-for-nothing", "a-persons-decision-counts-whatever-the-list-says",
+         "rows-about-the-same-item-are-named-beside-each-other")
 
 
 @unittest.skipUnless(HUB_THERE, "HUB is not beside the repository")
@@ -41,7 +44,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 2))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (6, 0))
 
 
 class Rules(Case):

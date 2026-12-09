@@ -63,6 +63,7 @@ class Phase:
         self.fresh, self.members, self.old_items, self.ups, self.content = {}, {}, {}, {}, {}
         self.dropped = set()
         self.together, self.lesson_for, self.lesson_state = {}, {}, {}
+        self.under, self.also, self.applied = {}, None, []
 
     # ------------------------------------------------------------ small things
     def note(self, inp, why, fault=False):
@@ -364,11 +365,17 @@ class Phase:
             if rec["id"] in self.twice:
                 continue
             mark = mark_of(inp, rec)
-            if not records.counts(rec)[0]:
-                self.note(inp, "counts for nothing: " + records.counts(rec)[1])
+            for_lesson = lesson is not None and self.module_of(about["library"]) != TOKEN
+            counts, why, entry = self.counts(rec, lesson if for_lesson else None)
+            if not counts:
+                self.note(inp, "counts for nothing: " + why)
                 self.read.append({**mark, "effect": "counts-for-nothing"})
                 continue
-            if lesson is not None and self.module_of(about["library"]) != TOKEN:
+            self.also = None
+            if entry is not None:                    # revision 6: a delegate's decision that counts is applied as a person's, and says under which entry
+                self.under[inp.sha256, rec["id"]] = {"entry": entry["id"], "level": rec["under"]["level"]}
+                self.also = {"kind": "record", "input": rec["under"]["actions_sha256"], "id": entry["id"]}
+            if for_lesson:
                 self.lesson_decision(inp, rec, lesson, mark)
                 continue
             now, row = self.items.get(about["item"]), self.proposed.get(about.get("proposal"))
@@ -390,7 +397,34 @@ class Phase:
                     self.rejected.add(row["id"])
             if moved:
                 self.because(about["item"], {**mark, "name": inp.name})
+                if self.also:
+                    self.because(about["item"], self.also)
+            if row is not None and moved:
+                self.applied.append(row)
             self.read.append({**mark, "effect": "applied" if moved or row is not None and rec["decision"] == "reject" else "nothing-to-change"})
+
+    def counts(self, rec, lesson=None):
+        """(whether the decision counts, why, the entry) from the spine's one rule, and nothing decided here. The item the row concerns is the item
+        the decision is about, or for a decision about a lesson the item the lesson's row is to (the first by row ID), else the item its `concerns`
+        names; the change is the lesson's `Change` row."""
+        about = rec["about"]
+        if lesson is None:
+            item_id, change = (about["item"] if about["item"] in self.items else None), None
+        else:
+            item_id, change = self.lesson_concern(lesson), next((r.get("text") for r in lesson["item"].get("shown", [])
+                                                                 if isinstance(r, dict) and r.get("label") == "Change"), None)
+        item = self.items.get(item_id)
+        return records.counts(rec, {"library": TOKEN, "kind": item["kind"] if item else None, "change": change}, self.loaded)
+
+    def lesson_concern(self, state):
+        """The ID of the item of this document that the row of a lesson concerns, or None."""
+        rows = sorted((self.proposed[r] for r in state["rows"] if r in self.proposed), key=lambda r: r["id"])
+        if rows:
+            return rows[0]["item"] or rows[0]["id"]
+        for entry in state["item"].get("concerns") or []:
+            if isinstance(entry, str) and entry.partition(":")[0] == TOKEN and entry.partition(":")[2] in self.items:
+                return entry.partition(":")[2]
+        return None
 
     def not_whole(self, inp, rec):
         """A decision that is not whole, about this module: it counts for nothing, and is read as that (17.12.8)."""
@@ -443,7 +477,7 @@ class Phase:
         mark = {"kind": "lesson", "input": inp.sha256, "id": lid}
         cause = {**mark, "name": inp.name}
         detail = f"{LESSON_DETAIL}{lib} {lid} {sha}"
-        state = {"mark": mark, "cause": cause, "sha": sha, "rows": [], "final": None}
+        state = {"mark": mark, "cause": cause, "sha": sha, "rows": [], "final": None, "item": it}
         self.lesson_for[lib, lid] = self.lesson_state[inp.sha256, lid] = state
         if phasedoc.asks_of(it) == "attention":          # 5.2 H1: read once as noted; no row is put up for a decision, no record is made
             state["final"], state["attention"] = "noted", {"from": lib, "text": it.get("text", "")}
@@ -520,11 +554,16 @@ class Phase:
                     self.items[row["id"]] = {**made, "state": "retired"}
                     self.because(row["id"], decided)
                     self.because(row["id"], state["cause"])
+                    if self.also:
+                        self.because(row["id"], self.also)
             elif row["change"] == "retired" and row["item"] in self.items and self.items[row["item"]]["state"] != "retired":
                 self.items[row["item"]] = {**self.items[row["item"]], "state": "retired"}
                 del self.proposed[row["id"]]
                 self.because(row["item"], decided)
                 self.because(row["item"], state["cause"])
+                if self.also:
+                    self.because(row["item"], self.also)
+                self.applied.append(row)
                 applied += 1
             elif not row["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED):
                 said = phasedoc.ACCEPTED_NOT_APPLIED + ": "
@@ -598,6 +637,8 @@ class Phase:
                     self.note(inp, "a ledger with no row for an item of this document: it edits no item")
             elif schema in ("s2t-outcome/1", "s2t-tasking/2"):
                 self.note(inp, "a run record or a tasking that is not whole, or that this module reads for nothing here: it edits no item")
+            elif schema in (records.ACTIONS, records.LEVEL):
+                pass                                    # revision 6: read by `records.counts` for every decision; named in built_from, never unused
             else:
                 self.note(inp, "a record this module does not read")
 
@@ -750,10 +791,14 @@ class Phase:
         self.recheck()
         self.lessons()
         self.decisions()
+        for row in self.read:
+            if row["kind"] == "decision" and (row["input"], row["id"]) in self.under:
+                row["under"] = self.under[row["input"], row["id"]]
         self.settle_lessons()
         self.issues()
         self.outcomes()
         self.break_cycles()
+        self.same_item()
         self.settle_beside()
         if LEGEND_ID not in self.items and not self.old and any(i["kind"] in KINDS for i in self.items.values()):
             item = phasedoc.new_item(LEGEND_ID, "word", LEGEND_TEXT, legend=True)
@@ -763,10 +808,7 @@ class Phase:
         self.dropped_concerns()
         self.gaps_of_the_chain()
         self.assumptions_of_the_chain()
-        proposed = sorted((p for p in self.proposed.values()
-                           if (p["item"] is None and self.items.get(p["id"], {}).get("state") == "proposed")
-                           or (p["item"] is not None and self.items.get(p["item"], {}).get("state") not in (None, "retired"))),
-                          key=lambda p: p["id"])
+        proposed = self.waiting()
         order = sorted(self.items.values(), key=lambda i: (KINDS.index(i["kind"]) if i["kind"] in KINDS else 9,
                                                            phase_input.sort_key(i["id"])))
         count = {k: len([i for i in order if i["kind"] == k and i["state"] != "retired" and not self.is_lesson_item(i)]) for k in KINDS}
@@ -792,10 +834,50 @@ class Phase:
             new, _ = phasedoc.prepare(data)
         return new
 
+    def waiting(self):
+        """The rows that wait for a person: those whose item is still there to be decided."""
+        return sorted((p for p in self.proposed.values()
+                       if (p["item"] is None and self.items.get(p["id"], {}).get("state") == "proposed")
+                       or (p["item"] is not None and self.items.get(p["item"], {}).get("state") not in (None, "retired"))),
+                      key=lambda p: p["id"])
+
+    def same_item(self):
+        """Revision 6: rows that came from lessons or proposals (waiting, or applied in this document) and concern the same item. The item each
+        concerns is the item of the row, or for a row that adds one, the item its lesson's `concerns` names. Each such item carries a `beside`
+        row `Also about this item` for each of its rows (ID and text) and the document holds ONE gap for a person; nothing is chosen between them."""
+        by_item = {}
+        for row in [*self.waiting(), *self.applied]:
+            causes = [c for c in [row.get("cause"), *(row.get("also") or [])] if isinstance(c, dict)]
+            cause = next((c for c in causes if c.get("kind") in ("lesson", "proposal")), None)
+            if cause is None:
+                continue
+            item_id = row["item"]
+            if item_id is None:
+                lesson = next((s["item"] for s in self.lesson_state.values() if s["mark"]["id"] == cause.get("id")), None)
+                item_id = next((e.partition(":")[2] for e in (lesson or {}).get("concerns") or []
+                                if isinstance(e, str) and e.partition(":")[0] == TOKEN and e.partition(":")[2] in self.items), None)
+            if item_id in self.items:
+                by_item.setdefault(item_id, {})[row["id"]] = (row, cause)
+        held, named = self.loaded.ids_by_hash(), []
+        for item_id, rows in sorted(by_item.items()):
+            if len(rows) < 2:
+                continue
+            for rid, (row, cause) in sorted(rows.items()):
+                found = cause["input"] if cause.get("input") in held else (self.old_input.sha256 if self.old_input else None)
+                if found is None:
+                    continue
+                said = {"label": "Also about this item", "text": one_line(f"{rid}: {row['text']}", 400)[0], "input": found,
+                        **({"id": cause["id"]} if cause.get("input") == found and cause.get("id") in held[found] else {})}
+                self.beside.setdefault(item_id, []).append(said)
+                named.append(rid)
+        if named:
+            self.gap("GAP-same-item", "these concern the same item and may not all be wanted", "a person decides which of them is wanted; "
+                     "deciding one does not decide the others", "person", sorted(named))
+
     def settle_beside(self):
         """`beside` is carried from the earlier document and added to by this cycle's inputs; it is not in any item's hash."""
         for ident, item in list(self.items.items()):
-            rows = [dict(r) for r in (self.old_items.get(ident) or {}).get("beside", [])]
+            rows = [dict(r) for r in (self.old_items.get(ident) or {}).get("beside", []) if r.get("label") != "Also about this item"]
             rows += [r for r in self.beside.get(ident, []) if r not in rows]
             item = {k: v for k, v in item.items() if k != "beside"}
             if rows:
