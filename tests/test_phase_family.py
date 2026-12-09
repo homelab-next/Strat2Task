@@ -44,7 +44,7 @@ class HubKit(Case):
         from hublib import describe
         said = json.loads(s.cmd("describe", "--json")[1])
         self.assertEqual(describe.phase_problems(said), [])
-        self.assertEqual((said["part17_revision"], said["part17_patch"]), (6, 1))
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (6, 2))
 
 
 class Rules(Case):

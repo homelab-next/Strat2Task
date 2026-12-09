@@ -157,7 +157,8 @@ class Delegation(Case):
         self.assertTrue(all(set(b) == {"label", "id", "text"} for b in beside))                # a row of this document: no input
         for row in rows.values():
             self.assertTrue(any(b["id"] == row["id"] and b["text"] == row["text"] for b in beside))
-        gaps = [g for g in doc["gaps"] if g["text"] == "these concern the same item and may not all be wanted"]
+        gaps = [g for g in doc["gaps"] if g["text"] == "these concern E-01 and may not all be wanted"]
+        self.assertEqual([g["closes"] for g in gaps], ["decide which of them is wanted; deciding one does not decide the other"])
         self.assertEqual([(g["for"], g["items"]) for g in gaps], [("person", ["P-E-01-PRP-0001", "P-E-01-PRP-0002"])])
         self.assertEqual(s.lint_native(path, self.folder, two)[:2], ([], []))
         # deciding one does not decide the other: the other stays waiting, and nothing is left to name

@@ -435,6 +435,13 @@ one to reword E-01) and one for another module, a person's accept of both propos
 - **P9.** The plain decision form offers `origin` and `as_role`, so the decision files of the cycle 2 example changed, and the hashes that name them.
 - A document made with no list handed in differs from 0.2.0's only in the version and the hashes that cover it, and in the hashes of the example's decision files.
 
+## Following revision 6 patch 2 (Q1, Q2), version 0.2.2
+
+- The spine (`phasedoc.py`), `contract-17.md` and `revision-6.md` are HUB's at patch 2; `describe` says `part17_patch: 2`. Q1 (the document's own `made_at` is kept whole when strings are set aside) needs nothing of this module.
+- **Q2.** The same-item gap reads `these concern <ID> and may not all be wanted`, closing `decide which of them is wanted; deciding one does not decide the other`; `<ID>` is the item the rows concern. Rows of more than one item
+  give one gap each, `GAP-same-item-<ID>`, each with its own row IDs in `items` (before: one `GAP-same-item`).
+- The examples hold no same-item gap, so they changed only in the version (`0.2.2`) and the hashes that cover it; `tests/fixtures/context/baseline.json` changed in the seven answers that print the version.
+
 ## What is pinned to the hub
 
 The spine code is held byte-equal to HUB's; `registry.toml` is a consistent part of HUB's (every entry it holds equals HUB's, HUB may hold more); `contract-17.md` equals HUB's while both report the same `part17_revision` and `part17_patch`.

@@ -848,18 +848,15 @@ class Phase:
             ident = row["id"] if row["id"] in waiting else (row["item"] or row["id"])
             for item_id in about:
                 by_item.setdefault(item_id, {})[ident] = row
-        named, open_ = set(), False
         for item_id, rows in sorted(by_item.items()):
             if len(rows) < 2:
                 continue
             for ident, row in sorted(rows.items()):
                 self.beside.setdefault(item_id, []).append({"label": "Also about this item", "id": ident,
                                                             "text": one_line(row["text"], 400)[0]})
-                named.add(ident)
-                open_ = open_ or ident in waiting
-        if open_:
-            self.gap("GAP-same-item", "these concern the same item and may not all be wanted", "a person decides which of them is wanted; "
-                     "deciding one does not decide the others", "person", sorted(named))
+            if any(ident in waiting for ident in rows):
+                self.gap(f"GAP-same-item-{item_id}", f"these concern {item_id} and may not all be wanted",
+                         "decide which of them is wanted; deciding one does not decide the other", "person", sorted(rows))
 
     def settle_beside(self):
         """`beside` is carried from the earlier document and added to by this cycle's inputs; it is not in any item's hash."""
