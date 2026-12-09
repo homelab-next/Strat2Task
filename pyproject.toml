@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "strat2task"
-version = "0.1.0"
+version = "0.2.0"
 description = "A checked chain from strategy to objective to effect to task, and one tasking per task. It takes no action."
 readme = "README.md"
 requires-python = ">=3.11"
