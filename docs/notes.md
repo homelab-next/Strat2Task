@@ -345,7 +345,7 @@ for every task when the chain hash scheme does. A person who reads "written agai
 
 ## Following revision 5
 
-Revision 5 and its patch 5.1 of part 17 (HUB's `docs/decisions.md`, "Revision 4.1", "Revision 5", "Revision 5.1"; `docs/adopting.md`, section 8; the loop
+Revision 5 and its patches 5.1 and 5.2 of part 17 (HUB's `docs/decisions.md`, "Revision 4.1", "Revision 5", "Revision 5.1"; `docs/adopting.md`, section 8; the loop
 walk's `tests/loop/REPORT.md`, misfits 4 and 10 and section (c)). The spine (`phasedoc.py`, `records.py`, `inputs.py`, `registry.py`, `canon.py`, `text.py`,
 `danger.py`), the registry and `contract-17.md` are HUB's again, byte for byte (the equality tests are kept); `describe --json` says `part17_revision: 5`,
 `part17_patch: 1` and `phase.kinds` as `[{kind, acts}]` (`task` true, the rest false), which a test holds equal to the registry. Revision 4.1 comes with the
@@ -378,15 +378,11 @@ What changed in the hand-off (the full shape is in `phase-document.md`):
 
 What is still awkward, and HUB's:
 
-- **HUB's checkers cannot hold a native store's IDs.** Given the strategy folder as an input, both `hublib.lint` and the vendored `phasedoc.check` find the
-  `built_from` row and every hash right, and then say of each record item that its input, and the member it names, does not hold the ID (and of a proposed
-  record's cause that the file's hash is not among the inputs): a file is read as a record only where the registry lists its schema, and `s2t-chain/1` is
-  not listed. Revision 5.1 says `rests_on.member` may name any file's hash; the checker asks the file to hold the ID. This module does not weaken its rows to
-  please it (an item with no `rests_on` would pass). `tests/phase_support.py` names exactly these lines (`NOT_HELD`) and the tests drop them and nothing else;
-  `test_phase_native_store.py` holds the count and an expected failure that goes the day HUB reads an ID out of a file it does not know, or skips the
-  check for a member that is not a record.
-- **The kit's first document must not hold a proposed child.** Its rule `legend-after-the-work` wants a table row for every item, and revision 4.1
-  prints a proposed child inside its parent's line; so the kit is run on a chain every record of which is confirmed.
+- **Native store IDs (settled, 5.2 H4).** HUB's checker no longer looks inside a `rests_on.member` file it cannot read: it checks that the folder holds a file with
+  that hash and says so in one note. The `NOT_HELD` filter of `tests/phase_support.py` is gone; `lint_native` only sets that one note aside, and the former expected
+  failure in `test_phase_native_store.py` is a passing assertion (0 problems, at most one note).
+- **The kit's first document may hold a proposed child (settled, 5.2 H3).** The kit now accepts a proposed child on its parent's line, so `HubKit` runs on a chain with
+  `T-05` proposed, and so passes `an-item-for-attention-is-not-a-decision` on it.
 - **A new task from a lesson that names nothing is an invention of a kind**: the module has no other item to hang a "look again" on. It is proposed, never
   current, and no check of the chain counts it.
 
@@ -395,9 +391,20 @@ shorter gaps are no longer enough lines; a strategy folder and its exported reco
 two records), `test_phase_beside` (`GAP-kind-<measure ID>`; the strategy folder is the input), `test_phase_cycles`, `test_phase_family` (revision 5.1; the four
 new kit rules; a confirmed chain for the kit; the legend test looks for the proposed child in its parent's line), `test_phase_forms` (the describe keys),
 `test_phase_inputs` (lessons are read by `for`, have a `lesson` cause and a read row each), `test_phase_examples` (the cycle 2 changes and the line counts: 62, 93
-and 107). The helper `learn_document` writes `for`, not a `detail`. New: `test_phase_native_store`, and tests in `test_phase_inputs`, `test_phase_forms` and
+and 103). The helper `learn_document` writes `for`, not a `detail`, and `asks` (`change` unless the item says otherwise). New: `test_phase_native_store`, and tests in `test_phase_inputs`, `test_phase_forms` and
 `test_phase_spine`.
 
-The examples: `examples/cycle1` 62 lines; `examples/guidance` 93 lines; `examples/cycle2` 107 lines, with LEARN's lead, two proposals for `s2t` (one to retire T-04,
+The examples: `examples/cycle1` 62 lines; `examples/guidance` 93 lines; `examples/cycle2` 103 lines, with LEARN's lead (`asks: attention`), two proposals for `s2t` (one to retire T-04,
 one to reword E-01) and one for another module, a person's accept of both proposals, and T-05 retired by a decision: T-04 is retired and E-01's reword waits as
 `accepted, and this module does not know how to apply it`.
+
+## Following patch 5.2 (H1, H3, H4)
+
+- **H1.** Only an item that carries `asks: "change"` becomes a `proposed` row (as before). One that carries `asks: "attention"`, or no `asks`, is one `read` row with
+  effect `noted` and the keys `from` (the sending library) and `text`, written as HUB's reference module writes them; the vendored spine derives the `attention` row of
+  `for_a_person` and prints `### For your attention`. It makes no task (no `T-nn`) and no `changes` row. If any such item had no `asks`, one assumption (`ASM-asks`,
+  `stands_for` the contract's words) says they were read as attention. A person's decision about an attention item is read `nothing-to-change` (`stale` where it names
+  another hash). Lessons that ask for a change, and a person's decision confirming a chain record, are as before. The cycle 2 example's lead asks for attention, so
+  the document lost its `T-06` and its "Take or leave" row (107 to 103 lines).
+- **Walk.** In HUB's loop walk (read only) both Strat2Task documents pass `hublib.lint` with their inputs and `--registry` (0 problems, one note); the cycle 2 document
+  is 112 lines (was 128), "Needs a person" holds 1 row (was 7) and six lines under `### For your attention`, and `T-08` to `T-13` are gone (LEARN had no `asks` yet).

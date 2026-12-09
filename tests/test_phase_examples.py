@@ -76,10 +76,10 @@ class Documents(Case):
         self.assertEqual({i["id"] for i in second["items"] if i["state"] == "retired"}, {"T-04", "T-05"})
         self.assertEqual([(c["item"], c["change"], c["cause"]["kind"]) for c in second["changes"]], [("T-04", "retired", "decision"), ("T-05", "retired", "decision")])
         self.assertEqual([c["also"][0]["kind"] for c in second["changes"] if "also" in c], ["lesson"])        # T-04: a person accepted LEARN's lesson
-        self.assertEqual([(p["id"], p["item"]) for p in second["proposed"]], [("P-E-01-PRP-0001", "E-01"), ("T-06", None)])
+        self.assertEqual([(p["id"], p["item"]) for p in second["proposed"]], [("P-E-01-PRP-0001", "E-01")])
         self.assertTrue(second["proposed"][0]["text"].startswith(phasedoc.ACCEPTED_NOT_APPLIED))        # the reword is a person's edit of the input
         self.assertEqual({(r["kind"], r["id"], r["effect"]) for r in second["read"] if r["kind"] == "lesson"},
-                         {("lesson", "LED-0001", "proposed"), ("lesson", "PRP-0001", "nothing-to-change"), ("lesson", "PRP-0003", "applied")})
+                         {("lesson", "LED-0001", "noted"), ("lesson", "PRP-0001", "nothing-to-change"), ("lesson", "PRP-0003", "applied")})
         self.assertEqual(second["revised_from"]["sha256"], first["sha256"])
         self.assertEqual([r["name"] for r in second["unused"]], [])
 
@@ -97,7 +97,7 @@ class Documents(Case):
 
     def test_the_line_counts_of_the_documents(self):
         counts = {part: len((EXAMPLES / part / DOCS[part]).read_text(encoding="utf-8").splitlines()) for part in DOCS}
-        self.assertEqual(counts, {"cycle1": 62, "guidance": 93, "cycle2": 107})
+        self.assertEqual(counts, {"cycle1": 62, "guidance": 93, "cycle2": 103})
 
 
 if __name__ == "__main__":

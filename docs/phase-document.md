@@ -1,7 +1,7 @@
 # The phase document of Strat2Task: the hand-off for the next module
 
 For the authors of GOALS and PLANS (and anything else that reads `S2T_<time>.md`). It says what `s2t phase` hands back: every item kind, its ID
-shape, and the keys each carries. The contract is `contract-17.md` (revision 5, patch 1); `phase-spec.md` says what the module does; this says what you can
+shape, and the keys each carries. The contract is `contract-17.md` (revision 5, patch 2); `phase-spec.md` says what the module does; this says what you can
 rely on when you read the data block (the last section of the document, a `phase-document/1`). Read the data, never the text above it. A decimal
 or a model's words are never a number here: where a field is null, say so.
 
@@ -68,12 +68,16 @@ An effect and a task of the second invented cycle (`examples/cycle2`), the task 
 ## The rest of the document, as it matters to a reader
 
 - **`proposed`**: a record nobody confirmed (a new item, `item: null`, the ID of the item), a change a lesson or an issue suggests (`item` is the item),
-  a task a lesson made of its words (`item: null`), or a proposal nobody took. None is applied. **`for_a_person`** lists them with every gap whose `for` is `person`.
+  a task a lesson made of its words (`item: null`), or a proposal nobody took. None is applied. Only an item that asks for a change (`asks: "change"`) makes a lesson row. **`for_a_person`** lists them with every gap whose `for` is `person`.
   A row made from a lesson has the cause `{kind: lesson, input: the LEARN document's hash, id: the lesson item's ID}`; a row for a lesson a person accepted and
   this module cannot apply starts `accepted, and this module does not know how to apply it: a person edits the input`.
 - **`read`**: one `{kind: lesson, input, id, effect}` row for every item of another module's document that is `for` this module (effect `proposed`, `applied`,
-  `rejected`, `nothing-to-change`, `stale` or `counts-for-nothing`), and for a LEARN document with nothing for it the one row `{kind: lesson, input: its hash,
-  id: its name, effect: none-for-this-module}`; and one `{kind: decision, ...}` row for each decision about this module or about one of its lessons. A person's
+  `rejected`, `nothing-to-change`, `stale`, `counts-for-nothing` or `noted`), and for a LEARN document with nothing for it the one row `{kind: lesson, input: its hash,
+  id: its name, effect: none-for-this-module}`; and one `{kind: decision, ...}` row for each decision about this module or about one of its lessons. An item that
+  asks for attention, or says nothing of what it asks, is one row `{kind: lesson, input, id, effect: noted, from: the sending library, text}`: it makes no `proposed`
+  row, no task and no `changes` row, and is listed in `for_a_person` as `{kind: attention, id, from, text}` and printed under `### For your attention` at the end of
+  "Needs a person", one line `<module> <ID>: <text>`. When an item for this module says nothing of what it asks, one assumption (`ASM-asks`) says it was read as asking
+  for attention. A decision about such an item changes nothing (`nothing-to-change`). A person's
   `accept` about a record of the chain (library `s2t`, the ID and the item hash) makes that record `current`: the change is `added` with the decision as its cause.
 - **`gaps`**: rows that say the same thing are one gap whose `items` lists the IDs it is about (the text is printed `<text>: E-01, E-02`). `GAP-level-<kind>` (a
   level nothing fills), `GAP-moe`, `GAP-mop`, `GAP-role`, `GAP-target`, `GAP-concerns` (say nothing about what they concern), `GAP-parent-<kind>` (no objective, effect

@@ -167,16 +167,17 @@ def degraded(root):
 
 
 def learn_document(folder, first):
-    """A small document shaped like LEARN's: a lead and two proposals addressed to s2t (one asks for a task to be retired), a proposal
-    addressed to another module. Its items are `proposed`, as LEARN leaves them until somebody takes them."""
+    """A small document shaped like LEARN's: a lead that asks for attention and two proposals that ask for a change, addressed to s2t (one
+    asks for a task to be retired), a proposal addressed to another module. Its items are `proposed`, as LEARN leaves them until somebody
+    takes them."""
     items = [
         phasedoc.new_item("LED-0001", "lead", "Look again at why the weekly hunt of scheduled tasks was not run in the second week.",
-                          state="proposed", carried=True, for_="s2t"),
+                          state="proposed", carried=True, for_="s2t", asks="attention"),
         phasedoc.new_item("PRP-0001", "proposal", "Reword E-01 so that it says which workstation groups it covers.",
-                          state="proposed", carried=True, for_="s2t"),
-        phasedoc.new_item("PRP-0002", "proposal", "Add the second approver to the weekly check.", state="proposed", carried=True, for_="plans"),
+                          state="proposed", carried=True, for_="s2t", asks="change"),
+        phasedoc.new_item("PRP-0002", "proposal", "Add the second approver to the weekly check.", state="proposed", carried=True, for_="plans", asks="change"),
         phasedoc.new_item("PRP-0003", "proposal", "Retire T-04: the hunt for reads of the credential store repeats T-03.",
-                          state="proposed", carried=True, for_="s2t"),
+                          state="proposed", carried=True, for_="s2t", asks="change"),
     ]
     data = {"library": "learn", "version": "0.1.0", "case": "C-EXAMPLE", "made_at": T_LEARN, "items": items, "built_from": [],
             "headline": "One lead and three proposals; three are for s2t.", "revised_from": None}

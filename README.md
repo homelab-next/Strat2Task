@@ -125,7 +125,7 @@ failed check; 2 input it does not know.
 ## Strat2Task as a phase of the family
 
 `s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
-handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 5 patch 1, held in
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 5 patch 2, held in
 `docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`; what it hands the next module, key by key, is in
 `docs/phase-document.md`). It is first in the owner's loop: guidance, a mission, long-term
 goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then
@@ -141,14 +141,14 @@ PLANS. On a later cycle it is handed its own earlier document with lessons, and 
   to depth 4 (at most 1000, links not followed, names that start with `.` and `__pycache__` skipped), each by its path with `/` and its hash (the
   canonical JSON hash for a family record, else the SHA-256 of its bytes), `members` the number of files. An item rests on the folder and, as `member`,
   on the hash of the file its record lives in (`chain/tasks.toml`). The vendored `inputs` code does the reading; nothing else hashes a folder here.
-  HUB's checker, given the folder, finds the row and every hash; it cannot read an ID out of `chain/*.toml` (the registry does not list that schema), so
-  it says of each record that its input does not hold it. That is HUB's to settle (`docs/notes.md`, "Following revision 5").
+  HUB's checker, given the folder, finds the row and every hash; it does not look inside a file it cannot read (patch 5.2, H4) and says so in one note.
 - **What else it reads.** The owner's guidance text (a line becomes an item only through a `phase-proposal/1` a person took), LEARN's
   document, decisions and issues, catalogue snapshots of the family's libraries (to check `concerns`; handed in as a path like any input, or
   with `--catalogue FILE`), and its own earlier document. An EVAL ledger and an outcome
   are shown beside the task they are about (`beside`, labels `Outcome` and `Scored`): they edit no item and are never a change.
-- **A lesson is said, not done.** Every item of a handed-in document of another module (LEARN's) that carries `for` = `s2t` (or `strat2task`), whatever its
-  state there, becomes this module's own `proposed` row, caused by `{kind: lesson, input, id}`: a proposed change to each record the lesson names, a
+- **A lesson is said, not done.** Every item of a handed-in document of another module (LEARN's) that carries `for` = `s2t` (or `strat2task`) is read once,
+  whatever its state there. One that carries `asks: "attention"`, or no `asks` (then one assumption says it was read so), makes no row and no task: it is one
+  `read` row `noted` and one line under `### For your attention` at the end of "Needs a person". One that carries `asks: "change"` becomes this module's own `proposed` row, caused by `{kind: lesson, input, id}`: a proposed change to each record the lesson names, a
   retirement where it opens with "Retire T-04", else one new proposed task made of its words. Nothing is applied. A `person:` decision whose `about` names
   the lesson item (library `learn`, its ID and its hash) accepts or rejects it here: accept applies only a retirement of a task; anything else (a
   reworded record is a person's edit of the strategy folder) leaves the row waiting and says `accepted, and this module does not know how to apply it: a
