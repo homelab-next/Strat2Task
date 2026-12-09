@@ -426,6 +426,15 @@ one to reword E-01) and one for another module, a person's accept of both propos
 - **Tests.** `tests/test_phase_delegation.py`: a delegate's decision that counts, one below the level, one a restraint stops (`never`, and only words), a list no person issued, no list, a level not in
   force, a person's decision with a hostile list, a decision about an item of this module, two rows about one item, and one.
 
+## Following revision 6 patch 1 (P1 to P9), version 0.2.1
+
+- The spine, registry and contract are HUB's at patch 1; `describe` says `part17_patch: 1`.
+- **P1.** `counts` is handed `kinds`: the existing items a lesson's `concerns` names as `s2t:<ID>`, else the item its row is to (`phasedoc.lesson_concerns`); the local reading of the first row is gone.
+- **P3, P4.** `Also about this item` rows are `{label, id, text}` with no `input`, made afresh and never carried; waiting rows and rows applied in this document; the gap only while one waits. Rows applied in an earlier document are not in this one, so are not named.
+- **P6.** A decision not whole is `unused` with a fault and has no `read` row (before: a `counts-for-nothing` row). **P5.** The reason is the spine's, with or without a list.
+- **P9.** The plain decision form offers `origin` and `as_role`, so the decision files of the cycle 2 example changed, and the hashes that name them.
+- A document made with no list handed in differs from 0.2.0's only in the version and the hashes that cover it, and in the hashes of the example's decision files.
+
 ## What is pinned to the hub
 
 The spine code is held byte-equal to HUB's; `registry.toml` is a consistent part of HUB's (every entry it holds equals HUB's, HUB may hold more); `contract-17.md` equals HUB's while both report the same `part17_revision` and `part17_patch`.

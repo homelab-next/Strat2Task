@@ -106,10 +106,13 @@ the kind of the item the row concerns and, for a lesson, the lesson's `Change` w
   `counts for nothing: ` and the reason the rule gave, word for word.
 - **A person's decision** counts whatever the list says, and its `read` row has no `under`.
 - **A list and a level** are read, named in `built_from`, and never listed under `unused`.
-- **Rows about one item.** When two or more rows from lessons or proposals (waiting, or applied in this document) concern the same item, that item carries one
-  `beside` row `Also about this item` for each of them (`<row ID>: <its text>`), and the document holds ONE gap for a person, `these concern the same item and may not
-  all be wanted`, whose `items` are the row IDs. A lesson that adds an item and names `s2t:<ID>` in its `concerns` concerns that item. Nothing is chosen between them,
-  and deciding one does not decide the others. These `beside` rows are made again each cycle and not carried.
+- **The item a decision concerns** is the EXISTING item the lesson names: each item of this document its `concerns` names as `s2t:<ID>`, else the item its row is to.
+  `counts` is handed the kinds of those items; an entry allows the decision only if every one fits.
+- **A decision that is not whole** is under `unused` with `fault: true` and the problem, has no `read` row, and is not asked of `counts`.
+- **Rows about one item.** When two or more rows from lessons or proposals, waiting or applied in this document, concern the same item, that item carries a
+  `beside` row `Also about this item` for each of them, `{label, id, text}`: the row's ID in this document (the item a `changes` row is about, for an applied one) and its
+  text, with no `input`. The document holds ONE gap for a person, `these concern the same item and may not all be wanted`, whose `items` are those row IDs, while at least one
+  still waits. Nothing is chosen between them, and deciding one does not decide the others. These rows and the gap are made afresh for each document and never carried.
 
 What this module does NOT say: whether a goal is met, whether a run of an earlier wording still counts (it says only that the wording changed, in `beside`), or
 which library item to use. It links and checks.

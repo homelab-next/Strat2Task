@@ -16,7 +16,7 @@
   "code": 0,
   "n": 221,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "037e326baf576c9254c35f7b81b2322eba8ea40e0b168d98ffefb44803eeca94"
+  "stdout_sha256": "d1662726511b067b4aeb55a0c9ee34d936d8191218c7938ed3a01cbb5a8129fe"
  },
  "coverage": {
   "argv": [
@@ -64,7 +64,7 @@
   "code": 0,
   "n": 2727,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "47698013dd494aad0fa82cb59f8d7a6c4c04a8516854496207b3f4dce3dce782"
+  "stdout_sha256": "1cbe7b604b82e3d50c90232888806eece88ab2fbe5d64b5c547abeca47939ee6"
  },
  "get": {
   "argv": [
@@ -93,7 +93,7 @@
   "code": 0,
   "n": 2834,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "299765d83e0da75f75789feab229958c54580ada335b208547d9005bf8ed2587"
+  "stdout_sha256": "ff9593bd146c5d4af173bbe452ace40a80f38e81cff8a28b2a3935bf914c6c16"
  },
  "match": {
   "argv": [
@@ -113,7 +113,7 @@
   "code": 0,
   "n": 373,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "c4e1659e11225e7b7966229f3a95abf1f8e61b5ff1020f1045910cbc3a2fd3d7"
+  "stdout_sha256": "f66c7395996e6f235184d9b8a5066a06549dc5addb7eb74f8eb5089a8db1d819"
  },
  "questions-json": {
   "argv": [
@@ -123,7 +123,7 @@
   "code": 0,
   "n": 4066,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "0e1592439723a2faec7a0af1e5c997e6ddf88afa469926445f94e595b0cfc2f5"
+  "stdout_sha256": "6244b87275224d8297763130ec51ea91e1d11817a224f7479434f6402c718104"
  },
  "tasking": {
   "argv": [
@@ -133,7 +133,7 @@
   "code": 0,
   "n": 8531,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "bf4213e3ea28d034c1c0c6dcbbd27aea435574b89de94feae2da20ffd01094c8"
+  "stdout_sha256": "a4f98ebed0f539d9394a07edaeee30b305ac52648193c3f82a6b6f41322da407"
  },
  "trace": {
   "argv": [
@@ -154,6 +154,6 @@
   "code": 2,
   "n": 342,
   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdout_sha256": "69549bd5ed73c652ea8ec8cc60a7cb24b6d2d4498a00cee2090f77a0f33d9b16"
+  "stdout_sha256": "860239150f3901abc5e882d14bd8e288a2a14de5d6f539a035e65241ab4b12bf"
  }
 }

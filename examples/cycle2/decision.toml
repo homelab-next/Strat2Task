@@ -5,6 +5,8 @@ decision = "reject"   # accept, reject
 reason = "Nobody uses what it produces."   # one line; required for reject
 by = "person:a.rivera"   # a model's decision counts for nothing
 made_at = "2026-12-16T09:00:00Z"   # UTC, YYYY-MM-DDTHH:MM:SSZ
+# origin = ""   # optional: directed, recommended-approved, recommended-modified, recommended-rejected, delegated; left out it reads as `not stated`
+# as_role = ""   # optional: the role you claim to hold, a plain token
 
 [about]
 library = "s2t"
