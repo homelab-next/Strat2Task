@@ -49,6 +49,13 @@ class Spine(unittest.TestCase):
         self.assertEqual((said["item_kinds"], said["id_shape"]), (list(kinds), dict(kinds)))
         self.assertEqual(set(said["same_thing"]), set(kinds))
 
+    def test_describe_says_what_an_operator_can_do_as_the_registry_does(self):
+        said = describe.build()["phase"]["kinds"]
+        table = registry.default().find("s2t")
+        self.assertEqual({row["kind"]: row["acts"] for row in said}, table["acts"])
+        self.assertEqual(sorted(table["acts"]), sorted(table["kinds"]))
+        self.assertEqual({k for k, v in table["acts"].items() if v}, {"task"})
+
     def test_a_records_own_ids_fit_the_registrys_shapes(self):
         import re
         kinds = registry.default().find("s2t")["kinds"]

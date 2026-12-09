@@ -127,6 +127,7 @@ def _phase():
     return {
         "inputs": ["phase-document", "record", "folder", "catalogue", "text"],
         "item_kinds": list(kinds), "id_shape": dict(kinds),
+        "kinds": [{"kind": kind, "acts": registry_module.default().acts(contract.TOKEN, kind)} for kind in kinds],
         "same_thing": {
             "strategy": "the same ID: the record's own, or the ID a taken proposal gave it, or the item resting on the same line of the owner's text",
             "objective": "the same ID, as for a strategy", "effect": "the same ID, as for a strategy", "task": "the same ID, as for a strategy",
@@ -149,7 +150,8 @@ def _phase():
 
 def build():
     return {
-        "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "part17_revision": phasedoc.REVISION, "library": contract.TOKEN,
+        "schema": contract.DESCRIBE, "contract": contract.CONTRACT, "part17_revision": phasedoc.REVISION,
+        "part17_patch": phasedoc.PATCH, "library": contract.TOKEN,
         "version": __version__, "title": "Strategy to tasks: a checked chain, and one tasking per task",
         "schemas": {name: dict(rule) for name, rule in SCHEMAS_SAID.items()},
         "commands": _commands(),
