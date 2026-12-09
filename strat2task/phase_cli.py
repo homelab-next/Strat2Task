@@ -59,8 +59,29 @@ def _stop(message):
     return 2
 
 
+USAGE = """usage: s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE] [--json]
+
+The chain from strategy to task as ONE phase document; it takes no action.
+
+  INPUT         any number of paths, in any order: a strategy folder, a folder of records, the owner's text, a catalogue
+                snapshot, this module's earlier document, LEARN's document, decisions, proposals, issues, outcomes, a ledger
+  --case ID     the case, copied into the document
+  --made-at T   the only time in the document, YYYY-MM-DDTHH:MM:SSZ (a clock is never read)
+  --out DIR     write S2T_<time>.md there and print its name; needs --made-at; never writes over a file
+  --context DIR the private overlay
+  --catalogue F a catalogue snapshot, the older spelling of handing it in as an input
+  --json        print only the data block
+
+Exit: 0 a document was made; 3 a document was made and an input could not be used; 1 a failed check or a file that exists;
+2 a bad argument or a path that does not exist.
+"""
+
+
 def run(argv):
     """`s2t phase ...` with the words after `phase`; the exit code."""
+    if "-h" in argv or "--help" in argv:
+        emit(USAGE)
+        return 0
     try:
         args = parser().parse_intermixed_args(argv)
     except ValueError:

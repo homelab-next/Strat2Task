@@ -8,6 +8,7 @@ document. A strategy folder that fails its checks is not used (an input that cou
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 from . import catalogue, status
@@ -98,24 +99,56 @@ def export(folder, out):
         (out / name).write_text(json.dumps(rec, sort_keys=True, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def strategy_input(path):
-    """The Input the family's reader would make of the exported folder, for a strategy folder; an `unused` Input where it fails."""
+def files_of_records(folder):
+    """{record ID: the path, relative to the folder with `/`, of the chain file its record lives in}."""
+    where, found = Path(folder) / "chain", {}
+    for path in sorted(where.glob("*.toml")) if where.is_dir() else []:
+        try:
+            data = tomllib.loads(path.read_bytes().decode("utf-8"))
+        except (ValueError, OSError, RecursionError):
+            continue
+        for kind in KINDS:
+            for table in data.get(kind, []) if isinstance(data.get(kind), list) else []:
+                if isinstance(table, dict) and isinstance(table.get("id"), str):
+                    found.setdefault(table["id"], f"chain/{path.name}")
+    return found
+
+
+def member_of(inp):
+    """The hash of the file a record lives in, where its input is a folder read whole (revision 5.1); else the record's own hash."""
+    return getattr(inp, "member", None) or inp.sha256
+
+
+def strategy_input(path, registry):
+    """The Input the family's reader makes of the strategy folder: EVERY regular file under it, named and hashed as the vendored `inputs` does
+    (a folder is its whole tree). Its children are the records Strat2Task's own checks read out of chain/*.toml, each carrying the hash of the
+    file it lives in, and the snapshots it accepts; an `unused` Input where the folder fails its checks."""
     path = Path(path)
     try:
         members = sorted([*records_of(path), *snapshots_of(path)], key=lambda pair: pair[0])
     except (Refused, OSError, ValueError, RecursionError, UnicodeError):
         return inputs.Input(path.name, "unused", why="a strategy folder that fails its checks, so it was not used", fault=True)
-    children = [inputs.Input(name, "catalogue" if rec.get("schema") == catalogue.SCHEMAS["catalogue"] else "record", sha256(rec), rec)
-                for name, rec in members]
-    found = inputs.Input(path.name, "folder", sha256([[c.name, c.sha256] for c in children]), members=len(children),
-                         children=children)
-    found.why = []
+    found = inputs.read_folder(path, registry)
+    if found.kind != "folder":
+        return found
+    hashes, where = dict(found.files), files_of_records(path)
+    children = []
+    for name, rec in members:
+        child = inputs.Input(name, "catalogue" if rec.get("schema") == catalogue.SCHEMAS["catalogue"] else "record", sha256(rec), rec)
+        if rec.get("schema") == RECORD:
+            child.rel = where.get(rec["id"], name)
+            child.member = hashes.get(child.rel)
+        else:
+            child.rel = f"catalogues/{name}"
+            child.member = hashes.get(child.rel)
+        children.append(child)
+    found.children = children
     return found
 
 
 def read_all(paths, registry):
-    """The inputs, read as the family reads them, except that a strategy folder is read as its records."""
-    items = [strategy_input(p) if is_strategy_folder(p) else inputs.read_input(p, registry) for p in paths]
+    """The inputs, read as the family reads them, except that a strategy folder's records are the ones its own checks read."""
+    items = [strategy_input(p, registry) if is_strategy_folder(p) else inputs.read_input(p, registry) for p in paths]
     return inputs.Loaded(items, registry)
 
 

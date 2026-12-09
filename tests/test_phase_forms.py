@@ -82,6 +82,9 @@ class Issue(Case):
         self.assertEqual(record["item"], {"library": "s2t", "id": "T-02", "sha256": item(doc, "T-02")["sha256"]})
         self.assertEqual(record["phase"], "s2t")
         self.assertIn("kind = \"\"", out)
+        self.assertEqual(record["id"], records.ready_id("iss-", "s2t", "T-02", item(doc, "T-02")["sha256"]))        # E9: the form fills in its own ID
+        self.assertRegex(record["id"], r"iss-[0-9a-f]{8}")
+        self.assertEqual(record["item"]["sha256"], item(doc, "T-02")["sha256"])
         got = json.loads(run("issue", "new", path, "T-02", "--json")[1])
         self.assertEqual((got["schema"], got["ok"], got["data"]["schema"]), ("library-answer/1", True, "phase-issue/1"))
         self.assertEqual(got["data"]["text"], out)
@@ -138,16 +141,44 @@ class Outcome(Case):
         self.assertEqual((found, len(wrong)), ([], 1))
 
 
+class Help(Case):
+    def test_phase_help_prints_usage_exits_0_and_makes_nothing(self):
+        here = self.tmp()
+        for words in (["--help"], ["-h"], ["--help", "--out", here], [here, "--help", "--made-at", s.T1]):
+            with self.subTest(words):
+                code, out, err = run("phase", *words)
+                self.assertEqual((code, err), (0, ""))
+                self.assertTrue(out.startswith("usage: s2t phase [INPUT ...]"))
+                self.assertIn("--catalogue F", out)
+                self.assertEqual(list(here.iterdir()), [])
+        self.assertEqual(s.cmd("phase", "--help")[:2], (0, out))
+
+    def test_a_catalogue_handed_in_by_its_path_is_an_input_and_the_older_spelling_gives_the_same_bytes(self):
+        folder = complete(self, "all")
+        snap = folder / "catalogues" / "hunt.json"
+        loose = write(self.tmp(), "hunt.json", snap.read_text(encoding="utf-8"))
+        base = s.inproc(folder, "--made-at", s.T1)
+        by_path, by_flag = s.inproc(folder, loose, "--made-at", s.T1), s.inproc(folder, "--made-at", s.T1, "--catalogue", loose)
+        self.assertEqual(by_path, by_flag)
+        self.assertEqual((by_path[0], base[0]), (0, 0))
+        doc = json.loads(s.inproc(folder, loose, "--made-at", s.T1, "--json")[1])
+        self.assertIn(("hunt.json", "catalogue"), {(r["name"], r["kind"]) for r in doc["built_from"]})
+        self.assertEqual([r for r in doc["unused"] if r["fault"]], [])
+
+
 class Describe(Case):
     def test_describe_says_the_revision_the_phase_the_new_commands_and_the_schemas(self):
         said = json.loads(run("describe", "--json")[1])
-        self.assertEqual(said["part17_revision"], phasedoc.REVISION)
+        self.assertEqual((said["part17_revision"], said["part17_patch"]), (5, 1))
+        self.assertEqual((phasedoc.REVISION, phasedoc.PATCH), (5, 1))
         self.assertEqual({"phase", "catalogue", "issue new"} - {c["name"] for c in said["commands"]}, set())
         for schema in ("phase-document/1", "library-catalogue/1", "s2t-record/1", "phase-outcome/1", "phase-issue/1", "phase-proposal/1", "phase-decision/1"):
             self.assertIn(schema, said["schemas"])
         self.assertEqual(said["schemas"]["library-catalogue/1"]["hash"], {"field": "content_sha256", "without": ["content_sha256", "taken"]})
         self.assertEqual(set(said["phase"]), {"inputs", "item_kinds", "id_shape", "same_thing", "catalogues", "siblings", "reference_content", "case_work",
-                                              "complete_input", "also_takes", "registry_kinds", "measure", "concerns"})
+                                              "complete_input", "also_takes", "registry_kinds", "measure", "concerns", "kinds"})
+        self.assertEqual(said["phase"]["kinds"], [{"kind": "strategy", "acts": False}, {"kind": "objective", "acts": False},
+                                                  {"kind": "effect", "acts": False}, {"kind": "task", "acts": True}, {"kind": "word", "acts": False}])
         self.assertEqual(said["phase"]["siblings"], [])
         self.assertEqual(said["snapshots"]["libraries"], ["hunt", "clear", "case", "path", "harden"])
         self.assertIn("learn", said["snapshots"]["readable"])
