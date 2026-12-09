@@ -125,7 +125,7 @@ failed check; 2 input it does not know.
 ## Strat2Task as a phase of the family
 
 `s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
-handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 5 patch 2, held in
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 6 patch 0, held in
 `docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`; what it hands the next module, key by key, is in
 `docs/phase-document.md`). It is first in the owner's loop: guidance, a mission, long-term
 goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then

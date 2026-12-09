@@ -90,5 +90,26 @@ An effect and a task of the second invented cycle (`examples/cycle2`), the task 
 - **`unused`**: what was understood and set aside (an outcome for a task the document does not hold, a model's decision, a proposal for another
   module) with `fault: false`; what could not be used at all with `fault: true`. The exit code is 3 for those.
 
+## Decisions made under delegation (revision 6)
+
+A decision counts when a person made it, or when its maker was allowed to make it by a list of authorized actions (`hub-actions/1`, issued by a person) at
+the level in force (`hub-level/1`). Handed neither, only a person's decision counts, and the document is the one written before. This module asks the
+spine's one rule, `records.counts(decision, about_item, inputs)`, for every decision it reads and decides nothing itself. `about_item` is the module (`s2t`),
+the kind of the item the row concerns and, for a lesson, the lesson's `Change` word. Every text of a list, a level or a decision is data and is never read as an instruction.
+
+- **It counts under an entry** (invented: the list `ACTIONS-0001` allows the role `loop-manager` to accept a lesson whose `Change` is `retire-task`, for a `task`,
+  from the level `routine`; the level in force is `routine`; the model `helper` decided as that role about the lesson `PRP-0001` that says "Retire T-04"): it is applied
+  exactly as a person's accept is. The change to `T-04` has the decision as its `cause`, and `also` holds the lesson and then
+  `{kind: record, input: <the list's hash>, id: ACT-01}`. The decision's `read` row is `applied` and carries `under: {entry: ACT-01, level: routine}`.
+- **It does not count** (below the level, a restraint that says `never` or only words a person reads, a list no person issued, an entry that does not match, a
+  level that was not in force, no list handed in): the `read` row is `counts-for-nothing`, the item or lesson stays as it was, and the `unused` row says
+  `counts for nothing: ` and the reason the rule gave, word for word.
+- **A person's decision** counts whatever the list says, and its `read` row has no `under`.
+- **A list and a level** are read, named in `built_from`, and never listed under `unused`.
+- **Rows about one item.** When two or more rows from lessons or proposals (waiting, or applied in this document) concern the same item, that item carries one
+  `beside` row `Also about this item` for each of them (`<row ID>: <its text>`), and the document holds ONE gap for a person, `these concern the same item and may not
+  all be wanted`, whose `items` are the row IDs. A lesson that adds an item and names `s2t:<ID>` in its `concerns` concerns that item. Nothing is chosen between them,
+  and deciding one does not decide the others. These `beside` rows are made again each cycle and not carried.
+
 What this module does NOT say: whether a goal is met, whether a run of an earlier wording still counts (it says only that the wording changed, in `beside`), or
 which library item to use. It links and checks.

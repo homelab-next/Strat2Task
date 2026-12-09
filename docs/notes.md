@@ -244,7 +244,7 @@ Where contract 17 (revision 2) or `docs/phase-spec.md` was silent, awkward or in
 - **Existing tests touched, both with a reason.** `tests/test_no_action.py` lets the vendored `spine/phasedoc.py` import `socket` (it reads
   the machine's own name, to be sure a document never says it; it connects to nothing), keyed by the file's path. `describe` carries the
   family's `phase.id_shape.effect`, which `test_contract` calls a bare key; it is listed under `legacy_keys` of `library-describe/1`.
-  The version stays 0.1.0: every answer carries it and a baseline test holds those bytes.
+  The version stayed 0.1.0 until revision 6 (0.2.0): every answer carries it and a baseline test holds those hashes.
 - **Two screens.** A complete chain of ten records takes 48 lines of sections 1 to 5 (two screens). The degraded example takes 92 (three:
   every gap is printed twice, once in "Needs a person" and once in "Gaps", and section 2 is derived). Both are within what the contract
   says: a longer document is a note, never a problem.
@@ -408,6 +408,23 @@ one to reword E-01) and one for another module, a person's accept of both propos
   the document lost its `T-06` and its "Take or leave" row (107 to 103 lines).
 - **Walk.** In HUB's loop walk (read only) both Strat2Task documents pass `hublib.lint` with their inputs and `--registry` (0 problems, one note); the cycle 2 document
   is 112 lines (was 128), "Needs a person" holds 1 row (was 7) and six lines under `### For your attention`, and `T-08` to `T-13` are gone (LEARN had no `asks` yet).
+
+## Following revision 6 (delegated decisions), version 0.2.0
+
+- **Pinned.** The spine (`phasedoc.py`, `records.py`, the unchanged `inputs.py`, `registry.py`), `registry.toml`, `contract-17.md` and `revision-6.md` are HUB's at revision 6,
+  patch 0; `describe` says `part17_revision: 6`, `part17_patch: 0`, `phase.decisions: "delegable"` and the three new vocabulary lists.
+- **One call.** `Phase.counts` asks `records.counts(decision, {library: s2t, kind, change}, inputs)`. The kind is that of the item a decision about this module is about; for a decision
+  about a lesson, that of the item its row is to (the first row by ID, as the checker takes it), else the item the lesson's `concerns` names `s2t:<ID>`. The change is the lesson's `Change`
+  row. Nothing is decided here: the reason a decision does not count is the spine's, word for word.
+- **Applied under an entry** as a person's accept or reject is: the decision is the `cause`, `also` holds the lesson and `{record, <the list's hash>, <entry>}`, and the `read` row carries `under`.
+- **Same item.** `same_item` groups waiting rows and rows applied in this cycle that came from a lesson or proposal by the item they concern. Two or more: a `beside` row each on that item
+  and ONE gap (`GAP-same-item`) with the row IDs. These `beside` rows are not carried into the next document. HUB's kit finds only rows that name an existing item (`item` set); a lesson that
+  adds a task and names an item in `concerns` is named here too, which the kit does not look for.
+- **No list, no change.** A document made with no list handed in is byte-identical to the one the library wrote before (the examples were identical before the version moved); the only change is
+  the version, `0.1.0` to `0.2.0`, and the hashes that cover it (the examples and `tests/fixtures/context/baseline.json`, whose old hashes were reproduced with the old version before they were replaced).
+- **Kit.** All six new rules run and pass; none is `not run` (this module does not write the lessons, and its `phase.lessons` is not `none`). A list or level record is not under `unused`.
+- **Tests.** `tests/test_phase_delegation.py`: a delegate's decision that counts, one below the level, one a restraint stops (`never`, and only words), a list no person issued, no list, a level not in
+  force, a person's decision with a hostile list, a decision about an item of this module, two rows about one item, and one.
 
 ## What is pinned to the hub
 
