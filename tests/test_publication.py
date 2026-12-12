@@ -30,8 +30,9 @@ class Publication(unittest.TestCase):
 
     def test_readme_names_the_sibling_libraries(self):
         text = read("README.md")
-        for name in ("HUNT", "CLEAR", "HARDEN", "ASSESS (planned)"):
+        for name in ("HUNT", "CLEAR", "HARDEN", "ASSESS"):
             self.assertIn(name, text)
+        self.assertNotIn("ASSESS (planned)", text)
         self.assertIn("FAMILY_PRIVATE_DIR", text)
 
     def test_notice_credits_the_quoted_sources(self):

@@ -1,7 +1,7 @@
 # The phase document of Strat2Task: the hand-off for the next module
 
 For the authors of GOALS and PLANS (and anything else that reads `S2T_<time>.md`). It says what `s2t phase` hands back: every item kind, its ID
-shape, and the keys each carries. The contract is `contract-17.md` (revision 5, patch 2); `phase-spec.md` says what the module does; this says what you can
+shape, and the keys each carries. The contract is `contract-17.md` (revision 6, patch 2); `phase-spec.md` says what the module does; this says what you can
 rely on when you read the data block (the last section of the document, a `phase-document/1`). Read the data, never the text above it. A decimal
 or a model's words are never a number here: where a field is null, say so.
 

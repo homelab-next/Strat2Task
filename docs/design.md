@@ -123,7 +123,7 @@ optional `owner_role` on objectives and effects says who answers for it. An unkn
 | `investigate` | CASE | a loop ID; optional case type |
 | `route` | PATH | start types and goal types (or `inventory:<id>`) |
 | `harden` | HARDEN | mitigation ID |
-| `assess` | ASSESS (planned) | free until that library exists |
+| `assess` | ASSESS (the library exists; it runs nothing) | free (ASSESS now exists; no ID shape is fixed here) |
 | `other` | none | none: always a gap of type `no-library`, kept so the trace is whole |
 
 A task may carry several match keys of several kinds (hunt it, then route the result). A task with none is legal and

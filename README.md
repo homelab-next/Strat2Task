@@ -111,7 +111,7 @@ A named private folder refuses `draft` a model on another machine unless its `co
 ## Sibling libraries
 
 Strat2Task is one of a family of public libraries: HUNT (a hunt plan per ATT&CK technique), CLEAR (checked steps for
-clearing an intrusion) and HARDEN (hardening measures; its `catalogue --json` is taken with `snapshot harden`). ASSESS (planned) does not exist yet. Executors named here are CASE and
+clearing an intrusion) and HARDEN (hardening measures; its `catalogue --json` is taken with `snapshot harden`). ASSESS (checks, each with the evidence that would show it, for what those plans claimed; it runs nothing) exists as a library of its own. Executors named here are CASE and
 PATH. Owner-specific data lives in a separate private overlay, `FAMILY_PRIVATE_DIR` or `--context`, never in these
 repositories.
 
@@ -125,7 +125,7 @@ failed check; 2 input it does not know.
 ## Strat2Task as a phase of the family
 
 `s2t phase [INPUT ...] [--case ID] [--made-at TIME] [--out DIR] [--context DIR] [--catalogue FILE]... [--json]` is a function: it is
-handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 6 patch 1, held in
+handed documents and hands back ONE Markdown document for an operator or an agent to act on (contract part 17, revision 6 patch 2, held in
 `docs/contract-17.md`; what `phase` does here is in `docs/phase-spec.md`; what it hands the next module, key by key, is in
 `docs/phase-document.md`). It is first in the owner's loop: guidance, a mission, long-term
 goals and specific tasks go in; a coherent chain from strategy to task comes back, and the GOALS module reads that document next, then
