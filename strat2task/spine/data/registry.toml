@@ -178,7 +178,7 @@ language = "python"
 status = "built"
 title = "Loops, operating instructions, actions, domain knowledge, objectives, utilities and tools: records, decisions and kits"
 aliases = []
-schemas = ["loadout-decision/1", "loadout-kit/1", "loadout-record/1"]
+schemas = ["loadout-decision/1", "loadout-group-kit/1", "loadout-kit/1", "loadout-persona-kit/1", "loadout-record/1"]
 [module.kinds]
 loop = "loop\\.[a-z0-9-]+@[0-9]+"
 sop = "sop\\.[a-z0-9-]+@[0-9]+"
@@ -191,6 +191,7 @@ objective = "obj\\.[a-z0-9-]+@[0-9]+"
 utility = "util\\.[a-z0-9-]+@[0-9]+"
 tool = "tool\\.[a-z0-9-]+@[0-9]+"
 memory = "mem\\.[a-z0-9-]+@[0-9]+"
+group = "group\\.[a-z0-9-]+@[0-9]+"
 unknown = "unknown\\.[a-z0-9-]+@[0-9]+"
 [module.acts]
 loop = false
@@ -204,6 +205,7 @@ objective = false
 utility = false
 tool = false
 memory = false
+group = false
 unknown = false
 
 [[module]]
@@ -368,7 +370,7 @@ language = "python"
 status = "built"
 title = "Human-agent Unified Broker: the shared contract, the registry and the phase-document code"
 aliases = ["hublib"]
-schemas = ["hub-actions/1", "hub-case/1", "hub-index/1", "hub-level/1", "hub-run/1", "phase-decision/1", "phase-document/1", "phase-issue/1", "phase-notice/1", "phase-outcome/1", "phase-proposal/1"]
+schemas = ["hub-actions/1", "hub-adapter-answer/1", "hub-adapter/1", "hub-back/1", "hub-brief/1", "hub-case/1", "hub-exec-event/1", "hub-exec-request/1", "hub-exec/1", "hub-index/1", "hub-level/1", "hub-orient/1", "hub-proof/1", "hub-run/1", "hub-verifier/1", "hub-verify-answer/1", "hub-verify/1", "phase-decision/1", "phase-document/1", "phase-issue/1", "phase-notice/1", "phase-outcome/1", "phase-progress/1", "phase-proposal/1"]
 citable = [
   {schema = "hub-actions/1", list = "action", id = "id", note = "An entry of a list of authorized actions is cited by its `id`: the `also` of a row a delegate's decision applied names the list and the entry (revision 6)."},
 ]
