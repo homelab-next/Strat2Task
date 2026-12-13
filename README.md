@@ -64,6 +64,8 @@ It is the first phase of the loop that HUB runs, ahead of GOALS and PLANS, and o
 
 Tests: `python3 -m unittest discover -s tests`
 
+Before a push: `tools/check` (leak scan, copies, the suite); `tools/install-prepush-hook.sh` runs it on every push.
+
 ## MITRE ATT&CK
 
 `strat2task/data/attack_ids.json` reproduces technique IDs and names of MITRE ATT&CK, https://attack.mitre.org. "© 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation." The full licence text is in `docs/attack-licence.md`.
